@@ -95,6 +95,11 @@ test('Chỉ nhận yêu cầu nội bộ đúng cổng, đúng nguồn và đún
   assert.equal((await driver('/api/manage',{action:'list'})).status,403)
   assert.equal((await office('/api/office',null,{headers:{'x-ryo-sync':null}})).status,403)
   assert.equal((await office('/api/office',null,{headers:{Origin:origins.driver}})).status,403)
+  assert.equal((await office('/api/dispatch',{action:'list'},{remoteAddress:'::ffff:127.0.0.1'})).status,200)
+  assert.equal((await office('/api/dispatch',{action:'list'},{
+    remoteAddress:'192.168.1.8',
+    headers:{host:'192.168.1.8:4310',origin:'http://192.168.1.8:4310'}
+  })).status,200)
 })
 
 test('ETag duy nhất, điều kiện ghi nguyên tử và lưu qua lần mở sau',async()=>{
