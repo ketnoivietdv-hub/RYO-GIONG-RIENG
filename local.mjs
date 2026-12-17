@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { getIdentity, requireIdentity } from './cursor/identity.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const ports = { office:4310, driver:4311 }
@@ -326,7 +327,23 @@ export async function createDemo({
     for (const key of ['content-type','x-ryo-dispatch','x-ryo-sync','x-ryo-share','origin','sec-fetch-site']) {
       if (incoming.has(key)) clean.set(key,incoming.get(key))
     }
-    if (which==='office') clean.set('oai-authenticated-user-id','demo-on-this-machine')
+    if (which==='office') {
+      if (hosted) {
+        const identity = await getIdentity(incoming)
+        if (identity.verified) clean.set('oai-authenticated-user-id', identity.sub)
+        else if (api) {
+          const required = await requireIdentity(incoming)
+          if (required instanceof Response) {
+            const headers=new Headers(required.headers)
+            headers.set('Cache-Control','private, no-store')
+            return new Response(required.body,{status:required.status,headers})
+          }
+          clean.set('oai-authenticated-user-id', required.sub)
+        }
+      } else {
+        clean.set('oai-authenticated-user-id','demo-on-this-machine')
+      }
+    }
     const request=new Request(url,{method,headers:clean,body:write?body:undefined})
     const result=which==='office'?await office.fetch(request,officeEnv):await driver.fetch(request,driverEnv)
     const out=new Headers(result.headers)
