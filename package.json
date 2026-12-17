@@ -2,6 +2,7 @@
   "name": "ryo-giong-rieng",
   "private": true,
   "type": "module",
+  "main": "local.mjs",
   "engines": {
     "node": ">=22"
   },
