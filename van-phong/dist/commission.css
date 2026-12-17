@@ -1,0 +1,23 @@
+#cm,#cm-editor{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#cm-editor [hidden]{display:none!important}
+.cm-filters,.cm-totals,.cm-split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cm-filters .field{min-width:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.cm-filters :is(select,input){width:100%;min-width:0}
+.cm-totals>div,.cm-split>div,.cm-start{display:flex;gap:6px;flex-direction:column;justify-content:center;padding:16px}
+.cm-totals>div,.cm-split>div{font-size:.9rem;color:#4d6172}
+.cm-totals b,.cm-split b{color:#152d39;font-size:1.26rem;font-weight:700}
+.cm-totals>div:last-child{background:#dff8ee;border-color:#b5ecd8}.cm-totals>div:last-child b{color:#006f59}
+.cm-split{background:#f5f8fb;border-radius:14px;gap:3px}.cm-split b{font-size:1.05rem}
+.cm-rates,.cm-row{display:grid;grid-template-columns:1fr 1fr;gap:13px}.cm-rates label{min-width:0}
+.cm-row{grid-template-columns:1.1fr 1fr 1fr .9fr;font-size:.9rem;align-items:center;border-top:1px solid var(--line);padding:14px 0}
+.cm-row .link,.cm-row small,.cm-pay small{display:block;margin-top:4px;font-size:.84rem}
+.cm-pay,.cm-preview,.cm-ledger,.cm-start{background:#eaf8f3;padding:16px 18px;border-radius:14px;display:flex;gap:12px}
+.cm-start{align-items:center;gap:16px;padding:36px 18px;text-align:center}.cm-start p{max-width:550px;line-height:1.7;margin:8px auto 0}
+.cm-ledger,.cm-preview{flex-direction:column;font-size:.91rem}.cm-ledger div,.cm-preview div{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.cm-choice{display:flex;align-items:flex-start;gap:12px;padding:10px 0;font-size:.94rem}
+.cm-choice input{margin:2px 0 0;width:18px;height:18px;min-height:18px;accent-color:#00896e;flex-shrink:0}
+#cm-members{max-height:190px;overflow-y:auto;border-top:1px solid var(--line)}
+.cm-table summary{color:#00775f;font-weight:600;cursor:pointer;padding:6px 0}
+.cm-roster{color:#4c6374}
+@media(max-width:1120px){.cm-filters,.cm-totals,.cm-split,.cm-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.cm-totals,.cm-filters{gap:8px}.cm-totals b{font-size:1.1rem}.cm-totals>div,.cm-split>div{padding:12px}.cm-filters input{font-size:.9rem;padding:7px}.cm-rates,.cm-filters{grid-template-columns:1fr}.cm-pay{align-items:start;flex-direction:column}.cm-preview div{display:grid;gap:4px}.cm-table .link{font-size:.87rem}}
+

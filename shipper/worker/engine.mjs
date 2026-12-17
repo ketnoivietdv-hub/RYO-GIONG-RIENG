@@ -1,0 +1,1066 @@
+// The enclosing Worker verifies the site administrator and request origin.
+// All drivers and operations share one atomic R2 snapshot. Never expose it
+// directly, because the driver access digests are only for authentication.
+const LEDGER_KEY = 'ryo/dispatch/v1/ledger.json'
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const CODE_LENGTH = 26
+
+function fail(status, message) {
+  throw Object.assign(new Error(message), { status })
+}
+
+function conflict() {
+  fail(409, 'Dữ liệu đã thay đổi. Hãy tải lại trước khi thao tác.')
+}
+
+function denyDriver() {
+  fail(401, 'Mã tài xế không đúng hoặc đã bị thu hồi.')
+}
+
+// The alphabet has exactly 32 symbols. Each character contains 5 random bits.
+function freshCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH))
+  return Array.from(bytes, b => ALPHABET[b & 31]).join('')
+}
+
+async function codeDigest(value) {
+  if (typeof value !== 'string' || value.length > 80) denyDriver()
+  const code = value.toUpperCase().replace(/[\s-]/g, '')
+  if (code.length !== CODE_LENGTH || !/^[A-HJ-NP-Z2-9]+$/.test(code)) denyDriver()
+  const raw = new TextEncoder().encode(code)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', raw))
+  return Array.from(digest, b => b.toString(16).padStart(2, '0')).join('')
+}
+
+function matches(stored, attempted) {
+  if (!stored || !attempted || stored.length !== attempted.length) return false
+  let difference = 0
+  for (let i = 0; i < stored.length; i++) difference |= stored.charCodeAt(i) ^ attempted.charCodeAt(i)
+  return difference === 0
+}
+
+function requiredText(value, max, name, optional = false) {
+  if (optional && value == null) return ''
+  if (typeof value !== 'string' || (!optional && !value.trim()) ||
+      value.trim().length > max || /[\u0000-\u001f\u007f]/.test(value)) {
+    fail(400, name + ' không hợp lệ. Độ dài tối đa là ' + max + ' ký tự.')
+  }
+  return value.trim()
+}
+
+function money(value) {
+  if (!Number.isSafeInteger(value) || value < 0)
+    fail(400, 'Số tiền phải là số nguyên không âm, tính theo đồng.')
+  return value
+}
+
+const STATES = new Set(['off', 'free', 'ryo', 'outside', 'break'])
+const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'rotate', 'assign', 'cancel', 'edit', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect'])
+const COMMISSION_ACTIONS = new Set(['managerSave', 'shareAssign', 'shareSettle'])
+const PRICE_ACTIONS = new Set(['outsideRate', 'outsideAll', 'outsideCollect'])
+const DRIVER_ACTIONS = new Set(['me', 'status', 'done'])
+const OFFICE_OPERATIONS = new Set(['shiftCreate','shiftApprove','shiftReject','shiftCancel','rejectPayment'])
+const COURIER_OPERATIONS = new Set(['myBook','shiftRequest','shiftCancel','reportPaid'])
+
+function parseRef(value) {
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(value))
+    fail(400, 'Mã đơn gồm 1–40 chữ cái không dấu, số, gạch ngang hoặc gạch dưới. Ký tự đầu phải là chữ hoặc số.')
+  return value
+}
+
+function amounts(body) {
+  return { fee: money(body.fee), cod: money(body.cod), pay: body.pay == null ? null : money(body.pay) }
+}
+
+function sameRef(order, ref) {
+  return order.ref.toUpperCase() === ref.toUpperCase()
+}
+
+function active(driver) {
+  return driver.orders.find(order => order.state === 'active')
+}
+
+function vnDay(at) {
+  return Math.floor((at + 7 * 3_600_000) / 86_400_000)
+}
+
+// Both response shapes explicitly list their fields. An internal digest,
+// previously issued code or another driver's data must never be returned.
+function publicDriver(driver) {
+  const { id, name, enabled, version, status, since, events, orders, outside } = driver
+  return { id, name, enabled, version, status, since, events, orders, outside, ...(driver.offerRef?{offerRef:driver.offerRef}:{}) }
+}
+
+function completedToday(driver, now) {
+  const day = vnDay(now)
+  const today = driver.orders.reduce((n, o) => n + (o.state === 'done' && vnDay(o.closed) === day ? 1 : 0), 0)
+  const outsideToday = driver.outside.reduce((n, trip) => n + (vnDay(trip.end) === day ? trip.count : 0), 0)
+  return {today,outsideToday}
+}
+
+function ownView(driver, now) {
+  const { id, name, status, since, version } = driver
+  const current = active(driver)
+  const {today,outsideToday} = completedToday(driver, now)
+  return { now, driver: { id, name, status, since, version, active: current ? { ref: current.ref } : null, today, outsideToday } }
+}
+
+async function issue(driver) {
+  const code = freshCode()
+  delete driver.devices
+  driver.digest = await codeDigest(code)
+  return { id: driver.id, code }
+}
+
+function mark(driver, status, at, by) {
+  if (driver.status === status) return
+  driver.status = status
+  driver.since = at
+  driver.events.push({ at, status, by })
+}
+
+function startOrder(drivers, driver, ref, values, now) {
+  if (drivers.some(d => d.orders.some(o => sameRef(o, ref))))
+    fail(409, 'Mã đơn đã được sử dụng. Vui lòng kiểm tra lại.')
+  driver.orders.push({ ref, ...values, created: now, state: 'active', closed: null, settled: null })
+}
+
+function tripCount(value) {
+  if (!Number.isInteger(value) || value < 0 || value > 30)
+    fail(400, 'Vui lòng nhập số đơn ngoài từ 0 đến 30. Nhập 0 nếu chuyến bị hủy.')
+  return value
+}
+
+// The settings describe future trips. Existing trips hold their own copy
+// of the rate, flow, and manager identity as at the time of assignment.
+const FLOWS = new Set(['ryo', 'manager', 'confirmed'])
+
+function validateIds(ids, allowEmpty = false) {
+  if (!Array.isArray(ids) || (!allowEmpty && !ids.length) ||
+      ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length)
+    fail(400, 'Danh sách mã không hợp lệ hoặc có mã trùng lặp.')
+}
+
+function rateNumber(value, max) {
+  if (!Number.isInteger(value) || value < 0 || value > max)
+    fail(400, 'Mức chia không hợp lệ. Kiểm tra lại số tiền hoặc tỷ lệ phần trăm.')
+  return value
+}
+
+// Both values are integers: đồng and hundredths of a percent. Never infer
+// the percentage from a rounded fee. Historical records keep their amounts.
+const MAX_FEE = 100000000
+function feeFields(record) {
+  const {rate}=record
+  const rateMode=record.rateMode??(rate==null?'later':'flat')
+  return {rate,rateMode,rateBps:rateMode==='percent'?record.rateBps:null}
+}
+function computeFee(body,fare) {
+  const {rate,rateMode,rateBps=null}=body
+  if(rateMode===undefined){
+    // Clients that still use the original two-price selector.
+    if(rateBps!==null||![null,1000,2000].includes(rate))fail(400,'Hãy chọn cách tính phí.')
+    return feeFields({rate})
+  }
+  if(rateMode==='later'&&rate===null&&rateBps===null)return feeFields({rate})
+  if(rateMode==='flat'&&rateBps===null&&Number.isSafeInteger(rate)&&rate>=0&&rate<=MAX_FEE)
+    return feeFields({rate})
+  if(rateMode==='percent'){
+    if(!Number.isSafeInteger(fare)||fare<=0||fare>MAX_FEE)
+      fail(400,'Hãy nhập cước khách trả lớn hơn 0 để tính phần trăm.')
+    if(!Number.isInteger(rateBps)||rateBps<0||rateBps>10000)
+      fail(400,'Tỷ lệ phí phải từ 0% đến 100%, tối đa hai chữ số thập phân.')
+    const amount=Math.floor((fare*rateBps+5000)/10000)
+    if(rate!==amount)fail(400,'Số tiền không khớp tỷ lệ. Vui lòng kiểm tra lại cước và phí.')
+    return {rate:amount,rateMode,rateBps}
+  }
+  fail(400,'Chọn cách tính phí và nhập số tiền hợp lệ.')
+}
+
+function saveManager(ledger, input) {
+  if (!input || !['flat', 'percent'].includes(input.mode) || !FLOWS.has(input.flow) ||
+      typeof input.all !== 'boolean') fail(400, 'Thông tin quản lý hoặc cách chia phí không hợp lệ.')
+  const { managers, drivers } = ledger
+  const name = requiredText(input.name, 48, 'Tên quản lý').normalize('NFC').replace(/ +/g, ' ')
+  const current = managers.find(m => m.id === input.id)
+  if (input.id !== undefined && !current) fail(404, 'Không tìm thấy quản lý cần sửa.')
+  if (managers.some(m => m !== current && m.name.toLowerCase() === name.toLowerCase()))
+    fail(409, 'Tên quản lý đã tồn tại. Hãy chọn tên khác để phân biệt.')
+  if (input.all && managers.some(m => m !== current && m.all))
+    fail(409, 'Đã có quản lý phụ trách các tài xế chưa được phân công.')
+  validateIds(input.members, true)
+  const known = new Set(drivers.map(d => d.id))
+  if (input.members.some(id => !known.has(id))) fail(404, 'Có tài xế không tồn tại trong danh sách.')
+  const flat = input.mode === 'flat'
+  const manager = {
+    id: current?.id ?? crypto.randomUUID(), name, mode: input.mode,
+    low: flat ? rateNumber(input.low, 1000) : 0,
+    high: flat ? rateNumber(input.high, 2000) : 0,
+    other: flat && input.other!=null ? rateNumber(input.other, MAX_FEE) : null,
+    bps: flat ? 0 : rateNumber(input.bps, 10000), flow: input.flow,
+    members: input.all ? [] : [...input.members], all: input.all
+  }
+  const assigned = new Set(manager.members)
+  for (const other of managers) {
+    if (other !== current) other.members = other.members.filter(id => !assigned.has(id))
+  }
+  if (current) Object.assign(current, manager)
+  else managers.push(manager)
+}
+
+function assignedManager(managers, driverId) {
+  return managers.find(m => !m.all && m.members.includes(driverId)) || managers.find(m => m.all)
+}
+
+function shareAmount(trip, share) {
+  if (trip.count <= 0 || !Number.isSafeInteger(trip.rate) || trip.rate<0 || trip.rate>MAX_FEE) return null
+  if (trip.rate === 0) return 0
+  if (share.mode === 'flat') {
+    const amount=trip.rate===1000 ? share.low : trip.rate===2000 ? share.high : share.other
+    return amount==null ? null : trip.count*Math.min(amount,trip.rate)
+  }
+  // Round once per trip. Even 30 * MAX_FEE * 10000 is a safe integer.
+  return Math.floor((trip.count * trip.rate * share.bps + 5000) / 10000)
+}
+
+function snapshot(trip, manager) {
+  if (!manager) return null
+  const { id, name, mode, low, high, bps, flow } = manager
+  return { managerId: id, name, mode, low, high, bps, flow, other:manager.other??null,
+    amount: shareAmount(trip, manager), settled: null, batch: null }
+}
+
+function changeCommission(ledger, body, now) {
+  if (body.action === 'managerSave') return saveManager(ledger, body.manager)
+  validateIds(body.trips)
+  const requested = new Set(body.trips)
+  const selected = new Map()
+  for (const driver of ledger.drivers) for (const trip of driver.outside) {
+    if (!requested.has(trip.id)) continue
+    if (selected.has(trip.id)) fail(409, 'Mã chuyến trùng nhau, không thể xác định chuyến cần đối soát.')
+    if (trip.share?.settled != null) fail(409, 'Chuyến đã chốt phần chia, không thể thay đổi.')
+    selected.set(trip.id, trip)
+  }
+  if (selected.size !== requested.size) fail(404, 'Không tìm thấy đầy đủ các chuyến ngoài đã chọn.')
+  if (body.action === 'shareAssign') {
+    if ([...selected.values()].some(t => t.paidAt != null && t.collected == null))
+      fail(409, 'Shipper đã báo nộp phí. Hãy đối chiếu trước khi đổi người phụ trách.')
+    const manager = ledger.managers.find(m => m.id === body.managerId)
+    if (body.managerId !== null && !manager) fail(404, 'Không tìm thấy quản lý cần phân công.')
+    for (const trip of selected.values()) trip.share = snapshot(trip, manager)
+    return
+  }
+  if (!FLOWS.has(body.flow) || typeof body.managerId !== 'string' || !body.managerId)
+    fail(400, 'Cần chọn đúng quản lý và hình thức đối soát.')
+  let gross = 0
+  let total = 0
+  for (const trip of selected.values()) {
+    const share = trip.share
+    if (!share || share.managerId !== body.managerId || share.flow !== body.flow)
+      fail(409, 'Các chuyến phải cùng quản lý và cùng hình thức đối soát.')
+    if (trip.rate===0)fail(409,'Đơn miễn phí không cần chốt hoa hồng.')
+    if (share.flow !== 'confirmed' && trip.collected == null)
+      fail(409, 'Có chuyến chưa thu phí từ tài xế.')
+    if (share.amount == null || share.amount !== shareAmount(trip, share))
+      fail(409, 'Có chuyến chưa xác định được phí hoặc phần chia.')
+    gross += trip.count * trip.rate
+    total += share.amount
+  }
+  if (gross !== money(body.expectedGross) || total !== money(body.expectedShare))
+    fail(409, 'Tổng phí hoặc phần chia đã thay đổi. Hãy kiểm tra lại trước khi chốt.')
+  const batch = crypto.randomUUID()
+  for (const trip of selected.values()) Object.assign(trip.share, { settled: now, batch })
+}
+
+function changeOutside(driver, body, now) {
+  if (body.action==='outsideAll' && (![1000,2000].includes(body.rate)||body.rateMode!==undefined||body.rateBps!=null))
+    fail(400,'Chọn phí chung 1.000 hoặc 2.000 đồng.')
+  const ids = body.action === 'outsideAll' || (body.action === 'outsideCollect' && body.trips) ? body.trips : [body.trip]
+  if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || !id) ||
+      new Set(ids).size !== ids.length) fail(400, 'Hãy chọn các chuyến ngoài hợp lệ, không trùng lặp.')
+  const byId = new Map(driver.outside.map(trip => [trip.id, trip]))
+  const trips = ids.map(id => byId.get(id))
+  if (trips.some(t => !t)) fail(404, 'Không tìm thấy chuyến ngoài của tài xế này.')
+  if (trips.some(t => t.collected !== null)) fail(409, 'Chuyến ngoài đã thu phí, không thể thay đổi.')
+  if (body.action !== 'outsideCollect' && trips.some(t => t.paidAt != null))
+    fail(409, 'Shipper đã báo nộp phí. Nếu báo nhầm, hãy từ chối khoản báo nộp trước khi sửa.')
+  if (body.action !== 'outsideCollect' && trips.some(t => t.share?.settled != null))
+    fail(409, 'Đã chốt phần chia của chuyến, không thể đổi phí hoặc số đơn.')
+  const first = trips[0]
+  if (body.action === 'outsideRate') {
+    if(first.offerRef && body.count!==1)fail(409,'Mỗi đơn phát đã giao được tính đúng một đơn ngoài.')
+    if(first.count!==body.count && first.reported==null)first.reported=first.count
+    first.count = tripCount(body.count)
+    if(first.offerRef){
+      Object.assign(first,computeFee(body,first.offerFare))
+    }else{
+      if(![1000,2000].includes(body.rate)||body.rateMode!==undefined||body.rateBps!=null)
+        fail(400,'Chọn phí 1.000 hoặc 2.000 đồng cho đơn tự nhận.')
+      first.rate=body.rate
+    }
+  } else if (body.action === 'outsideAll') {
+    if (trips.some(t => t.count <= 0 || t.rate !== null))
+      fail(409, 'Chỉ áp dụng chung cho chuyến có đơn ngoài và chưa được đặt mức phí.')
+    for (const trip of trips) {
+      if(trip.offerRef) Object.assign(trip,feeFields({rate:body.rate}))
+      else trip.rate=body.rate
+    }
+  } else {
+    if (trips.some(t=>t.count<=0 || !Number.isSafeInteger(t.rate) || t.rate<=0 || t.rate>MAX_FEE))
+      fail(409, 'Cần có đơn ngoài và xác nhận mức phí trước khi ghi nhận đã thu.')
+    for (const trip of trips) trip.collected = now
+  }
+  if (body.action !== 'outsideCollect') {
+    for (const trip of trips) if (trip.share) trip.share.amount = shareAmount(trip, trip.share)
+  }
+}
+
+function changeStatus(drivers, driver, body, now, by, managers) {
+  if(driver.offerRef)fail(409,'Hãy hoàn tất hoặc hủy đơn đang giao ở mục Tạo đơn.')
+  const next = body.action === 'assign' ? 'ryo' : body.status
+  if (!STATES.has(next)) fail(400, 'Trạng thái không hợp lệ.')
+  if (active(driver)) fail(409, 'Hãy hoàn thành đơn Ryo hoặc nhờ điều phối viên hủy đơn trước khi đổi trạng thái.')
+  if (next === driver.status) fail(409, 'Tài xế đang ở trạng thái này.')
+  if (driver.status === 'off' && next !== 'free') fail(409, 'Tài xế cần vào ca trước.')
+  if (next === 'ryo' && driver.status !== 'free') fail(409, 'Chỉ tài xế đang rảnh mới có thể nhận đơn Ryo.')
+  if (driver.status === 'outside') {
+    const trip = {
+      id: crypto.randomUUID(), start: driver.since, end: now, count: tripCount(body.count),
+      rate: null, collected: null, by
+    }
+    trip.share = snapshot(trip, assignedManager(managers, driver.id))
+    driver.outside.push(trip)
+  }
+  if (body.action === 'assign') {
+    startOrder(drivers, driver, parseRef(body.ref), amounts(body), now)
+  } else if (body.ref != null && body.ref !== '') {
+    if (next !== 'ryo') fail(400, 'Chỉ nhập mã đơn khi nhận đơn Ryo.')
+    startOrder(drivers, driver, parseRef(body.ref), { fee: null, cod: null, pay: null }, now)
+  }
+  mark(driver, next, now, by)
+}
+
+function updateOrder(driver, body, now, by) {
+  const ref = parseRef(body.ref)
+  const order = driver.orders.find(o => sameRef(o, ref))
+  if (!order) fail(404, 'Không tìm thấy mã đơn của tài xế này.')
+  if (order.state === 'cancelled' || order.settled !== null)
+    fail(409, 'Đơn đã hủy hoặc đã đối soát, không thể thay đổi.')
+  if (body.action === 'edit') {
+    if (order.paidAt != null)
+      fail(409, 'Shipper đã báo nộp COD. Nếu báo nhầm, hãy từ chối khoản báo nộp trước khi sửa.')
+    Object.assign(order, amounts(body))
+    return
+  }
+  if (body.action === 'settle') {
+    if (order.state !== 'done') fail(409, 'Đơn chưa hoàn thành, chưa thể ghi nhận bàn giao COD.')
+    if (order.cod == null || order.fee == null) fail(409, 'Hãy bổ sung phí và tiền thu hộ trước khi đối soát.')
+    order.settled = now
+    return
+  }
+  if (order.state !== 'active' || driver.status !== 'ryo')
+    fail(409, 'Đơn này không còn trong quá trình giao.')
+  order.state = body.action === 'done' ? 'done' : 'cancelled'
+  order.closed = now
+  mark(driver, 'free', now, by)
+}
+
+async function mutate(drivers, driver, body, now, by, managers) {
+  if (body.action === 'add') {
+    const name = requiredText(body.name, 48, 'Tên tài xế').normalize('NFC').replace(/ +/g, ' ')
+    if (drivers.some(d => d.name.toLowerCase() === name.toLowerCase()))
+      fail(409, 'Tên tài xế đã tồn tại. Hãy thêm ký hiệu để phân biệt.')
+    const added = {
+      id: crypto.randomUUID(), name, enabled: true, version: 1, status: 'off', since: now,
+      events: [{ at: now, status: 'off', by }], orders: [], outside: []
+    }
+    drivers.push(added)
+    return issue(added)
+  }
+  if (!driver) fail(404, 'Không tìm thấy tài xế.')
+  if (body.version !== driver.version) conflict()
+  if (!driver.enabled && !['enable', 'edit', 'settle', 'outsideRate', 'outsideAll', 'outsideCollect'].includes(body.action))
+    fail(409, 'Tài xế đã bị tạm khóa. Hãy mở lại tài khoản trước.')
+  driver.version++
+  switch (body.action) {
+    case 'rotate':
+      return issue(driver)
+    case 'disable':
+      if (active(driver)) fail(409, 'Hãy hoàn thành hoặc hủy đơn đang giao trước khi khóa tài xế.')
+      if (driver.status === 'outside') fail(409, 'Hãy kết thúc chuyến ngoài và ghi số đơn trước khi khóa tài xế.')
+      driver.enabled = false
+      delete driver.devices
+      driver.digest = null
+      mark(driver, 'off', now, by)
+      break
+    case 'enable':
+      if (driver.enabled) fail(409, 'Tài khoản tài xế đang hoạt động.')
+      driver.enabled = true
+      return issue(driver)
+    case 'status':
+    case 'assign':
+      changeStatus(drivers, driver, body, now, by, managers)
+      break
+    case 'outsideRate':
+    case 'outsideAll':
+    case 'outsideCollect':
+      changeOutside(driver, body, now)
+      break
+    case 'done':
+    case 'cancel':
+    case 'settle':
+    case 'edit':
+      updateOrder(driver, body, now, by)
+      break
+  }
+}
+
+// An open offer and the resulting trip are in the same conditional write as
+// the driver status. Server time and permissions are authoritative on retries.
+const OWNER_OFFER = new Set(['offerPost','offerWithdraw','offerCancel','offerFinish'])
+const COURIER_OFFER = new Set(['offerTake','offerFinish','offerCancel'])
+function inOfferScope(o,driver,ledger) {
+  if(!driver.enabled || driver.status!=='free' || driver.offerRef || active(driver))return false
+  if(o.teamId===null)return true
+  const t=ledger.teams.find(team=>team.id===o.teamId)
+  return !!(t?.enabled && t.members.includes(driver.id) && (!o.authorTeam || t.rights.includes('broadcast')))
+}
+// Freeze the minimum-count cohort on publication. A later fee adjustment,
+// a new driver entering the shift, or midnight must not reshuffle this offer.
+function reservePriority(o,eligible,now) {
+  if(!o.prioritySeconds || eligible.length===1)return
+  let min=Infinity, ids=[]
+  for(const driver of eligible){
+    const {today,outsideToday}=completedToday(driver,now)
+    const total=today+outsideToday
+    if(total<min){min=total;ids=[]}
+    if(total===min)ids.push(driver.id)
+  }
+  if(ids.length<eligible.length){
+    o.priorityIds=ids
+    o.priorityUntil=now+o.prioritySeconds*1000
+  }
+}
+function priorityDeadline(o,now) {
+  return o.state==='open' && now<o.priorityUntil ? o.priorityUntil : null
+}
+// Drop an empty reservation in the same write as the status or membership
+// change. Returning to the shift must not hide a previously released offer.
+function releaseVacantPriorities(ledger,now) {
+  for(const o of ledger.offers){
+    if(!priorityDeadline(o,now))continue
+    const ids=new Set(o.priorityIds)
+    if(!ledger.drivers.some(d=>ids.has(d.id)&&inOfferScope(o,d,ledger))){
+      o.priorityUntil=null
+      o.priorityIds=[]
+    }
+  }
+}
+function availableFor(o,driver,ledger,now) {
+  return o.state==='open' && now<o.expires && inOfferScope(o,driver,ledger) &&
+    (!priorityDeadline(o,now) || o.priorityIds.includes(driver.id))
+}
+function offerCard(o,now) {
+  const {id,ref,from,to,fare,created,expires,state}=o
+  return {id,ref,from,to,fare,...feeFields(o),created,expires,state,priorityUntil:priorityDeadline(o,now)}
+}
+function offerRecord(o,now) {
+  const {teamId,teamName,createdBy,details,driverId,driverName,taken,closed,closedBy}=o
+  return {...offerCard(o,now),teamId,teamName,createdBy,details,driverId,driverName,taken,closed,closedBy,
+    prioritySeconds:o.prioritySeconds??0,priorityCount:o.priorityIds?.length??0}
+}
+// Symbol metadata is private to the enclosing Worker and never serialized.
+const pendingAlertIds=Symbol('pending-alerts')
+function attachAlerts(view,offers,now) {
+  const ids=[]
+  for(const o of offers){
+    if(!o.alertQueue || o.state!=='open'|| now>=o.expires||now-o.created>90000)continue
+    if(!o.alertQueue.sent || !priorityDeadline(o,now))ids.push(o.id)
+    if(ids.length===4)break
+  }
+  if(ids.length)Object.defineProperty(view,pendingAlertIds,{value:ids})
+  return view
+}
+function courierView(ledger,driver,now) {
+  const view=ownView(driver,now)
+  const current=driver.offerRef&&ledger.offers.find(o=>o.driverId===driver.id&&o.state==='taken')
+  view.currentOffer=current?{...offerCard(current,now),details:current.details,taken:current.taken}:null
+  view.offers=ledger.offers.filter(o=>availableFor(o,driver,ledger,now)).map(o=>offerCard(o,now))
+  return attachAlerts(view,ledger.offers,now)
+}
+function expireOffers(ledger,now){
+  for(const o of ledger.offers){
+    if(o.state==='open' && now>=o.expires){
+      Object.assign(o,{state:'expired',closed:o.expires,details:''})
+    }
+  }
+}
+function routeArea(raw,label){
+  const area=requiredText(raw,70,label).normalize('NFKC')
+  if(area.length>70 || area.replace(/[^0-9]/g,'').length>=8 || /https?:|www\.|@/i.test(area))
+    fail(400,'Chỉ ghi khu vực lấy và giao. Hãy để số điện thoại và thông tin khách trong ghi chú riêng.')
+  return area
+}
+function postOffer(ledger,body,now,manager){
+  const {minutes,fare=null,prioritySeconds=20}=body
+  if(prioritySeconds!==0&&prioritySeconds!==20)
+    fail(400,'Chọn ưu tiên 20 giây hoặc phát ngay cho tất cả shipper rảnh.')
+  const teamId=manager?manager.id:body.teamId
+  const team=teamId===null?null:ledger.teams.find(t=>t.id===teamId&&t.enabled)
+  if(teamId!==null&&!team)fail(409,'Nhóm đã thay đổi. Hãy chọn lại nhóm được nhận đơn.')
+  if(![5,10,15,30].includes(minutes))fail(400,'Chọn thời gian chờ nhận đơn hợp lệ.')
+  const fee=computeFee(body,fare)
+  if(fare!==null && money(fare)>100000000)fail(400,'Cước giao không được vượt quá 100.000.000 đồng.')
+  if(typeof body.requestId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.requestId))
+    fail(400,'Thiếu mã yêu cầu. Hãy tải lại trang rồi thử lại.')
+  const authorTeam=manager?.id||null
+  if(ledger.offers.some(o=>o.requestId===body.requestId&&o.authorTeam===authorTeam))
+    fail(409,'Yêu cầu này đã được ghi nhận. Hãy kiểm tra danh sách đơn.')
+  const from=routeArea(body.from,'Khu vực lấy hàng'), to=routeArea(body.to,'Khu vực giao hàng')
+  const details=requiredText(body.details,300,'Ghi chú riêng',true)
+  const id=crypto.randomUUID()
+  let ref
+  do{ref='NG-'+freshCode().slice(0,8)}while(ledger.offers.some(o=>o.ref===ref))
+  const o={id,ref,requestId:body.requestId,authorTeam,teamId,teamName:team?.name||null,
+    createdBy:manager?.name||'Văn phòng',from,to,details,fare,...fee,created:now,expires:now+minutes*60000,
+    prioritySeconds,priorityUntil:null,priorityIds:[],
+    state:'open',driverId:null,driverName:null,taken:null,closed:null,closedBy:null}
+  const eligible=ledger.drivers.filter(d=>inOfferScope(o,d,ledger))
+  if(!eligible.length)
+    fail(409,'Chưa có shipper rảnh trong phạm vi đã chọn. Hãy kiểm tra ca trực trước khi phát đơn.')
+  reservePriority(o,eligible,now)
+  if(eligible.some(d=>d.devices?.length))o.alertQueue={}
+  ledger.offers.unshift(o)
+  if(manager)teamLog(ledger,manager,now,'offerPost',{ref})
+}
+function updateOffer(ledger,body,now,manager=null,courier=null){
+  const action=body.action
+  if(manager){
+    if(!manager.rights.includes('broadcast') ||
+      (action==='offerFinish'&&!manager.rights.includes('done')) ||
+      (action==='offerCancel'&&!manager.rights.includes('cancel')))
+      fail(403,'Bạn chưa được cấp quyền này.')
+    if(manager.version!==body.teamVersion)conflict()
+  }
+  if(manager||courier){
+    const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),
+      ...(action==='offerPost'?['requestId','from','to','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds']:['offerId'])])
+    if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu vượt quá phạm vi được cấp.')
+  }
+  if(courier&&courier.version!==body.version)conflict()
+  if(action==='offerPost')return postOffer(ledger,body,now,manager)
+  const o=ledger.offers.find(o=>o.id===body.offerId)
+  if(manager&&(!o||o.authorTeam!==manager.id||(o.driverId&&!manager.members.includes(o.driverId))))
+    fail(403,'Bạn chỉ được thao tác với đơn do nhóm mình phát.')
+  if(!o)conflict()
+  if(action==='offerWithdraw'){
+    if(o.state!=='open')conflict()
+    Object.assign(o,{state:'cancelled',closed:now,closedBy:manager?.name||'Văn phòng',details:''})
+    if(manager)teamLog(ledger,manager,now,action,{ref:o.ref})
+    return
+  }
+  if(action==='offerTake'){
+    if(!courier||!availableFor(o,courier,ledger,now))
+      fail(409,'Đơn đã có người nhận, hết hạn hoặc không còn dành cho bạn. Hãy xem lại danh sách.')
+    Object.assign(o,{state:'taken',driverId:courier.id,driverName:courier.name,taken:now})
+    courier.offerRef=o.ref
+    mark(courier,'outside',now,'driver')
+    courier.version++
+    return
+  }
+  const d=ledger.drivers.find(d=>d.id===o.driverId)
+  if(o.state!=='taken'||!d?.enabled||d.offerRef!==o.ref||d.status!=='outside'||(courier&&d.id!==courier.id))conflict()
+  const by=manager?'team':courier?'driver':'admin'
+  const actor=manager?{teamId:manager.id,teamName:manager.name}:{}
+  const done=action==='offerFinish'
+  if(done){
+    const trip={id:crypto.randomUUID(),start:o.taken,end:now,count:1,...feeFields(o),collected:null,by,
+      offerRef:o.ref,offerFare:o.fare,offerIssuer:o.createdBy,...actor}
+    trip.share=snapshot(trip,assignedManager(ledger.managers,d.id))
+    d.outside.push(trip)
+    ledger.commissionVersion++
+  }
+  Object.assign(o,{state:done?'done':'cancelled',closed:now,details:'',closedBy:manager?.name||courier?.name||'Văn phòng'})
+  delete d.offerRef
+  mark(d,'free',now,by)
+  Object.assign(d.events.at(-1),actor,{offerRef:o.ref})
+  d.version++
+  if(manager)teamLog(ledger,manager,now,action,{ref:o.ref,driverId:d.id,driverName:d.name,before:'outside',after:'free',count:done?1:0})
+}
+
+// Dispatch access is explicit, independent of commission membership and
+// checked again against the current roster on every read and conditional retry.
+const TEAM_ADMIN = new Set(['teamSave','teamRotate','teamRevoke'])
+const RIGHTS = new Set(['assign','status','done','cancel','broadcast'])
+const TEAM_LIMIT = 240
+function teamDenied(){
+  fail(401,'Mã quản lý chưa đúng hoặc quyền điều phối đã bị thu hồi.')
+}
+async function teamDigest(raw) {
+  try {
+    const value = await codeDigest(raw)
+    const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ryo/team/v1/'+value))
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
+  } catch { teamDenied() }
+}
+function describeTeam(t){
+  const {id,name,members,rights,version,enabled,issuedAt,updatedAt}=t
+  return {id,name,members,rights,version,enabled,issuedAt,updatedAt,...(t.commissionId?{commissionId:t.commissionId}:{})}
+}
+// Same eligibility and settlement rules as the office. Use the historical
+// split on each trip, intersected with the live, enabled dispatch roster.
+function commissionSummary(ledger,commissionId,enabled,now) {
+  const sums={today:0,month:0,ryoDue:0,confirmedDue:0,managerDue:0}
+  const today=vnDay(now)
+  const first=today-new Date(today*86400000).getUTCDate()+1
+  for(const driver of ledger.drivers){
+    if(!enabled.has(driver.id))continue
+    for(const t of driver.outside){
+      const s=t.share
+      if(!s || s.managerId!==commissionId || !FLOWS.has(s.flow) || t.end>now ||
+         !(t.count>0) || !(t.rate>0) || !Number.isSafeInteger(s.amount) ||
+         (s.flow!=='confirmed' && t.collected==null))continue
+      const day=vnDay(t.end)
+      if(day===today)sums.today+=s.amount
+      if(day>=first)sums.month+=s.amount
+      if(s.settled!=null)continue
+      if(s.flow==='manager')sums.managerDue+=t.count*t.rate-s.amount
+      else if(s.flow==='confirmed')sums.confirmedDue+=s.amount
+      else sums.ryoDue+=s.amount
+    }
+  }
+  return sums
+}
+function teamRoster(ledger,team,now) {
+  const ids=new Set(team.members)
+  const drivers=ledger.drivers.filter(d=>d.enabled&&ids.has(d.id)).map(d=>({...ownView(d,now).driver,...(d.offerRef?{offerRef:d.offerRef}:{})}))
+  const {id,name,version,rights}=team
+  const view={now,team:{id,name,version,rights},drivers}
+  const enabled=new Set(drivers.map(d=>d.id))
+  const roster=ledger.shifts.filter(s=>enabled.has(s.driverId)&&s.state==='approved'&&s.end>now)
+    .map(({driverId,start,end})=>({driverId,start,end})).sort((a,b)=>a.start-b.start)
+  if(roster.length)view.shifts=roster
+  if(team.commissionId && ledger.managers.some(m=>m.id===team.commissionId))
+    view.commission=commissionSummary(ledger,team.commissionId,enabled,now)
+  if(rights.includes('broadcast')){
+    view.offers=ledger.offers.filter(o=>o.authorTeam===id&&(!o.driverId||ids.has(o.driverId))).map(o=>offerRecord(o,now))
+  }
+  return attachAlerts(view,ledger.offers,now)
+}
+function teamLog(ledger,team,now,action,details){
+  ledger.teamAudit.unshift({at:now,teamId:team.id,teamName:team.name,action,...details})
+  if(ledger.teamAudit.length>TEAM_LIMIT)ledger.teamAudit.length=TEAM_LIMIT
+}
+async function updateTeam(ledger,body,now){
+  const creating=body.action==='teamSave'&&body.id===undefined
+  let team=creating?{id:crypto.randomUUID(),enabled:true,version:0}:ledger.teams.find(t=>t.id===body.id)
+  if(!team)fail(404,'Không tìm thấy nhóm điều phối.')
+  if(!creating&&team.version!==body.version)conflict()
+  let issued
+  if(body.action==='teamSave'){
+    const name=requiredText(body.name,48,'Tên quản lý').normalize('NFC').replace(/ +/g,' ')
+    if(ledger.teams.some(t=>t.id!==team.id&&t.name.toLowerCase()===name.toLowerCase()))
+      fail(400,'Tên quản lý đã có. Thêm tên nhóm để phân biệt.')
+    validateIds(body.members,true)
+    validateIds(body.rights,true)
+    if(body.rights.some(a=>!RIGHTS.has(a)))fail(400,'Có quyền không hợp lệ.')
+    const members=new Set(body.members)
+    const known=ledger.drivers.filter(d=>members.has(d.id))
+    if(known.length!==members.size)fail(400,'Danh sách có shipper không tồn tại.')
+    if(creating&&!known.some(d=>d.enabled))fail(400,'Hãy chọn ít nhất một shipper đang hoạt động.')
+    if(ledger.teams.some(t=>t.id!==team.id&&t.members.some(id=>members.has(id))))
+      fail(409,'Có shipper thuộc nhóm khác. Hãy bỏ phân công cũ trước khi chuyển nhóm.')
+    if(body.commissionId!=null){
+      if(!team.enabled || !ledger.managers.some(m=>m.id===body.commissionId))
+        fail(400,'Hãy chọn quản lý hoa hồng hiện có cho nhóm đang mở.')
+      if(body.commissionVersion!==ledger.commissionVersion)conflict()
+      if(ledger.teams.some(t=>t.id!==team.id&&t.enabled&&t.commissionId===body.commissionId))
+        fail(409,'Quản lý hoa hồng này đang liên kết với nhóm khác. Hãy ngừng chia sẻ ở nhóm cũ trước.')
+      team.commissionId=body.commissionId
+    }else delete team.commissionId
+    Object.assign(team,{name,members:[...body.members],rights:[...body.rights]})
+    if(creating)ledger.teams.push(team)
+  }
+  if(body.action==='teamRevoke'){
+    if(!team.enabled)fail(400,'Quyền của nhóm này đã bị thu hồi.')
+    team.enabled=false
+    delete team.commissionId
+    team.digest=null
+  }
+  if(creating||body.action==='teamRotate'){
+    const code=freshCode()
+    team.digest=await teamDigest(code)
+    team.enabled=true
+    team.issuedAt=now
+    issued={id:team.id,code}
+  }
+  // A revoked grant must never revive an earlier open broadcast.
+  for(const offer of ledger.offers){
+    if(offer.state==='open' && offer.teamId===team.id &&
+      (!team.enabled || (offer.authorTeam===team.id && !team.rights.includes('broadcast')))){
+      Object.assign(offer,{state:'cancelled',details:'',closed:now,closedBy:'Văn phòng'})
+    }
+  }
+  team.updatedAt=now
+  team.version++
+  const linked=ledger.managers.find(m=>m.id===team.commissionId)
+  teamLog(ledger,team,now,creating?'teamCreate':body.action,{memberCount:team.members.length,rights:[...team.rights],...(linked?{managerName:linked.name}:{})})
+  return issued
+}
+async function dispatchTeam(body,bucket,now) {
+  const digest=await teamDigest(body.code)
+  for(let i=0;i<4;i++){
+    const ledger=await readLedger(bucket)
+    const team=ledger.teams.find(t=>t.enabled&&matches(t.digest,digest))
+    if(!team)teamDenied()
+    expireOffers(ledger,now)
+    if(body.action==='list')return teamRoster(ledger,team,now)
+    if(OWNER_OFFER.has(body.action)){
+      updateOffer(ledger,body,now,team)
+      auditOperation(ledger,body,now,'team',null,team)
+      if(await saveLedger(bucket,ledger,now))return teamRoster(ledger,team,now)
+      continue
+    }
+    if(body.action==='broadcast'||!RIGHTS.has(body.action)||!team.rights.includes(body.action))fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
+    const driver=ledger.drivers.find(d=>d.enabled&&d.id===body.id&&team.members.includes(d.id))
+    if(!driver)fail(403,'Shipper không còn thuộc phạm vi điều phối của bạn.')
+    if(team.version!==body.teamVersion||driver.version!==body.version)conflict()
+    const allowed=new Set(['action','code','id','version','teamVersion',...(body.action==='status'?['status','count']:['ref'])])
+    if(Object.keys(body).some(k=>!allowed.has(k)))fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
+    const before=driver.status
+    const meta={driverId:driver.id,driverName:driver.name,before}
+    const actor={teamId:team.id,teamName:team.name}
+    const previousEvents=driver.events.length
+    if(body.action==='status'){
+      if(body.status==='ryo')fail(403,'Dùng Giao đơn và nhập mã đơn để giao đơn Ryo.')
+      if(before!=='outside'&&body.count!==undefined)fail(400,'Chỉ ghi số đơn khi kết thúc chuyến ngoài.')
+      changeStatus(ledger.drivers,driver,body,now,'team',ledger.managers)
+      if(before==='outside'){
+        meta.count=body.count
+        Object.assign(driver.outside.at(-1),actor)
+      }
+    }else{
+      const ref=parseRef(body.ref)
+      meta.ref=ref
+      if(body.action==='assign'){
+        // A dispatcher assigns the reference only. Financial details remain
+        // unset until the owner fills them in, including for completed jobs.
+        changeStatus(ledger.drivers,driver,{action:'status',status:'ryo',ref},now,'team',ledger.managers)
+        Object.assign(driver.orders.at(-1),{assignedByTeam:team.id,assignedByName:team.name})
+      }else{
+        const current=active(driver)
+        if(!current||!sameRef(current,ref))conflict()
+        updateOrder(driver,body,now,'team')
+        Object.assign(current,{closedByTeam:team.id,closedByName:team.name})
+      }
+    }
+    if(previousEvents<driver.events.length)Object.assign(driver.events.at(-1),actor)
+    driver.version++
+    teamLog(ledger,team,now,body.action,{...meta,after:driver.status})
+    auditOperation(ledger,body,now,'team',driver,team)
+    if(await saveLedger(bucket,ledger,now))return teamRoster(ledger,team,now)
+  }
+  conflict()
+}
+
+async function readLedger(bucket) {
+  try {
+    const stored = await bucket.get(LEDGER_KEY)
+    if (!stored) return { drivers: [], managers: [], commissionVersion: 0, teams: [], teamAudit: [], offers: [], shifts: [], audit: [], etag: null }
+    const data = await stored.json()
+    if (data?.schema === 1 && Array.isArray(data.drivers) && stored.etag) {
+      const { managers = [], commissionVersion = 0, teams = [], teamAudit = [], offers = [], shifts = [], audit = [] } = data
+      if(!Array.isArray(shifts)||!Array.isArray(audit))throw new Error()
+      if(!Array.isArray(offers)||!Array.isArray(teams)||!Array.isArray(teamAudit))throw new Error()
+      if (!Array.isArray(managers) || !Number.isSafeInteger(commissionVersion) || commissionVersion < 0)
+        throw new Error()
+      for (const driver of data.drivers) {
+        if (!Object.hasOwn(driver, 'outside')) driver.outside = []
+        if (!Array.isArray(driver.outside)) throw new Error()
+        for (const trip of driver.outside) if (!Object.hasOwn(trip, 'share')) trip.share = null
+      }
+      return { drivers: data.drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit, etag: stored.etag }
+    }
+  } catch { /* Do not return R2 errors or storage metadata. */ }
+  fail(503, 'Chưa đọc được dữ liệu điều phối. Hãy kiểm tra lại sau.')
+}
+
+async function saveLedger(bucket, ledger, now=Date.now()) {
+  releaseVacantPriorities(ledger,now)
+  for(const o of ledger.offers)if(o.alertQueue&&(o.state!=='open'||now-o.created>90000))delete o.alertQueue
+  const { drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit, etag }=ledger
+  const onlyIf = etag === null
+    ? new Headers({ 'If-None-Match': '*' })
+    : new Headers({ 'If-Match': '"' + etag + '"' })
+  try {
+    return await bucket.put(LEDGER_KEY, JSON.stringify({ schema: 1, drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit }), {
+      onlyIf, httpMetadata: { contentType: 'application/json', cacheControl: 'private, no-store' }
+    })
+  } catch {
+    // If the network failed after a commit, never reissue this operation.
+    fail(503, 'Chưa xác nhận được thay đổi. Hãy tải lại danh sách trước khi thử lại.')
+  }
+}
+
+function adminView({drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit}, now) {
+  return attachAlerts({ now, drivers: drivers.map(publicDriver), managers, commissionVersion, teams:teams.map(describeTeam), teamAudit, offers:offers.map(o=>offerRecord(o,now)), shifts, audit },offers,now)
+}
+
+// Requests for the private statement are kept separate from live availability.
+// Explicit projection excludes customers, managers, internal commissions and keys.
+function bookView(ledger, driver, now) {
+  const from = (vnDay(now) - 29) * 86400000 - 7 * 3600000
+  const orders = driver.orders
+    .filter(o => o.closed == null || o.closed >= from ||
+      (o.state === 'done' && o.settled == null && (o.cod == null || o.cod > 0)))
+    .map(({ref,created,closed,state,pay,cod,settled,paidAt=null,rejectedAt=null}) =>
+      ({ref,created,closed,state,pay,cod,settled,paidAt,rejectedAt}))
+  const outside = driver.outside
+    .filter(t => t.end >= from || (t.count > 0 && t.collected == null && t.rate !== 0))
+    .map(t => ({
+      id:t.id, start:t.start, end:t.end, count:t.count, ...feeFields(t),
+      offerFare:t.offerFare??null, offerRef:t.offerRef??null, collected:t.collected,
+      paidAt:t.paidAt??null, rejectedAt:t.rejectedAt??null
+    }))
+  // Carry forward the last state, e.g. a shift that started before day one.
+  const prior = driver.events.findLastIndex(e => e.at < from)
+  const events = driver.events.filter((e,i) => e.at >= from || i === prior)
+    .map(({at,status}) => ({at,status}))
+  const shifts = ledger.shifts.filter(s => s.driverId === driver.id && s.end >= from)
+    .map(({id,driverId,start,end,state,created,updated,by}) =>
+      ({id,driverId,start,end,state,created,updated,by})).sort((a,b) => a.start-b.start)
+  return {...ownView(driver,now), book:{from,orders,outside,events,shifts}}
+}
+
+function paymentTarget(driver, body) {
+  const hasOrder = Object.hasOwn(body,'ref')
+  if (hasOrder === Object.hasOwn(body,'trip')) fail(400,'Hãy chọn đúng một đơn hoặc một chuyến ngoài.')
+  if (hasOrder) {
+    const ref = parseRef(body.ref)
+    const row = driver.orders.find(o => sameRef(o,ref))
+    if (!row || row.state !== 'done' || row.settled != null || !Number.isSafeInteger(row.cod) ||
+        row.cod <= 0 || row.fee == null) fail(409, 'Đơn này không có COD đang chờ nộp.')
+    return {row, amount:row.cod, paymentKind:'cod', ref:row.ref}
+  }
+  const row = driver.outside.find(t => t.id === body.trip)
+  if (!row || row.collected != null || !Number.isSafeInteger(row.rate) || !(row.rate>0) ||
+      !(row.count>0) || !Number.isSafeInteger(row.rate*row.count))
+    fail(409,'Chuyến này không có phí đang chờ nộp.')
+  return {row, amount:row.count*row.rate, paymentKind:'outside', ref:row.offerRef, trip:row.id}
+}
+
+// A courier declaration is not a receipt. Only settle/outsideCollect, which
+// already require owner authority, clear the corresponding amount due.
+function paymentOperation(driver, body, now) {
+  const {row, ...payment} = paymentTarget(driver,body)
+  if (body.action === 'reportPaid') {
+    if (row.paidAt != null) fail(409,'Khoản này đang chờ văn phòng xác nhận.')
+    if (money(body.amount) !== payment.amount) conflict()
+    row.paidAt = now
+    row.rejectedAt = null
+  } else {
+    if (row.paidAt == null) conflict()
+    row.paidAt = null
+    row.rejectedAt = now
+  }
+  return payment
+}
+
+// A scheduled shift is separate from attendance. It never changes the
+// courier's availability or creates worked minutes in payroll.
+function shiftOperation(ledger, driver, body, now, by) {
+  const {action} = body
+  const create = action === 'shiftCreate' || action === 'shiftRequest'
+  if (!driver.enabled && !['shiftReject','shiftCancel'].includes(action))
+    fail(409,'Không thể xếp ca cho shipper đã khóa.')
+  let shift
+  if (create) {
+    const {start,end} = body
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= now ||
+        start > now + 90*86400000 || !Number.isFinite(new Date(end).getTime()))
+      fail(400,'Chọn giờ bắt đầu trong tương lai, tối đa 90 ngày tới.')
+    if (end-start < 30*60000 || end-start > 16*3600000)
+      fail(400,'Thời lượng ca từ 30 phút đến 16 giờ.')
+    shift = {id:crypto.randomUUID(),driverId:driver.id,start,end,created:now,updated:now,by,
+      state:action === 'shiftCreate' ? 'approved' : 'pending'}
+  } else {
+    shift = ledger.shifts.find(s => s.id === body.shift && s.driverId === driver.id)
+    if (!shift || shift.start <= now) fail(409,'Ca không còn hợp lệ hoặc đã bắt đầu.')
+    const cancel = action === 'shiftCancel'
+    if (shift.state !== 'pending' && !(cancel && by === 'admin' && shift.state === 'approved'))
+      fail(409,'Ca đã được xử lý. Hãy tải lại lịch.')
+    shift.state = cancel ? 'cancelled' : action === 'shiftApprove' ? 'approved' : 'rejected'
+    shift.updated = now
+  }
+  if ((create || action === 'shiftApprove') && ledger.shifts.some(s =>
+      s.id !== shift.id && s.driverId === driver.id &&
+      (s.state === 'approved' || (s.state === 'pending' && s.start > now)) &&
+      s.start < shift.end && shift.start < s.end))
+    fail(409,'Shipper đã có ca trùng giờ đang chờ duyệt hoặc đã duyệt.')
+  if (create) ledger.shifts.push(shift)
+  return {shift:shift.id,start:shift.start,end:shift.end}
+}
+
+function operationFields(body, isAdmin) {
+  const fields = ['id','version','action',...(isAdmin?['commissionVersion']:['code'])]
+  switch(body.action) {
+    case 'myBook': break
+    case 'reportPaid': fields.push('amount','trip','ref'); break
+    case 'rejectPayment': fields.push('trip','ref'); break
+    case 'shiftCreate':
+    case 'shiftRequest': fields.push('start','end'); break
+    default: fields.push('shift')
+  }
+  if (Object.keys(body).some(k => !fields.includes(k)))
+    fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
+}
+
+function changeOperation(ledger,driver,body,now,by) {
+  if (!driver) fail(404,'Không tìm thấy shipper.')
+  if (body.version !== driver.version) conflict()
+  const details = body.action === 'reportPaid' || body.action === 'rejectPayment'
+    ? paymentOperation(driver,body,now)
+    : shiftOperation(ledger,driver,body,now,by)
+  driver.version++
+  return details
+}
+
+// Build this bounded log from validated records. Never persist request bodies,
+// private delivery notes, device endpoints, credentials, or digests in history.
+function auditOperation(ledger,body,now,by,driver,team,details={}) {
+  const action=body.action
+  const actor=by==='driver'?driver.name:by==='team'?team.name:'Văn phòng'
+  const entry={at:now,by,actor,action,...details}
+  if (OWNER_OFFER.has(action) || COURIER_OFFER.has(action)) {
+    const o=action==='offerPost'?ledger.offers[0]:ledger.offers.find(o=>o.id===body.offerId)
+    entry.ref=o.ref
+    if (o.driverId) driver=ledger.drivers.find(d=>d.id===o.driverId)
+    if (o.rate!=null) entry.amount=o.rate
+  } else if (TEAM_ADMIN.has(action)) {
+    const first=ledger.teamAudit[0]
+    entry.action=first.action
+    entry.teamName=first.teamName
+    if(first.managerName)entry.managerName=first.managerName
+    entry.count=first.memberCount
+  } else if (COMMISSION_ACTIONS.has(action)) {
+    if (action==='managerSave') {
+      const m=body.manager.id?ledger.managers.find(m=>m.id===body.manager.id):ledger.managers.at(-1)
+      entry.managerName=m.name
+      entry.count=m.members.length
+    } else {
+      const manager=ledger.managers.find(m=>m.id===body.managerId)
+      if(manager) entry.managerName=manager.name
+      entry.count=body.trips.length
+      if(action==='shareSettle') entry.amount=body.expectedShare
+    }
+  } else if (driver && PRICE_ACTIONS.has(action)) {
+    const ids=new Set(body.action==='outsideRate'||(action==='outsideCollect'&&!body.trips)?[body.trip]:body.trips)
+    const rows=driver.outside.filter(t=>ids.has(t.id))
+    if(rows.length===1) {
+      entry.trip=rows[0].id
+      if(rows[0].offerRef) entry.ref=rows[0].offerRef
+    }
+    entry.count=rows.reduce((n,t)=>n+t.count,0)
+    if (rows.every(t=>t.rate!=null)) entry.amount=rows.reduce((n,t)=>n+t.rate*t.count,0)
+    if(action==='outsideCollect')entry.paymentKind='outside'
+  } else if (driver && ['status','done','cancel','assign','edit','settle'].includes(action)) {
+    if(action==='status') {
+      entry.status=driver.status
+      if(driver.outside.at(-1)?.end===now && Number.isInteger(body.count))
+        entry.count=driver.outside.at(-1).count
+    }
+    if(typeof body.ref==='string' && body.ref) {
+      const row=driver.orders.find(o=>sameRef(o,body.ref))
+      if(row) {
+        entry.ref=row.ref
+        if(row.cod!=null && ['settle','edit','assign'].includes(action)) {
+          entry.amount=row.cod
+          entry.paymentKind='cod'
+        }
+      }
+    }
+  }
+  if(driver) Object.assign(entry,{driverId:driver.id,driverName:driver.name})
+  ledger.audit.unshift(entry)
+  if(ledger.audit.length>500)ledger.audit.length=500
+}
+
+export async function dispatch(body, admin, bucket, now = Date.now()) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.action !== 'string')
+    fail(400, 'Thiếu thao tác điều phối.')
+  if (admin==='team'){
+    if (!Number.isSafeInteger(now) || now < 0) fail(500, 'Đồng hồ máy chủ không hợp lệ.')
+    return dispatchTeam(body,bucket,now)
+  }
+  const isAdmin = admin === true
+  const digest = isAdmin ? null : await codeDigest(body.code)
+  const operation=(isAdmin?OFFICE_OPERATIONS:COURIER_OPERATIONS).has(body.action)
+  if (isAdmin && !operation && !OWNER_OFFER.has(body.action) && !ADMIN_ACTIONS.has(body.action) && !COMMISSION_ACTIONS.has(body.action) && !TEAM_ADMIN.has(body.action))
+    fail(400, 'Thao tác không hợp lệ.')
+  if (!Number.isSafeInteger(now) || now < 0) fail(500, 'Đồng hồ máy chủ không hợp lệ.')
+
+  // If two distinct drivers changed the same R2 object, retry with the new
+  // snapshot. Authentication and the selected driver's version are checked
+  // again each time, including after credential rotation or deactivation.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const ledger = await readLedger(bucket)
+    expireOffers(ledger,now)
+    const { drivers, managers, commissionVersion } = ledger
+    let driver
+    if (!isAdmin) {
+      driver = drivers.find(d => d.enabled && matches(d.digest, digest))
+      if (!driver) denyDriver()
+      if (!operation && !DRIVER_ACTIONS.has(body.action) && !COURIER_OFFER.has(body.action)) fail(403, 'Thao tác này chỉ dành cho điều phối viên.')
+      if (body.action === 'me') return courierView(ledger,driver,now)
+      if (body.action === 'myBook') {
+        operationFields(body,false)
+        if (body.id !== undefined && driver.id !== body.id) fail(403,'Bạn chỉ có thể xem sổ của mình.')
+        return bookView(ledger,driver,now)
+      }
+      if (driver.id !== body.id) fail(403, 'Bạn chỉ có thể cập nhật trạng thái của mình.')
+      if (!operation && ['fee', 'cod', 'pay', 'rate', 'rateBps', 'rateMode', 'collected', 'outside', 'trip', 'trips', 'share', 'manager', 'managerId',
+           'managers', 'commissionVersion', 'flow', 'amount', 'settled', 'batch'].some(k => Object.hasOwn(body, k)))
+        fail(403, 'Chỉ điều phối viên được nhập số tiền.')
+    } else {
+      if (body.action === 'list') return adminView(ledger, now)
+      driver = drivers.find(d => d.id === body.id)
+    }
+    let issued, issuedTeam, auditDetails
+    const by=isAdmin?'admin':'driver'
+    if (operation) {
+      operationFields(body,isAdmin)
+      auditDetails=changeOperation(ledger,driver,body,now,by)
+    } else if ((isAdmin?OWNER_OFFER:COURIER_OFFER).has(body.action)) {
+      updateOffer(ledger,body,now,null,isAdmin?null:driver)
+    } else if (isAdmin && TEAM_ADMIN.has(body.action)) {
+      issuedTeam=await updateTeam(ledger,body,now)
+    } else if (isAdmin && COMMISSION_ACTIONS.has(body.action)) {
+      if (body.commissionVersion !== commissionVersion) conflict()
+      changeCommission(ledger, body, now)
+      ledger.commissionVersion++
+    } else {
+      if (PRICE_ACTIONS.has(body.action) && body.commissionVersion !== undefined &&
+          body.commissionVersion !== commissionVersion) conflict()
+      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers)
+      if (PRICE_ACTIONS.has(body.action)){
+        ledger.commissionVersion++
+        if(body.action!=='outsideCollect'){
+          const ids=new Set(body.action==='outsideRate'?[body.trip]:body.trips)
+          const refs=new Map(driver.outside.filter(t=>t.offerRef&&ids.has(t.id)).map(t=>[t.offerRef,t]))
+          for(const o of ledger.offers)if(refs.has(o.ref)&&o.driverId===driver.id)
+            Object.assign(o,feeFields(refs.get(o.ref)))
+        }
+      }
+    }
+    if (issued) driver=drivers.find(d=>d.id===issued.id)
+    auditOperation(ledger,body,now,by,driver,null,auditDetails)
+    const written = await saveLedger(bucket, ledger, now)
+    if (!written) continue
+    if (!isAdmin) return operation?bookView(ledger,driver,now):courierView(ledger,driver,now)
+    const result = adminView(ledger, now)
+    if (issued) result.issued = issued
+    if (issuedTeam) result.issuedTeam = issuedTeam
+    return result
+  }
+  conflict()
+}

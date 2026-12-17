@@ -1,0 +1,6 @@
+{
+ "name":"ryo-giong-rieng-ui-tests",
+ "private":true,
+ "scripts":{"test":"node verify.cjs && node operations.mjs && node cashbook.mjs && node dispatch.mjs && node team.mjs && node offers.mjs && node --test alerts.mjs && node release-race.mjs && node commission.mjs && node commission.mjs --existing --percent && node commission.mjs --manager && node commission.mjs --confirmed"},
+ "devDependencies":{"jsdom":"31.3.0","fake-indexeddb":"6.2.9"}
+}

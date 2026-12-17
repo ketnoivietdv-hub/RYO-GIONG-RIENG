@@ -1,0 +1,136 @@
+'use strict'
+// The owner sees only the current view, never a stored copy of login codes.
+;(()=>{
+ const amount=n=>n.toLocaleString('vi-VN')+' ₫'
+ const date=n=>local(n).slice(0,10)
+ const clock=n=>local(n).slice(11)
+ const stamp=n=>niceDay(date(n))+' · '+clock(n)
+ const role={admin:'Văn phòng',driver:'Shipper',team:'Quản lý'}
+ const status={off:'Kết ca',free:'Rảnh',break:'Tạm nghỉ',outside:'Đi đơn ngoài',ryo:'Đi đơn Ryo'}
+ const titles={add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở lại tài khoản',rotate:'Đổi mã shipper',assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất đơn',cancel:'Hủy đơn',edit:'Sửa đơn Ryo',settle:'Nhận COD',outsideRate:'Sửa phí ngoài',outsideAll:'Áp phí ngoài',outsideCollect:'Thu phí ngoài',offerPost:'Tạo đơn',offerTake:'Nhận đơn',offerWithdraw:'Thu hồi đơn',offerFinish:'Giao xong',offerCancel:'Hủy giao',teamCreate:'Cấp quyền nhóm',teamSave:'Sửa quyền nhóm',teamRevoke:'Thu hồi quyền',teamRotate:'Đổi mã nhóm',managerSave:'Cài hoa hồng',shareAssign:'Phân bổ hoa hồng',shareSettle:'Chốt hoa hồng',shiftRequest:'Đăng ký ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca',reportPaid:'Báo đã nộp',rejectPayment:'Trả về kiểm tra'}
+ const link=(key,label,glyph='chevron-right',css='link')=>`<button type="button" class="${css}" data-fleet="tab" data-id="${key}">${esc(label)} ${icon(glyph,16)}</button>`
+ let snapshot=null
+ function summarize(data){
+  const {now,drivers,offers=[],shifts=[]}=data
+  const roster=drivers.filter(d=>d.enabled&&d.status!=='off')
+  const open=offers.filter(o=>o.state==='open'&&o.expires>now)
+  const free=roster.filter(d=>d.status==='free').length
+  const outside=roster.filter(d=>d.status==='outside')
+  const late=outside.filter(d=>now-d.since>=2700000).sort((a,b)=>a.since-b.since)
+  const pending=shifts.filter(s=>s.state==='pending'&&s.start>now).length
+  const orders=drivers.flatMap(d=>d.orders)
+  const trips=drivers.flatMap(d=>d.outside)
+  const cod=orders.filter(o=>o.state==='done'&&o.cod>0&&!o.settled)
+  const due=trips.filter(t=>t.rate>0&&t.count>0&&!t.collected)
+  const claims=[...cod,...due].filter(x=>x.paidAt).length
+  const unpriced=trips.filter(t=>t.count>0&&t.rate==null).length
+  const missing=orders.filter(o=>o.state==='done'&&(o.cod==null||o.fee==null)).length
+  const issues=[]
+  if(claims)issues.push(['receipts','file-check',claims+' khoản đã báo nộp','Đối chiếu số tiền thực nhận trước khi xác nhận.'])
+  if(pending)issues.push(['shifts','clock',pending+' ca chờ duyệt','Xem người đăng ký và khung giờ làm việc.'])
+  if(open.length)issues.push(['offers','package',open.length+' đơn đang chờ nhận',free?'Theo dõi shipper nhận đơn hoặc thu hồi khi cần.':'Chưa có shipper rảnh.'])
+  if(unpriced)issues.push(['outside','tags',unpriced+' chuyến chưa chốt phí','Bổ sung phí trước khi thu và chia hoa hồng.'])
+  if(missing)issues.push(['orders','file-pen-line',missing+' đơn thiếu số tiền','Nhập đủ cước và COD còn thiếu.'])
+  for(const d of late)issues.unshift(['focus','timer',d.name+' · '+Math.floor((now-d.since)/60000)+' phút','Đang đi đơn ngoài từ '+clock(d.since)+'. Kiểm tra khi shipper đã dừng xe.',d.id])
+  const finished=orders.filter(o=>o.state==='done'&&date(o.closed)===date(now)).length+trips.reduce((n,t)=>n+(date(t.end)===date(now)?t.count:0),0)
+  return {issues,roster,free,outside,late,finished,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
+ }
+ function watch(data){
+  snapshot={data,stats:summarize(data)}
+  if(snapshot.stats.issues.length)document.querySelector('#bar [data-act="bell"]')?.classList.add('bell')
+ }
+ function forget(data){if(snapshot?.data===data)snapshot=null}
+ function cards(data){
+  const s=snapshot?.data===data?snapshot.stats:summarize(data)
+  const block=(title,value,sub,action,id,glyph,color)=>`<button type="button" data-fleet="${action}" data-id="${id}" class="ops-stat card">
+    <span class="badge-icon ${color}">${icon(glyph,20)}</span><span><small>${title}</small><strong>${value}</strong><small>${sub}</small></span>
+  </button>`
+  return `<div class="ops-stats">
+    ${block('Shipper rảnh',s.free+' / '+s.roster.length,'trong ca','filter','free','user-round','green')}
+    ${block('Đang đi ngoài',s.outside.length,s.late.length?s.late.length+' chuyến từ 45 phút':'Theo trạng thái báo','filter','outside','route','orange')}
+    ${block('Giao xong hôm nay',s.finished,'Ryo và đơn ngoài','tab','cashbook','package-check','blue')}
+    ${block('Phí ngoài còn thu',amount(s.fees),'COD riêng · '+amount(s.cod),'tab','receipts','file-check','purple')}
+   </div>${s.issues.length?`<button class="ops-focus" data-fleet="attention" type="button">${icon('bell-ring',19)}<span class="grow"><b>${esc(s.issues[0][2])}</b>${s.issues.length>1?' · Còn '+(s.issues.length-1)+' mục cần xem':''}</span> Xem ${icon('arrow-right',16)}</button>`:''}`
+ }
+ function tasks(data){
+  const list=summarize(data).issues
+  return list.map(([key,glyph,text,note,id])=>`<button type="button" class="ops-task" data-fleet="${id?'focus':'tab'}" data-id="${esc(id||key)}">
+    <span class="badge-icon orange">${icon(glyph,19)}</span><span class="grow"><b>${esc(text)}</b><small>${esc(note)}</small></span>${icon('chevron-right',16)}</button>`).join('')
+ }
+ function show(data){modal('Việc cần kiểm tra',tasks(data)+line('Mốc 45 phút chỉ để nhắc kiểm tra. Không tự đổi trạng thái hoặc tính thêm phí.'))}
+ const bell=()=>snapshot&&route==='fleet'?tasks(snapshot.data):op('go:fleet','Xem cảnh báo điều phối','bell-ring','btn soft')
+ const note=e=>[e.driverName&&e.driverName!==e.actor?e.driverName:'',e.ref,e.managerName,e.teamName,status[e.status],
+  e.start&&e.end?stamp(e.start)+' – '+(date(e.start)===date(e.end)?clock(e.end):stamp(e.end)):'',
+  e.amount!=null?(e.paymentKind==='cod'?'COD · ':e.paymentKind==='outside'?'Phí ngoài · ':'')+amount(e.amount):'',
+  e.count!=null?'Số lượng '+e.count:''].filter(Boolean).join(' · ')
+ function render(drivers,now,data){
+  return `<section class="card pad stack" id="op-log">
+   <div class="between wrap"><div><h2>Nhật ký điều phối</h2><p class="small">500 thay đổi gần nhất từ phiên bản 9 · Giờ Việt Nam</p></div><div class="wrap">
+    <button class="btn sm" data-fleet="refresh">${icon('refresh-cw',16)} Làm mới</button>
+    <button class="btn sm" id="op-export">${icon('download',16)} Xuất CSV</button>
+    <button class="btn sm soft" id="op-archives">${icon('archive',16)} Bản đối chiếu</button></div>
+   </div>
+   <div class="op-fields">
+    ${field('Ngày',`<input type="date" id="op-day" max="${date(now)}">`)}
+    ${field('Người thực hiện',`<select id="op-role"><option value="">Tất cả</option>${Object.entries(role).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select>`)}
+    ${field('Tìm theo tên, mã đơn hoặc thao tác',`<input type="search" id="op-query" placeholder="Nhập từ khóa…">`)}
+   </div>
+   <div class="between"><b id="op-count"></b><button id="op-reset" class="link">Xóa bộ lọc</button></div>
+   <div id="op-rows"></div>
+   <button class="btn" id="op-more" hidden>Xem thêm</button>
+  </section>`
+ }
+ function init(drivers,now,write,data,request){
+  const root=$('#op-log')
+  if(!root)return
+  let list=[],limit=40
+  const el=id=>root.querySelector('#op-'+id)
+  const cells=e=>[stamp(e.at),role[e.by]||'Văn phòng',e.actor,titles[e.action]||'Cập nhật',note(e)]
+  function draw(){
+   const q=cleanSearch(el('query').value.trim())
+   list=(data.audit||[]).filter(e=>(!el('day').value||date(e.at)===el('day').value)&&(!el('role').value||e.by===el('role').value)&&cleanSearch(cells(e).join(' ')).includes(q))
+   el('count').textContent=list.length+' thao tác'
+   el('rows').innerHTML=list.slice(0,limit).map(e=>{
+    const [at,who,name,title,detail]=cells(e)
+    return `<div class="ops-row"><span>${esc(at)}</span><span><strong>${esc(name)}</strong><small>${esc(who)}</small></span><span><b>${esc(title)}</b><small>${esc(detail)}</small></span></div>`
+   }).join('')||empty('Chưa có thay đổi phù hợp.','','','notebook-tabs')
+   el('more').hidden=list.length<=limit
+   el('export').disabled=!list.length
+  }
+  el('more').onclick=()=>{limit+=40;draw()}
+  for(const key of ['day','role','query'])el(key).oninput=()=>{limit=40;draw()}
+  el('reset').onclick=()=>{for(const k of ['day','role','query'])el(k).value='';limit=40;draw()}
+  el('export').onclick=()=>{
+   const rows=[['Thời gian','Vai trò','Người thực hiện','Thao tác','Chi tiết'],...list.map(cells)]
+   giveBlob(new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Ryo-nhat-ky-'+date(now)+'.csv')
+  }
+  async function archives(body,button){
+   if(button.disabled)return
+   button.disabled=true
+   try{
+    const info=await request(body)
+    if(!root.isConnected||!button.isConnected||button.closest('dialog')&&!$('#modal').open)return
+    if(body.action==='archiveDownload'){
+      if(info.archiveCopy?.format!=='ryo-ledger-report-1')throw Error('Không tải được bản đối chiếu.')
+      giveBlob(new Blob([JSON.stringify(info.archiveCopy,null,2)],{type:'application/json'}),'Ryo-doi-chieu-'+local(info.archiveCopy.at).replace(':','')+'.json')
+      return
+    }
+    const items=info.archives||[]
+    modal('Bản đối chiếu điều phối',`<p>Mỗi ngày có thay đổi, máy chủ lưu bản đối chiếu và cập nhật khi phát sinh thao tác mới cách lần lưu trước ít nhất 15 phút. Giữ tối đa 7 bản theo ngày, luân phiên mỗi tuần, và một bản lưu tay.</p>
+     ${line('Bản JSON có tên nhân sự và số tiền, không có mã đăng nhập hay ghi chú giao hàng. Giữ tệp riêng để kiểm tra sổ. Tệp không ghi đè giao dịch trên máy chủ.')}
+     <div>${items.map((s,i)=>`<div class="between ops-saved"><div><strong>${stamp(s.at)}${s.slot==='manual'?' · Lưu tay':''}</strong><small>${s.drivers} shipper · ${s.orders} đơn Ryo · ${s.trips} chuyến ngoài</small></div>
+       <button class="btn sm" data-archive="${i}">${icon('download',16)} JSON</button></div>`).join('')||'<p class="small">Chưa có bản đối chiếu.</p>'}</div>
+      <div class="wrap end">${op('close','Đóng')}<button id="op-save" class="btn primary" ${drivers.length?'':'disabled'}>${items.some(s=>s.slot==='manual')?'Cập nhật bản lưu tay':'Lưu bản đối chiếu'}</button></div>`)
+    $('#op-save').onclick=e=>archives({action:'archiveSave'},e.currentTarget)
+    for(const b of document.querySelectorAll('[data-archive]')){
+     const {slot,at}=items[Number(b.dataset.archive)]
+     b.onclick=()=>archives({action:'archiveDownload',slot,at},b)
+    }
+   }catch(e){if(root.isConnected)notify(e.message)}
+   finally{button.disabled=false}
+  }
+  el('archives').onclick=()=>archives({action:'archiveList'},el('archives'))
+  draw()
+ }
+ globalThis.ryoOps={watch,forget,bell,show,overview:cards,history:{render,init}}
+})()

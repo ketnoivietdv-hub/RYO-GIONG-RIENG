@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f3f7f6">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Quản lý nhóm Ryo · Giồng Riềng</title>
+  <link rel="stylesheet" href="/manager.css">
+  <script src="/manager.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M7 3H4c-1 0-1.5.8-1.5 2 1 9 7.5 15.5 16.5 16.5 1.2 0 2-.5 2-1.5v-3.2a1.8 1.8 0 0 0-1.5-1.7l-3.4-.8-2.2 2.1a17 17 0 0 1-6.3-6.3l2-2.2L8.7 4.5A1.7 1.7 0 0 0 7 3Z"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M9 12h12m-4-4 4 4-4 4"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M12 3 3 7v5c0 4 4 7 9 10 5-3 9-6 9-10V7Z"/><path d="m8.5 12 2.4 2.4L16 9.5"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="#fff"/></symbol>
+  <symbol id="sync-icon" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.5 8.5 0 0 0-16-2m0 6a8.5 8.5 0 0 0 16 2"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5m-9 5v10 M7.5 4.5l9 5"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+  <symbol id="coffee" viewBox="0 0 24 24"><path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Zm13 0h1a3 3 0 1 1 0 6h-1M6 3v2m4-2v2m4-2v2"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h8a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h8"/></symbol>
+  <symbol id="handoff-icon" viewBox="0 0 24 24"><path d="M6 4h12a2 2 0 0 1 2 2v15H4V6a2 2 0 0 1 2-2Zm2 6h8m-8 4h8m-8 4h4M9 2v4m6-4v4"/></symbol>
+  <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></symbol>
+</defs>
+</svg>
+<div class="shell" id="shell">
+  <header>
+    <div class="brand"><span class="logo">ryo</span><span>Giồng Riềng<small>Quản lý nhóm</small></span></div>
+    <button type="button" id="logout" hidden><svg><use href="#exit"/></svg>Đăng xuất</button>
+  </header>
+  <noscript>Vui lòng bật JavaScript và mở lại trang bằng Chrome hoặc Safari.</noscript>
+  <p id="browser" class="note" hidden>Nếu đang dùng Zalo, hãy chọn “Mở bằng trình duyệt” và dùng Chrome hoặc Safari để giữ phiên làm việc.</p>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <main>
+    <section id="login" class="card">
+      <div class="welcome">
+        <div><p class="eyebrow">RYO • QUẢN LÝ</p><h1>Điều phối<br>nhóm tài xế</h1></div>
+        <svg class="rider" aria-hidden="true" viewBox="0 0 240 175" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="139" cy="98" r="75" fill="#47cfa9" opacity=".36"/>
+          <path d="M39 76C3 38 60 34 75 46s34 7 51-7" stroke="#a8ecda" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="4 7"/>
+          <path d="M40 46c0-27 39-27 39 0 0 13-20 33-20 33S40 59 40 46" fill="#ff9e58" transform="translate(59 -17)"/><circle cx="118" cy="28" r="7" fill="white"/>
+          <ellipse cx="130" cy="154" rx="108" ry="9" fill="#014f45" opacity=".62"/>
+          <g fill="#fbf7e7" stroke="#143840" stroke-width="10"><circle cx="76" cy="132" r="20"/><circle cx="190" cy="132" r="20"/></g>
+          <rect x="38" y="59" width="63" height="43" rx="8" fill="#fe9745"/><rect x="37" y="56" width="65" height="10" rx="4" fill="#ffbd74"/>
+          <rect x="63" y="56" width="13" height="18" rx="1" fill="#ffe2ae"/>
+          <path d="M31 81H12m17 11H20" stroke="#fafffd" stroke-width="4" stroke-linecap="round"/>
+          <path d="M42 126q2-28 33-28h47l15 26h8q24-19 17-53l14-6 22 45q-32 2-38 27H90q-3-19-48-11Z" fill="#79efd0"/>
+          <path d="M99 135h56m20-55 15 50M177 69l-14-13h-11" stroke="#18444b" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <path d="M164 66q0-11 23-9v23q-23 1-23-14Z" fill="#c2f8e6"/><path d="M184 56a11 12 0 0 1 0 24Z" fill="#fff7c6"/>
+          <rect x="98" y="89" width="37" height="12" rx="6" fill="#163b47"/>
+          <path d="M159 126q9-30 38-23 17 5 21 20l-8 2q-20-17-42 2Zm-121-5q17-31 62-13l15 14H38Z" fill="#36cba4"/>
+        </svg>
+      </div>
+      <form id="signin" autocomplete="off" method="post">
+        <h2>Đăng nhập quản lý</h2>
+        <label for="code">Mã quản lý cá nhân</label>
+        <div class="input-wrap">
+          <input id="code" type="password" required autocomplete="off" spellcheck="false" autocorrect="off" maxlength="80" placeholder="Nhập hoặc dán mã" aria-describedby="key-note">
+          <button id="paste" type="button"><svg><use href="#pencil"/></svg>Dán</button>
+        </div>
+        <small id="key-note">Chỉ dùng mã quản lý riêng của bạn. Phiên đăng nhập chỉ lưu trong thẻ này. Hãy đăng xuất nếu dùng máy chung.</small>
+        <button class="action main" id="enter" type="submit">Đăng nhập</button>
+      </form>
+    </section>
+    <section id="board" hidden>
+      <div class="summary card">
+        <div class="summary-top">
+          <div><p class="eyebrow">NHÓM TÀI XẾ</p><h1 id="teamName"></h1></div>
+          <button type="button" id="handoff" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#handoff-icon"/></svg>Bàn giao ca</button>
+        </div>
+        <div class="totals">
+          <div><span>Trong ca</span><b id="working"></b></div>
+          <div><span>Đơn ngoài</span><b id="outsideTotal"></b></div>
+          <div><span>Đơn Ryo</span><b id="ryoTotal"></b></div>
+        </div>
+        <div class="team-mix" id="teamMix" aria-hidden="true"></div>
+        <p class="caption" id="teamCompleted"></p>
+      </div>
+      <div class="update">
+        <small id="synced"></small>
+        <button id="refresh" type="button"><svg><use href="#sync-icon"/></svg>Làm mới</button>
+      </div>
+      <button type="button" id="longTrips" aria-pressed="false" hidden>
+        <svg aria-hidden="true"><use href="#clock-icon"/></svg>
+        <span id="longMessage"></span>
+        <strong id="longLabel"></strong>
+      </button>
+      <details class="card" id="teamCommission" hidden>
+        <summary>Hoa hồng của tôi</summary>
+        <div id="commissionTotals"></div>
+        <small>Chỉ tính chuyến của bạn từ các tài xế đang hoạt động trong nhóm, theo ngày giao xong giờ Việt Nam. Tổng kỳ gồm cả khoản đã chốt. Chuyến chưa xác định phần chia hoặc chưa đủ điều kiện sẽ chưa được tính.</small>
+      </details>
+      <details class="card" id="shiftSchedule" hidden>
+        <summary id="shiftTitle"></summary>
+        <div id="shiftRows"></div>
+        <small>Chỉ hiển thị ca đã duyệt. Giờ vào ca thực tế do tài xế hoặc điều phối viên cập nhật.</small>
+      </details>
+      <section class="card" id="broadcast" hidden aria-labelledby="offerHeading">
+        <div class="offer-head">
+          <div>
+            <h2 id="offerHeading">Đơn ngoài của nhóm</h2>
+            <small id="offerStats" aria-live="polite"></small>
+          </div>
+          <button id="offerNew" type="button" class="action main"><svg aria-hidden="true"><use href="#route"/></svg>Tạo đơn</button>
+        </div>
+        <small class="offer-hint">Để nhận thông báo khi khóa màn hình, shipper cần bật thông báo trên trang chấm công và dùng thiết bị, trình duyệt có hỗ trợ. Muốn báo qua Zalo, bạn tự sao chép tin rồi dán vào nhóm.</small>
+        <div id="offerLive" class="offer-list"></div>
+        <details id="offerPast" hidden>
+          <summary id="offerPastTitle"></summary>
+          <div class="offer-list" id="offerHistory"></div>
+        </details>
+      </section>
+      <div class="tools card">
+        <nav id="filters" aria-label="Lọc tài xế theo trạng thái"></nav>
+        <div class="roster-tools">
+          <label class="search" for="search">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" id="search" placeholder="Tìm tên hoặc mã đơn" aria-label="Tìm tên tài xế hoặc mã đơn" autocomplete="off" maxlength="100">
+          </label>
+          <select id="sortDrivers" aria-label="Sắp xếp tài xế">
+            <option value="status">Theo trạng thái</option>
+            <option value="fewest">Ít đơn trước</option>
+            <option value="most">Nhiều đơn trước</option>
+            <option value="longest">Lâu nhất trước</option>
+            <option value="name">Tên A – Z</option>
+          </select>
+        </div>
+      </div>
+      <div class="list-heading">
+        <div><h2 id="result" aria-live="polite">Tài xế</h2><small id="barCaption"></small></div>
+        <small id="rights"></small>
+      </div>
+      <div id="drivers" aria-labelledby="result"></div>
+      <details class="card">
+        <summary>Hướng dẫn quản lý nhóm</summary>
+        <p>Chọn trạng thái để lọc danh sách. Bạn có thể tìm theo tên không dấu hoặc mã đơn đang giao. Dữ liệu tự làm mới mỗi 20 giây khi trang đang mở.</p>
+        <p>Thanh màu dưới tên tài xế so sánh số đơn đã giao hôm nay với người giao nhiều nhất nhóm. Chọn Rảnh và Ít đơn trước để chia việc. Số đơn dựa trên dữ liệu đã ghi nhận trong văn phòng.</p>
+        <p>Từ 45 phút ở trạng thái Đơn ngoài, tài xế sẽ được đánh dấu để bạn hỏi thăm. Đây là thời gian tính từ lần đổi trạng thái, không theo dõi vị trí và không tự trừ tiền.</p>
+        <p>Bàn giao ca tổng hợp số liệu của cả nhóm, kể cả khi bạn đang tìm hoặc lọc tài xế. Bạn có thể sao chép để tự gửi cho người phụ trách tiếp theo.</p>
+        <p id="guideStatus" hidden>Với chuyến tài xế tự nhận bên ngoài, chọn Đổi trạng thái rồi chọn Đi đơn ngoài. Khi về, chọn Rảnh và xác nhận số đơn đã giao. Nhập 0 nếu hủy chuyến.</p>
+        <p id="guideOffer" hidden>Chọn Tạo đơn để tài xế đang rảnh trong nhóm nhận đơn trên trang chấm công. Ai nhận thành công trước sẽ giữ đơn. Bạn có thể sao chép lời mời rồi tự dán vào Zalo. Mỗi đơn giao thành công tự cộng một đơn ngoài. Không cần nhập lại số đơn.</p>
+        <p id="guideAssign" hidden>Chọn Giao đơn Ryo cho tài xế đang rảnh rồi nhập mã đơn. Kiểm tra đúng người và mã trước khi giao.</p>
+        <p id="guideActive" hidden>Khi có mã đơn đang giao, cần hoàn tất hoặc hủy đơn trước khi đổi trạng thái. Chỉ xác nhận hoàn tất sau khi tài xế đã giao xong.</p>
+        <p>Chỉ những thao tác bạn có quyền thực hiện mới xuất hiện. Hãy kiểm tra lại thông tin nếu trạng thái vừa thay đổi.</p>
+      </details>
+    </section>
+    <footer>
+      <a href="tel:0944896959"><svg><use href="#phone"/></svg>Hỗ trợ · 0944 896 959</a>
+    </footer>
+  </main>
+</div>
+<dialog id="handoffDialog" aria-labelledby="handoffTitle">
+  <h2 id="handoffTitle">Bàn giao ca</h2>
+  <small id="handoffTeam"></small>
+  <textarea id="handoffText" aria-label="Tổng kết cả nhóm" readonly rows="10" spellcheck="false"></textarea>
+  <small id="handoffHint" role="status"></small>
+  <div class="choices">
+    <button type="button" class="action" id="handoffClose">Đóng</button>
+    <button type="button" class="action main" id="handoffCopy"><svg aria-hidden="true"><use href="#copy-icon"/></svg>Sao chép</button>
+  </div>
+</dialog>
+<dialog id="review" aria-labelledby="reviewTitle" aria-describedby="reviewBody">
+  <form id="edit" autocomplete="off" method="post">
+    <h2 id="reviewTitle"></h2>
+    <p id="reviewBody"></p>
+    <div id="assignment" hidden>
+      <label for="ref">Mã đơn Ryo</label>
+      <input id="ref" type="text" placeholder="Nhập mã đơn Ryo" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="refHint">
+      <small id="refHint">Dùng 1–40 ký tự gồm chữ không dấu, số, dấu gạch ngang hoặc gạch dưới. Bắt đầu bằng chữ hoặc số.</small>
+    </div>
+    <div id="switch" hidden>
+      <label for="status">Trạng thái mới</label>
+      <select id="status"></select>
+    </div>
+    <div id="trip" hidden>
+      <label for="tripCount">Số đơn ngoài đã giao trong chuyến này</label>
+      <div class="stepper">
+        <button type="button" class="action" id="minus" aria-label="Bớt một đơn">−</button>
+        <input type="number" inputmode="numeric" id="tripCount" min="0" max="30" step="1" required value="1" aria-describedby="tripHint">
+        <button type="button" class="action" id="plus" aria-label="Thêm một đơn">+</button>
+      </div>
+      <small id="tripHint" role="status"></small>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <div class="choices">
+      <button type="button" id="back" class="action">Quay lại</button>
+      <button type="submit" id="confirm" class="action main">Xác nhận</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="offerDialog" aria-labelledby="offerTitle">
+  <form id="offerForm" autocomplete="off" method="post">
+    <h2 id="offerTitle"></h2>
+    <fieldset id="offerFields" disabled hidden>
+      <small id="offerAudience"></small>
+      <div class="offer-grid">
+        <div>
+          <label for="offerFrom">Khu vực lấy hàng</label>
+          <input id="offerFrom" required maxlength="70" placeholder="Ví dụ, khu chợ" aria-describedby="offerPrivacy">
+        </div>
+        <div>
+          <label for="offerTo">Khu vực giao hàng</label>
+          <input id="offerTo" required maxlength="70" placeholder="Ví dụ, khu trường học" aria-describedby="offerPrivacy">
+        </div>
+      </div>
+      <small id="offerPrivacy">Tài xế rảnh trong nhóm thấy hai khu vực này. Không ghi tên, số điện thoại hoặc địa chỉ cụ thể.</small>
+      <label for="offerDetails">Ghi chú riêng <small>(nếu cần)</small></label>
+      <input id="offerDetails" maxlength="300" placeholder="Điểm hẹn, hướng dẫn nhận hàng…" aria-describedby="offerPrivate">
+      <small id="offerPrivate">Chỉ chủ văn phòng, người tạo và tài xế nhận đơn có thể xem.</small>
+      <div class="offer-grid offer-terms">
+        <div>
+          <label for="offerFare">Cước khách trả (₫)</label>
+          <input id="offerFare" inputmode="numeric" maxlength="13" placeholder="Ví dụ, 25.000" aria-describedby="offerFareHint">
+        </div>
+        <div>
+          <label for="offerMinutes">Thời hạn nhận</label>
+          <select id="offerMinutes">
+            <option value="5">5 phút</option>
+            <option value="10" selected>10 phút</option>
+            <option value="15">15 phút</option>
+            <option value="30">30 phút</option>
+          </select>
+        </div>
+      </div>
+      <small id="offerFareHint">Chỉ nhập cước giao hàng. Có thể để trống nếu chưa biết cước.</small>
+      <div id="feeLabel">Phí shipper nộp Ryo</div>
+      <div id="feeModes" role="group" aria-labelledby="feeLabel">
+        <button type="button" data-fee-mode="flat" aria-pressed="true">Tiền (₫)</button>
+        <button type="button" data-fee-mode="percent" aria-pressed="false">Phần trăm (%)</button>
+        <button type="button" data-fee-mode="later" aria-pressed="false">Chốt sau</button>
+      </div>
+      <div id="feeFlat">
+        <div class="fee-input">
+          <input id="offerRate" inputmode="numeric" maxlength="13" placeholder="Nhập phí" aria-label="Phí nộp Ryo bằng đồng">
+          <span aria-hidden="true">₫</span>
+        </div>
+        <button type="button" data-fast-fee="1000">1.000 ₫</button>
+        <button type="button" data-fast-fee="2000">2.000 ₫</button>
+      </div>
+      <div class="fee-input" id="feePercent" hidden>
+        <input id="offerPercent" inputmode="decimal" maxlength="10" placeholder="Ví dụ, 7,5" aria-label="Phí Ryo theo phần trăm cước" disabled>
+        <span aria-hidden="true">%</span>
+      </div>
+      <div id="offerFeeSummary" role="status" aria-live="polite" aria-atomic="true"></div>
+      <small>Chỉ tính phí khi giao thành công.</small>
+      <div class="offer-fair">
+        <label for="offerPriority"><input type="checkbox" id="offerPriority" aria-describedby="offerPriorityHelp" checked>Ưu tiên shipper ít đơn</label>
+        <small id="offerPriorityHelp">Tất cả shipper rảnh có ít đơn nhất trong nhóm được nhận trước 20 giây. Sau đó, ai rảnh trong nhóm cũng có thể nhận. Tính đơn Ryo và đơn ngoài đã giao hôm nay theo giờ Việt Nam, không tính đơn hủy.</small>
+        <small>Nếu bằng nhau hoặc không còn ai được ưu tiên đang rảnh, đơn mở ngay cho cả nhóm.</small>
+      </div>
+    </fieldset>
+    <div id="offerPreview" hidden></div>
+    <p id="offerError" role="alert" hidden></p>
+    <div class="choices">
+      <button type="button" class="action" id="offerBack">Quay lại</button>
+      <button type="submit" class="action main" id="offerReview">Xem lại</button>
+      <button type="submit" class="action main" id="offerConfirm" hidden></button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

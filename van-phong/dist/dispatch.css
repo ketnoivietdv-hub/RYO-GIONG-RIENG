@@ -1,0 +1,99 @@
+/* Văn phòng Ryo · Điều phối shipper */
+#fleet{display:flex;flex-direction:column;gap:17px;font-variant-numeric:tabular-nums;min-width:0}
+.fl-toolbar{gap:15px}
+.fl-tabs{background:#e9eef3;border-radius:13px;padding:4px;gap:3px;max-width:100%}
+.fl-tab{color:#4f5d72;border:1px solid transparent;padding:9px 13px;border-radius:10px;line-height:1.5;font-size:.85rem;font-weight:600;text-align:center}
+.fl-tab:hover{color:#00775f}
+.fl-tab.selected{background:white;color:#00775f;box-shadow:0 2px 6px #12253109;border-color:#e6ebef}
+.fl-updated{gap:6px 12px}
+.fl-updated .link{font-size:.8rem}
+.fl-private{align-items:center;flex-wrap:wrap;background:#e9f5f2}
+.fl-private>span{flex:1 1 270px}
+.fl-private .link{font-size:.8rem}
+.fl-alert{color:#8c421a;border:1px solid #f2d6b5;background:#fff7e8;border-radius:12px;padding:13px 16px;font-size:.875rem}
+.fl-alert.stack{gap:10px}
+.fl-empty{align-items:center;justify-content:center;text-align:center;min-height:320px;padding:40px 18px;gap:14px;background:radial-gradient(ellipse at 50% -50%,#d8fbef,#fff 78%)}
+.fl-empty .badge-icon{width:56px;height:56px;border-radius:17px}
+.fl-empty p{font-size:.93rem;line-height:1.8;color:#526677;max-width:490px;margin-bottom:5px}
+.fl-filters{display:flex;justify-content:space-between;gap:12px 18px;align-items:center;flex-wrap:wrap}
+.fl-filters .chip{gap:7px;padding:7px 12px;background:#fff;font-size:.805rem}
+.fl-filters .chip:hover,.fl-filters .chip.active{background:var(--mint);border-color:#98dac8;color:#006d57}
+.fl-filters .chip b{font-size:.78rem}
+.fl-search{display:flex;gap:8px;border-radius:11px;align-items:center;min-width:190px;flex:1;max-width:265px;padding:0 12px;border:1px solid #dce3e7;color:var(--muted);background:white}
+.fl-search:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px #00987612}
+.fl-search input,.fl-search input:focus{border:none;box-shadow:none;outline:none;padding:8px 0;font-size:.85rem;min-height:39px}
+.fl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:15px}
+.fl-driver{padding:18px;display:flex;flex-direction:column;gap:13px;overflow-wrap:anywhere}
+.fl-driver h3{font-size:1rem}
+.fl-driver .ic{align-self:flex-start}
+.fl-driver .initials{height:42px;width:42px;font-size:.875rem}
+.fl-driver .grow>small{display:block;margin-top:3px}
+.fl-state{gap:8px 12px}
+.fl-state .pill{font-weight:600;font-size:.8rem;padding:6px 11px}
+.fl-state b{font-size:.9rem}
+.fl-free{color:#007156;background:#def8ed}
+.fl-ryo{color:#1f5dae;background:#e8f2ff}
+.fl-outside{color:#a0520a;background:#ffeedb}
+.fl-break{color:#7446b6;background:#f1eafe}
+.fl-locked{color:#9c3535;background:#ffeded}
+.fl-values{color:#4b5f71}
+.fl-actions{border-top:1px solid var(--line);padding-top:14px;gap:8px;margin-top:auto}
+.fl-actions .btn,.fl-order-actions .btn{min-height:37px;font-size:.81rem;line-height:1.4}
+.fl-actions .link,.fl-order-actions .link{font-size:.8rem;min-height:35px}
+.fl-debt{font-size:.81rem;color:#a4510a}
+.fl-cod{display:flex;align-items:center;gap:14px;padding:15px 20px;flex-wrap:wrap}
+.fl-cod .grow{flex-basis:180px}
+.fl-cod h2{color:#045d4b;font-size:1.35rem;overflow-wrap:anywhere}
+.fl-orders{padding-inline:22px}
+.fl-order{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr) minmax(120px,.95fr) minmax(132px,.95fr);gap:15px;align-items:center;font-size:.875rem;padding:19px 0;overflow-wrap:anywhere}
+.fl-order+.fl-order{border-top:1px solid var(--line)}
+.fl-ident,.fl-tags{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.fl-ident b{font-size:.96rem}
+.fl-finance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fl-finance span{font-weight:500}
+.fl-finance small{display:block;font-weight:400;margin-bottom:4px}
+.fl-order-actions{gap:6px 11px;justify-content:flex-end}
+#fl-secret{font-family:ui-monospace,Consolas,monospace;font-weight:600;letter-spacing:.04em;font-size:clamp(.88rem,3.3vw,1.1rem);color:#006451;background:#eafaf5;text-align:center}
+@media(max-width:1250px){
+  .fl-order{grid-template-columns:minmax(135px,1fr) minmax(0,1.9fr) minmax(130px,.8fr)}
+  .fl-order-actions{grid-column:1/-1;justify-content:flex-start}
+  .fl-actions .btn{padding-inline:10px}
+}
+@media(max-width:730px){
+  #fleet{gap:14px}
+  .fl-toolbar,.fl-top-actions{gap:10px}
+  .fl-toolbar .fl-top-actions{width:100%}
+  .fl-top-actions .btn{flex:1 1 auto;font-size:.82rem;padding-inline:10px}
+  .fl-tabs{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .fl-tab{padding:7px 3px;font-size:.81rem}
+  .fl-filters .chip{font-size:.77rem;padding:6px 10px;gap:5px}
+  .fl-search{min-width:0;max-width:100%;flex-basis:100%}
+  .fl-search input{font-size:1rem}
+  .fl-private{display:grid;align-items:start;grid-template-columns:auto 1fr;font-size:.82rem}
+  .fl-private .link{grid-column:2}
+  .fl-grid{gap:12px}
+  .fl-driver{padding:16px;gap:11px}
+  .fl-orders{padding-inline:16px}
+  .fl-order{grid-template-columns:minmax(0,1fr) minmax(85px,.7fr);font-size:.81rem;padding:17px 0;gap:13px}
+  .fl-order small{font-size:.75rem}
+  .fl-finance{grid-column:1/-1}
+  .fl-tags{grid-column:2;grid-row:1;text-align:right;align-items:flex-end}
+  .fl-cod{padding:15px}
+  .fl-updated .small{font-size:.76rem}
+  .fl-empty{min-height:275px;padding:27px 16px}
+  .fl-empty p{font-size:.86rem}
+}
+@media(max-width:395px){
+  .fl-tab{font-size:.75rem}
+  .fl-actions .btn{padding-inline:9px}
+  .fl-search input{font-size:1rem}
+  .fl-top-actions .btn{font-size:.75rem;gap:5px}
+}
+
+.fl-audit{max-height:390px;overflow-y:auto;overscroll-behavior:contain}
+.fl-audit article{display:grid;grid-template-columns:minmax(125px,1fr) minmax(130px,1.4fr) minmax(138px,2fr);align-items:center;gap:14px;font-size:.925rem;line-height:1.6;overflow-wrap:anywhere;padding:14px 0;border-top:1px solid var(--line)}
+.fl-audit time,.fl-audit small{display:block;font-size:.86rem;color:#506376}
+.fl-audit time{font-variant-numeric:tabular-nums}
+#fl-secret{font-family:ui-monospace,monospace;letter-spacing:.015em;font-size:1rem;color:#006750;background:#effaf6}
+@media(max-width:640px){.fl-audit article{grid-template-columns:1fr 1fr;gap:7px}.fl-audit time{grid-column:1/-1}.fl-audit small{font-size:.84rem}}
+

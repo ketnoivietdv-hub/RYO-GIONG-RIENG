@@ -1,0 +1,33 @@
+VĂN PHÒNG RYO GIỒNG RIỀNG
+==========================
+
+Mở ngay trên máy tính
+
+Giải nén gói ZIP. Trong thư mục public, mở ryo-ngoai-tuyen.html bằng Chrome hoặc Edge.
+Bản này có sẵn mẫu tiếng Việt và trình làm ảnh. Bạn không cần cài chương trình, đăng nhập tài khoản mạng xã hội hay mua khóa API để dùng các mẫu.
+
+Chuẩn bị nội dung ngày mai
+
+1. Vào Cài đặt, kiểm tra tên chi nhánh, số 0944 896 959 và giờ 06:00 – 22:00. Điền dịch vụ và mức phí đã được xác nhận. Bỏ trống những gì chưa chắc chắn.
+2. Chọn Nội dung mỗi ngày. Chọn ngày và chủ đề, rồi kiểm tra các bài Facebook, Zalo, Story và thông báo Ryo. Có thể sửa và bỏ các mục không dùng.
+3. Nếu muốn dùng ChatGPT Plus, sao chép yêu cầu, mở ChatGPT khi có mạng rồi dán kết quả trở lại. Hãy bỏ dữ liệu riêng trước khi sao chép. Kiểm tra thông tin trước khi duyệt.
+4. Lưu các mục cần dùng và kiểm tra Lịch đăng bài. Duyệt nội dung trong văn phòng chỉ tạo lịch nhắc. Bản ngoại tuyến không tự đăng hoặc gửi khi bạn đóng trang.
+5. Tải ảnh và sao chép chữ để đăng trên kênh phù hợp. Với Thông báo Ryo, sao chép tiêu đề và nội dung vào trang quản trị Ryo. Kiểm tra tài khoản, nhóm khách và thời điểm gửi rồi mới xác nhận tại đó.
+
+Công việc khác
+
+• Hộp thư — Nhập câu hỏi đã bỏ thông tin cá nhân. Kiểm tra lời đáp gợi ý, sao chép và tự gửi qua Facebook hoặc Zalo. Với tình trạng đơn hàng, hãy kiểm tra trên hệ thống Ryo.
+• Báo cáo — Nhập tổng đơn, số giao thành công, doanh thu và chi phí theo ngày. Có thể tải tệp CSV mẫu, điền số liệu và nhập lại dưới dạng CSV UTF-8.
+• Mẫu thương hiệu, hình ảnh và hội thoại minh họa chỉ dùng để thử. Đối chiếu quy chuẩn nhượng quyền và quyền sử dụng hình ảnh trước khi đăng.
+
+Giữ dữ liệu khi chuyển máy
+
+Tệp HTML và ZIP chỉ chứa phần mềm. Hồ sơ, bài đã lưu, ảnh đã lưu, hội thoại nhập tay và báo cáo nằm trong trình duyệt trên từng thiết bị. Bản tải về không tự đồng bộ với trang riêng.
+
+Trước khi chuyển máy, đổi tệp, thay trình duyệt hoặc xóa dữ liệu, vào Cài đặt và chọn Tải bản sao. Cất kín tệp này. Trên máy đích, sao lưu dữ liệu đang có rồi chọn Phục hồi để thay bằng bản đã lưu. Một số trình duyệt hạn chế lưu dữ liệu trong chế độ riêng tư hoặc khi mở tệp ngoại tuyến.
+
+Nếu cần chạy máy chủ riêng
+
+Đọc KET-NOI.md ở cùng cấp với server.mjs. Bản máy chủ có lựa chọn cấu hình OpenAI API và một Fanpage được cấp quyền. Phí API tách riêng với gói ChatGPT. Đừng cung cấp mật khẩu, mã OTP, khóa API hoặc mã đăng nhập cho người khác. Với Zalo cá nhân và trang quản trị Ryo, hãy thao tác thủ công như trên.
+
+Kiểm thử máy chủ bằng lệnh node --test server.test.mjs. Tham khảo giấy phép trong public/assets/FONT.txt, LUCIDE.txt và PHOTOS.txt. Nhân vật giao hàng do AI tạo để minh họa.
