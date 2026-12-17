@@ -4,9 +4,10 @@
  */
 import { createServer } from 'node:http'
 import { randomBytes, createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync, cpSync, chmodSync, readdirSync, lstatSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, resolve, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -101,18 +102,65 @@ function pickApp(path) {
   if (pathname==='/manifest.webmanifest' || pathname==='/driver-icon.svg' || /^\/icon-\d+\.png$/.test(pathname)) return 'driver'
   return 'office'
 }
+function isHosted() {
+  return Boolean(process.env.VERCEL) || (process.env.PORT!==undefined && process.env.PORT!=='')
+}
+function canMkdir(dir) {
+  try {
+    mkdirSync(dir,{recursive:true,mode:0o700})
+    return true
+  } catch {
+    return false
+  }
+}
+function makeWritable(dir) {
+  const st = lstatSync(dir)
+  if (st.isSymbolicLink()) return
+  chmodSync(dir, st.isDirectory() ? 0o700 : 0o600)
+  if (st.isDirectory()) for (const name of readdirSync(dir)) makeWritable(join(dir, name))
+}
+function demoDataDir() {
+  const local = join(here,'.ryo-demo')
+  if (canMkdir(local)) return local
+  const tmp = join(tmpdir(),'ryo-giong-rieng-demo')
+  mkdirSync(tmp,{recursive:true,mode:0o700})
+  return tmp
+}
 function ensureBuilt() {
-  const bundles = [join(here,'van-phong/dist/server/index.js'), join(here,'shipper/dist/server/index.js')]
-  if (bundles.every(existsSync)) return
-  const result = spawnSync(process.execPath, [join(here,'build.mjs')], {cwd:here, stdio:'inherit'})
-  if (result.status) throw Error('Thiếu bản dựng. Chạy node build.mjs trước.')
+  const inTree = {officeDir:join(here,'van-phong'), driverDir:join(here,'shipper')}
+  const bundles = dirs => [join(dirs.officeDir,'dist/server/index.js'), join(dirs.driverDir,'dist/server/index.js')]
+  if (bundles(inTree).every(existsSync)) return inTree
+  const canBuildHere = canMkdir(join(inTree.officeDir,'dist/server')) && canMkdir(join(inTree.driverDir,'dist/server'))
+  if (canBuildHere) {
+    const localBuild = spawnSync(process.execPath, [join(here,'build.mjs')], {cwd:here, stdio:'inherit'})
+    if (localBuild.status===0 && bundles(inTree).every(existsSync)) return inTree
+  }
+  const work = join(tmpdir(),'ryo-giong-rieng-src')
+  mkdirSync(work,{recursive:true,mode:0o700})
+  cpSync(here, work, {recursive:true, force:true, filter(src) {
+    const rel = src.slice(here.length).replaceAll('\\','/')
+    return rel!=='/.git' && !rel.startsWith('/.git/')
+      && rel!=='/node_modules' && !rel.startsWith('/node_modules/')
+      && rel!=='/.ryo-demo' && !rel.startsWith('/.ryo-demo/')
+  }})
+  makeWritable(work)
+  const rebuilt = spawnSync(process.execPath, [join(work,'build.mjs')], {cwd:work, stdio:'inherit'})
+  const dirs = {officeDir:join(work,'van-phong'), driverDir:join(work,'shipper')}
+  if (rebuilt.status || !bundles(dirs).every(existsSync)) throw Error('Thiếu bản dựng. Chạy node build.mjs trước.')
+  return dirs
 }
 
 // Chỉ mô phỏng các thao tác lưu trữ cần thiết cho hai Worker. Mỗi khóa có
 // một tệp riêng. Từ lúc kiểm tra ETag đến khi đổi tên không có điểm await,
 // nên hai yêu cầu trong cùng tiến trình không thể cùng ghi một phiên bản.
 export function localBucket(directory) {
-  mkdirSync(directory,{recursive:true,mode:0o700})
+  try {
+    mkdirSync(directory,{recursive:true,mode:0o700})
+  } catch (e) {
+    if (!['EACCES','EROFS','EPERM'].includes(e.code)) throw e
+    directory = join(tmpdir(),'ryo-giong-rieng-demo',createHash('sha256').update(String(directory)).digest('hex').slice(0,12))
+    mkdirSync(directory,{recursive:true,mode:0o700})
+  }
   function filename(key) {
     return join(directory,createHash('sha256').update(key).digest('hex')+'.json')
   }
@@ -234,7 +282,7 @@ async function localModule(filename,which,forward,sites,singlePort=false) {
 }
 
 export async function createDemo({
-  officeDir=join(here,'van-phong'), driverDir=join(here,'shipper'), dataDir=join(here,'.ryo-demo'),
+  officeDir=join(here,'van-phong'), driverDir=join(here,'shipper'), dataDir=demoDataDir(),
   sites=origins, hosted=false, singlePort=false
 }={}) {
   const bridge=randomBytes(32).toString('hex')
@@ -302,7 +350,11 @@ export async function createDemo({
 function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
   return async (req,res)=>{
     try {
-      const h=req.headersDistinct
+      const h=req.headersDistinct || {
+        host:req.headers?.host ? [req.headers.host] : [],
+        origin:req.headers?.origin ? [req.headers.origin] : [],
+        'sec-fetch-site':req.headers?.['sec-fetch-site'] ? [req.headers['sec-fetch-site']] : []
+      }
       if (h.host?.length!==1 || h.origin?.length>1 || h['sec-fetch-site']?.length>1) {
         res.writeHead(403).end()
         return
@@ -331,18 +383,32 @@ function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
   }
 }
 
-export async function start() {
+let runtime
+async function getRuntime() {
+  if (runtime) return runtime
   if (Number(process.versions.node.split('.')[0])<22) throw Error('Cần Node.js 22 trở lên.')
-  ensureBuilt()
-  const bindHost = process.env.HOST || '0.0.0.0'
-  const hosted = process.env.PORT!==undefined && process.env.PORT!==''
-  const officePort = hosted ? Number(process.env.PORT) : ports.office
+  const hosted = isHosted()
+  const {officeDir, driverDir} = ensureBuilt()
+  const officePort = hosted ? Number(process.env.PORT || 3000) : ports.office
   if (!Number.isInteger(officePort) || officePort<=0 || officePort>65535) throw Error('Cổng PORT không hợp lệ.')
   const host = advertisedHost()
   const sites = hosted
     ? Object.freeze({office:`http://${host}:${officePort}`, driver:`http://${host}:${officePort}`})
     : origins
-  const handle=await createDemo({sites, hosted, singlePort:hosted})
+  const handle = await createDemo({
+    sites, hosted, singlePort:hosted, officeDir, driverDir, dataDir:demoDataDir()
+  })
+  runtime = {handle, hosted, sites, officePort, bindHost:process.env.HOST || '0.0.0.0'}
+  return runtime
+}
+
+export default async function handler(req, res) {
+  const {handle, hosted} = await getRuntime()
+  return httpHandler('office', handle, {hosted, singlePort:true})(req, res)
+}
+
+export async function start() {
+  const {handle, hosted, sites, officePort, bindHost} = await getRuntime()
   const servers=[]
   try {
     if (hosted) {
@@ -358,6 +424,7 @@ export async function start() {
     }
   } catch (e) {
     for (const server of servers) server.close()
+    if (process.env.VERCEL) return
     throw Error(e.code==='EADDRINUSE'?'Cổng đang bận. Hãy đóng phiên chạy thử cũ và thử lại.':'Không thể mở cổng thử.')
   }
   console.log('\nRYO GIỒNG RIỀNG · BẢN THỬ')
