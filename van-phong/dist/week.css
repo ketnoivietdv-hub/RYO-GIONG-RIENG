@@ -1,0 +1,65 @@
+/* Lập lịch nhiều ngày */
+.wk{min-width:0;gap:16px;overflow-wrap:anywhere}
+.wk-settings{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.3fr);gap:12px}
+.wk #wkStart{width:100%;font-variant-numeric:tabular-nums}
+.wk-group{min-width:0;margin:0;border:0;padding:0}
+.wk-group legend{padding:0;font-size:.85rem;color:#445465;font-weight:600;margin-bottom:8px}
+.wk-channels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wk input[type=checkbox]{margin:0;padding:0;flex:none;width:17px;height:17px;min-height:17px;cursor:pointer;accent-color:var(--brand)}
+.wk-choice,.wk-pick{display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0}
+.wk-choice{max-width:100%;padding:10px 12px;border-radius:10px;color:#4b5d73;background:#fff;border:1px solid #dce3e7;line-height:1.5;font-size:.84rem;font-weight:500}
+.wk-choice:has(:checked){border-color:#91cfbf;background:#effbf6;color:#006c56}
+.wk-choice:hover{border-color:var(--brand)}
+.wk-choice:focus-within,.wk-pick:focus-within{outline:2px solid #79cfbb;outline-offset:2px}
+.wk .small{line-height:1.65}
+.wk .notice{margin:0}
+.wk-warn{padding:10px 14px;background:#fff4d8;border-radius:10px;color:#8d420b;font-size:.84rem}
+.wk-overview{padding:15px;background:#eaf9f3;border-radius:12px;color:#00644e}
+.wk-overview p{margin-top:5px;font-size:.86rem;color:#305f57;line-height:1.65}
+.wk-days{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.wk-day{border:1px solid var(--line);border-radius:12px}
+.wk-day>summary,.wk-none{display:flex;align-items:center;gap:8px;padding:13px 14px;font-size:.88rem}
+.wk-day>summary,.wk-copy>summary{list-style:none;cursor:pointer}
+.wk-day>summary::-webkit-details-marker,.wk-copy>summary::-webkit-details-marker{display:none}
+.wk-day>summary::after,.wk-copy>summary::after{content:'';flex:none;width:6px;height:6px;border-right:2px solid #82929d;border-bottom:2px solid #82929d;transform:rotate(45deg);margin:-4px 2px 0 4px}
+.wk-day[open]>summary::after,.wk-copy[open]>summary::after{transform:rotate(225deg);margin-top:3px}
+.wk-total{margin-left:auto;white-space:nowrap;color:#006e57;background:var(--mint);border-radius:16px;font-size:.78rem;padding:4px 10px;font-weight:600}
+.wk-none{flex-wrap:wrap;justify-content:space-between;color:#59697c;background:#f8f9fa}
+.wk-none small,.wk-footer small{font-size:.8rem;display:block;color:var(--muted)}
+.wk-actions{padding:0 14px 8px;justify-content:space-between}
+.wk-actions .small{margin:0}
+.wk-row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:16px;padding:10px 14px;border-top:1px solid var(--line)}
+.wk-pick{font-size:.85rem;min-height:25px;font-variant-numeric:tabular-nums}
+.wk-copy>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.84rem;min-height:25px}
+.wk-copy .row{min-width:0;font-size:.8rem;color:#56677d}
+.wk-copy strong{margin-right:auto}
+.wk-copy p{padding-top:9px;font-size:.85rem;line-height:1.65}
+.wk-row:has(input:not(:checked)) .wk-copy{color:var(--muted)}
+.wk-footer{position:sticky;bottom:0;padding:14px 0 9px;border-top:1px solid var(--line);background:white}
+.wk-footer strong{color:#00725b}
+@media(max-width:740px){
+ .wk-channels{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wk-settings{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+ .wk-settings .field:last-child{grid-column:1/-1}
+ .wk-row{gap:12px}
+ .wk-copy>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+ .wk-copy .row{grid-area:1/1}
+ .wk-copy strong{grid-area:2/1}
+ .wk-copy>summary::after{grid-area:1/2/3}
+}
+@media(max-width:490px){
+ .wk-choice,.wk-day>summary,.wk-none,.wk-row{padding:10px;gap:7px;font-size:.79rem}
+ .wk-pick{gap:6px;font-size:.8rem}
+ .wk-actions{padding-inline:10px}
+ .wk-total{font-size:.73rem;padding:3px 7px}
+ .wk-footer>.between>.wrap{justify-content:flex-end;flex:1}
+ .wk-footer .btn{padding:7px 11px}
+ .wk-footer small{display:none}
+ .wk .network{display:none}
+ .wk-settings{gap:9px}
+ .wk-settings .field input,.wk-settings .field select{padding-inline:7px}
+}
+@media(max-width:375px){
+ .wk-settings{grid-template-columns:minmax(0,1fr)}
+ .wk-footer strong{font-size:.82rem}
+}

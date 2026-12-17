@@ -1,0 +1,360 @@
+/* Tạo đơn · chỉ trang của chủ văn phòng. */
+;(() => {
+  'use strict'
+  const stages = {
+    open:['Chờ nhận','orange'],taken:['Đang giao','blue'],done:['Đã giao','green'],
+    expired:['Hết hạn',''],cancelled:['Đã hủy','']
+  }
+  const time = new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Ho_Chi_Minh'})
+  const date = new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Ho_Chi_Minh'})
+  const stamp = n => time.format(n)+' · '+date.format(n)
+  const vnd = n => n.toLocaleString('vi-VN')+' ₫'
+  const percent = bps => (bps/100).toLocaleString('vi-VN',{maximumFractionDigits:2})
+  const labelRate = o => o.rate==null?'Chốt sau':vnd(o.rate)+(o.rateMode==='percent' && Number.isInteger(o.rateBps)?' ('+percent(o.rateBps)+'%)':'')
+  const parseMoney = s => {
+    if(!s)return null
+    if(!/^(?:\d+|\d{1,3}([., \u00A0\u202F])\d{3}(?:\1\d{3})*)$/.test(s))return NaN
+    const n=Number(s.replace(/\D/g,''))
+    return n<=100000000?n:NaN
+  }
+  function calcFee(mode,fareText,flatText,percentText){
+    const fare=parseMoney(fareText)
+    if(Number.isNaN(fare))return {error:'Nhập số tiền cước nguyên từ 0 đến 100.000.000 ₫.',field:'fare'}
+    let rate=null,rateBps=null
+    if(mode==='flat'){
+      rate=parseMoney(flatText)
+      if(rate==null)return {error:'Nhập số tiền nộp Ryo hoặc chọn Chốt sau.',field:'rate',empty:true}
+      if(Number.isNaN(rate))return {error:'Nhập phí nguyên từ 0 đến 100.000.000 ₫.',field:'rate'}
+    }else if(mode==='percent'){
+      if(!fare)return {error:'Nhập cước khách trả lớn hơn 0 ₫ để tính phần trăm.',field:'fare',empty:fare==null}
+      if(!percentText)return {error:'Nhập tỷ lệ tính trên cước khách trả.',field:'percent',empty:true}
+      const parts=/^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(percentText)
+      rateBps=parts?Number(parts[1])*100+Number((parts[2]||'').padEnd(2,'0')):NaN
+      if(!Number.isInteger(rateBps)||rateBps>10000)return {error:'Nhập từ 0 đến 100% với tối đa hai chữ số thập phân.',field:'percent'}
+      rate=Math.floor((fare*rateBps+5000)/10000)
+    }
+    return {fare,rateMode:mode,rateBps,rate}
+  }
+  const free = (drivers,team) => drivers.filter(d=>d.enabled && d.status==='free' && !d.offerRef && !d.orders?.some(o=>o.state==='active') && (!team || team.members.includes(d.id))).length
+  const refresh = '<button type="button" class="btn sm" data-fleet="refresh">'+icon('refresh-cw',16)+' Làm mới</button>'
+  const button = (action,label,id='',style='btn sm',glyph='') => `<button type="button" class="${style}" data-offer="${action}" data-id="${esc(id)}">${glyph?icon(glyph,16):''}${esc(label)}</button>`
+  const tab = (id,label) => `<button class="link" type="button" data-fleet="tab" data-id="${id}">${label}${icon('arrow-right',15)}</button>`
+  const audience = o => o.teamId ? 'Nhóm '+(o.teamName||'đã chọn') : 'Toàn đội'
+  const fold = s => s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d')
+  const stateOf = (o,now) => o.state==='open'&&o.expires<=now?'expired':o.state
+  // Only the public portal root can appear in a group message.
+  function publicLink(base){
+    try {
+      const url=new URL(base)
+      return url.protocol==='https:'&&!url.username&&!url.password?url.origin+'/':''
+    } catch { return '' }
+  }
+  function route(o){
+    return `<div class="of-route">
+      <div><small>Lấy</small><strong>${esc(o.from)}</strong></div>
+      <div><small>Giao</small><strong>${esc(o.to)}</strong></div>
+    </div>`
+  }
+  function cost(o,state){
+    const closed=['expired','cancelled'].includes(state)
+    const net=!closed&&o.fare!=null&&o.rate!=null?o.fare-o.rate:null
+    return `<div class="of-price">
+      <div><small>Khách trả shipper</small><b>${o.fare==null?'Chưa báo cước':vnd(o.fare)}</b></div>
+      <div><small>Phí nộp Ryo</small><b>${closed?'Không thu':labelRate(o)}</b></div>
+      ${net==null?'':`<div class="of-take-home${net<0?' of-warn':''}"><small>${net<0?'Phí vượt cước':'Shipper thực nhận'}</small><b>${vnd(net)}</b></div>`}
+    </div>`
+  }
+  function card(o,state){
+    const [label,color]=stages[state]
+    const open=state==='open',taken=state==='taken'
+    return `<article class="card of-card" data-offer-state="${state}">
+      <div class="between wrap">
+        <div class="row"><b>${esc(o.ref)}</b><span class="pill ${color}"><i class="dot"></i>${label}</span></div>
+        ${open?`<span class="of-deadline">${icon('timer',15)}<span data-offer-until="${o.expires}"></span></span>`:`<small>${stamp(o.closed||o.taken||o.expires)}</small>`}
+      </div>
+      ${route(o)}
+      ${cost(o,state)}
+      ${open?`<small class="of-priority" data-priority-until="${Number(o.priorityUntil)||0}" data-priority-count="${Number(o.priorityCount)||0}"></small>`:''}
+      <div class="of-meta">
+        ${o.driverName?`<div class="row">${icon('user-round',16)} <b>${esc(o.driverName)}</b><small>Nhận lúc ${time.format(o.taken)}</small></div>`:''}
+        <small>${esc(audience(o))} · ${esc(o.createdBy)} tạo lúc ${stamp(o.created)}</small>
+        ${o.closedBy?`<small>${state==='done'?'Hoàn tất':o.driverId?'Hủy đơn':'Thu hồi'} · ${esc(o.closedBy)}</small>`:''}
+        ${o.details&&['open','taken'].includes(state)?button('private','Xem ghi chú riêng',o.id,'link','lock-keyhole'):''}
+      </div>
+      ${open?`<footer class="wrap">${button('copy','Sao chép tin Zalo',o.id,'btn sm soft','copy')}${button('withdraw','Thu hồi',o.id,'btn sm')}</footer>`:
+        taken?`<footer class="wrap">${button('finish','Hoàn tất',o.id,'btn sm soft','check')}${button('cancel','Hủy đơn',o.id,'btn sm danger')}</footer>`:
+        state==='done'?`<footer>${tab('outside','Đối soát đơn ngoài')}</footer>`:
+        `<footer>${button('again','Soạn lại',o.id,'link','rotate-ccw')}</footer>`}
+    </article>`
+  }
+  function render(drivers,now,data={}){
+    if(!Array.isArray(data.offers))return `<section class="card pad stack"><div class="between wrap"><h2>Tạo đơn</h2>${refresh}</div>${line('Chưa tải được tính năng tạo đơn. Hãy làm mới để lấy dữ liệu điều phối.')}</section>`
+    const n=free(drivers)
+    return `<div id="of-board" class="stack">
+      <section class="card pad stack">
+        <div class="between wrap">
+          <div><h2>Tạo đơn</h2><p class="small">Cập nhật lúc ${time.format(now)} · Giờ Việt Nam · Tự làm mới mỗi 12 giây</p></div>
+          <div class="wrap">${refresh}${button('add','Tạo đơn','','btn primary','plus')}</div>
+        </div>
+        <div class="of-guide">
+          <div class="of-ready"><b>${n}</b><span>shipper rảnh</span></div>
+          <div class="grow">${n?'Shipper nhận đơn trên trang chấm công. Ai nhận thành công trước sẽ giữ đơn.':'Cần có ít nhất một shipper vào ca và báo rảnh để tạo đơn.'}
+            ${n?'<p class="small">Để nhận thông báo khi khóa màn hình, shipper cần bật thông báo trên trang chấm công và dùng thiết bị, trình duyệt có hỗ trợ. Muốn báo qua Zalo, bạn tự sao chép tin rồi dán vào nhóm.</p>':tab('board','Mở Điều phối')}</div>
+        </div>
+        ${data.offers.length?`<div class="fl-filters">
+          <label class="fl-search">${icon('search',16)}<input id="offer-search" type="search" aria-label="Tìm đơn ngoài" placeholder="Mã, khu vực, shipper" maxlength="80" autocomplete="off"></label>
+          <div class="wrap gap6" id="offer-filters"></div></div>`:''}
+      </section>
+      <div id="offer-list"></div>
+      <div class="center" id="offer-more" hidden>${button('more','Xem thêm','','btn sm','chevron-down')}</div>
+    </div>`
+  }
+  // Keep only the filter and search across the automatic refresh of this board.
+  const filters=new WeakMap()
+  function init(drivers,now,send,data={}){
+    const root=$('#of-board')
+    if(!root)return
+    const fleet=root.closest('#fleet') || root
+    const view=filters.get(fleet)||{state:'all',query:'',limit:24}
+    filters.set(fleet,view)
+    const teams=(data.teams||[]).filter(t=>t.enabled)
+    const groupUrl=publicLink(data.groupUrl)
+    const finalRates=new Map()
+    for(const d of drivers)for(const t of d.outside||[])if(t.offerRef)finalRates.set(t.offerRef,{rate:t.rate,rateMode:t.rateMode??(t.rate==null?'later':'flat'),rateBps:t.rateBps??null})
+    const offers=data.offers.map(o=>o.state==='done'&&finalRates.has(o.ref)?{...o,...finalRates.get(o.ref)}:o)
+    const board=$('#offer-list'), chips=$('#offer-filters'), query=$('#offer-search')
+    const offset=Date.now()-now
+    const clock=()=>Date.now()-offset
+    const order={open:0,taken:1,done:2,cancelled:2,expired:2}
+    function countdown(){
+      const at=clock()
+      for(const el of board.querySelectorAll('[data-offer-until]')){
+        const seconds=Math.ceil((Number(el.dataset.offerUntil)-at)/1000)
+        if(seconds<=0)return draw()
+        el.textContent='Còn '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+      }
+      for(const el of board.querySelectorAll('[data-priority-until]')){
+        const seconds=Math.ceil((Number(el.dataset.priorityUntil)-at)/1000)
+        const active=seconds>0 && Number(el.dataset.priorityCount)>0
+        el.classList.toggle('of-first',active)
+        el.textContent=active ? 'Ưu tiên '+el.dataset.priorityCount+' shipper ít đơn · Hết ưu tiên sau '+seconds+' giây' : 'Mọi shipper đang rảnh trong nhóm đã chọn đều có thể nhận.'
+      }
+    }
+    function draw(){
+      const at=clock()
+      const rows=offers.map(o=>({o,state:stateOf(o,at)})).filter(r=>Object.hasOwn(stages,r.state))
+      const q=fold(view.query)
+      const list=rows.filter(({o,state})=>(view.state==='all'||view.state===state)&&
+        (!q||fold([o.ref,o.from,o.to,o.teamName,o.driverName,o.createdBy].join(' ')).includes(q)))
+      list.sort((a,b)=>order[a.state]-order[b.state]||b.o.created-a.o.created)
+      if(chips)chips.innerHTML=Object.entries({all:['Tất cả'],...stages}).map(([key,[label]])=>{
+        const on=key===view.state
+        const count=key==='all'?rows.length:rows.filter(r=>r.state===key).length
+        return `<button type="button" class="chip${on?' active':''}" aria-pressed="${on}" data-offer-filter="${key}">${label}<b>${count}</b></button>`
+      }).join('')
+      board.innerHTML=list.length ? list.slice(0,view.limit).map(({o,state})=>card(o,state)).join('') :
+        `<section class="card empty of-empty">${icon('package',28)}${!offers.length?
+          '<h3>Chưa tạo đơn nào</h3><p>Chọn Tạo đơn để nhập khu vực lấy hàng, nơi giao và mức phí. Bạn sẽ xem lại trước khi gửi cho shipper.</p>':
+          '<h3>Không có đơn phù hợp</h3>'+button('clear','Xóa bộ lọc','','link')}</section>`
+      $('#offer-more').hidden=list.length<=view.limit
+      countdown()
+    }
+    if(query){
+      query.value=view.query
+      query.oninput=()=>{view.query=query.value;view.limit=24;draw()}
+    }
+    draw()
+    if(offers.some(o=>stateOf(o,now)==='open')){
+      const timer=setInterval(()=>{
+        if(!root.isConnected||!offers.some(o=>o.state==='open'&&o.expires>clock()-1500)){clearInterval(timer);if(root.isConnected)draw();return}
+        if(!document.hidden)countdown()
+      },1000)
+    }
+    function confirm(title,content,body,submit,message,back=closeModal,danger=false){
+      modal(title,`<div id="of-check" class="stack">${content}
+        <div class="wrap end"><button type="button" class="btn" id="offer-back">Quay lại</button>
+        <button type="button" class="btn ${danger?'danger':'primary'}" id="offer-confirm">${submit}</button></div></div>`)
+      $('#offer-back').onclick=back
+      const apply=$('#offer-confirm')
+      apply.onclick=async()=>{
+        if(apply.disabled)return
+        if(!root.isConnected)return notify('Dữ liệu đã thay đổi. Hãy mở lại bảng tạo đơn.')
+        apply.disabled=true
+        try{
+          if(body.action==='offerPost')Object.assign(view,{state:'all',query:'',limit:24})
+          await send(body,message)
+        }catch(e){notify(e?.message||'Chưa thể cập nhật đơn. Hãy làm mới để kiểm tra.')}
+        finally{if(apply.isConnected)apply.disabled=false}
+      }
+      $('#offer-back').focus()
+    }
+    function editor(draft={}){
+      const selected=(a,b)=>a===b?' selected':''
+      const priorTeam=draft.teamId&&!teams.some(t=>t.id===draft.teamId)
+      const input=(id,value,placeholder,max=70,extra='')=>`<input autocomplete="off" id="offer-${id}" value="${esc(value)}" placeholder="${esc(placeholder)}" maxlength="${max}" ${extra}>`
+      let mode=draft.rateMode==='percent'?'percent':draft.rate===null?'later':'flat'
+      const format=n=>n==null?'':n.toLocaleString('vi-VN')
+      const modes=[['flat','Tiền (₫)'],['percent','Phần trăm (%)'],['later','Chốt sau']]
+      const presets=(list,unit,attr)=>list.map(n=>`<button type="button" data-fee-${attr}="${n}">${format(n)}${unit}</button>`).join('')
+      modal('Tạo đơn',`<div id="of-form" class="stack">
+        <div class="fields">
+          ${field('Gửi cho',`<select id="offer-team">
+            ${priorTeam?'<option value="?" selected disabled>Chọn lại nhóm</option>':''}
+            <option value="">Toàn đội · ${free(drivers)} rảnh</option>
+            ${teams.map(t=>`<option value="${esc(t.id)}"${selected(draft.teamId,t.id)}>${esc(t.name)} · ${free(drivers,t)} rảnh</option>`).join('')}
+          </select>`)}
+          ${field('Thời gian chờ nhận',`<select id="offer-minutes">${[5,10,15,30].map(m=>`<option value="${m}"${selected(draft.minutes??10,m)}>${m} phút</option>`).join('')}</select>`)}
+        </div>
+        <p id="offer-eligible" role="status"></p>
+        <div class="of-fair">
+          <label><input type="checkbox" id="offer-priority" aria-describedby="offer-priority-help" ${draft.prioritySeconds===0?'':'checked'}>Ưu tiên shipper ít đơn</label>
+          <p id="offer-priority-help" class="small">Ưu tiên 20 giây cho người giao ít đơn Ryo và đơn ngoài nhất hôm nay. Nếu bằng nhau hoặc hết người ưu tiên, mọi shipper rảnh trong nhóm đều có thể nhận.</p>
+        </div>
+        <div class="of-entry">
+          <div class="fields">
+            ${field('Khu vực lấy hàng',input('from',draft.from,'Ví dụ, chợ Giồng Riềng'))}
+            ${field('Khu vực giao',input('to',draft.to,'Ví dụ, gần bến xe'))}
+          </div>
+          <p class="small">Shipper rảnh sẽ thấy hai khu vực này. Để thông tin khách trong ghi chú riêng.</p>
+        </div>
+        <section class="of-fees" aria-labelledby="offer-fee-title">
+          <div class="of-fee-head">
+            <h3 id="offer-fee-title">Phí shipper nộp Ryo</h3>
+            <div class="of-fee-modes" role="group" aria-label="Cách tính phí">
+              ${modes.map(([key,title])=>`<button type="button" data-fee-mode="${key}" aria-pressed="${mode===key}">${title}</button>`).join('')}
+            </div>
+          </div>
+          <div class="fields">
+            ${field('Cước khách trả shipper (₫)',input('fare',format(draft.fare),'Có thể để trống',15,'inputmode="numeric"'))}
+            <div id="of-flat" class="of-fee-value">
+              ${field('Số tiền nộp Ryo (₫)',input('rate',mode==='flat'?format(draft.rate):'','Nhập số tiền',15,'inputmode="numeric"'))}
+              <div class="of-presets">${presets([1000,2000],' ₫','amount')}</div>
+            </div>
+            <div id="of-percent" class="of-fee-value" hidden>
+              ${field('Tỷ lệ trên cước (%)',input('percent',mode==='percent'&&draft.rateBps!=null?percent(draft.rateBps):'','Ví dụ, 7,5',8,'inputmode="decimal"'))}
+              <div class="of-presets">${presets([5,10,15],'%','percent')}</div>
+            </div>
+            <p id="of-later" class="small" hidden>Bạn có thể xác nhận phí ở mục Đơn ngoài sau khi giao xong.</p>
+          </div>
+          <div id="offer-fee-preview" aria-live="polite" aria-atomic="true"></div>
+        </section>
+        <div class="of-entry">
+          ${field('Ghi chú riêng (tùy chọn)',input('details',draft.details,'Thông tin cần thiết để giao hàng',300))}
+          <p class="small row">${icon('lock-keyhole',15)}Chỉ bạn và shipper nhận đơn thấy ghi chú. Tin Zalo không kèm ghi chú.</p>
+        </div>
+        <div class="wrap end">${op('close','Hủy')}<button class="btn primary" type="button" id="offer-review">Xem lại đơn ${icon('arrow-right',16)}</button></div>
+      </div>`,true)
+      const select=$('#offer-team'),info=$('#offer-eligible'),review=$('#offer-review')
+      const scope=()=>teams.find(t=>t.id===select.value)
+      function check(){
+        const n=select.value&&!scope()?0:free(drivers,scope())
+        review.disabled=!n
+        info.classList.toggle('of-warn',!n)
+        info.textContent=n ? n+' shipper đang rảnh có thể nhận đơn.' : select.value&&!scope() ? 'Nhóm cũ đã ngừng hoạt động. Hãy chọn lại nơi phát.' : 'Chưa có shipper rảnh. Hãy chọn nhóm khác hoặc làm mới danh sách.'
+      }
+      const fare=$('#offer-fare'),fixed=$('#offer-rate'),pct=$('#offer-percent')
+      const estimate=$('#offer-fee-preview')
+      const fees=()=>calcFee(mode,fare.value.trim(),fixed.value.trim(),pct.value.trim())
+      function preview(){
+        const values=fees()
+        const {rate,fare:amount,error}=values
+        const net=amount==null||rate==null?null:amount-rate
+        estimate.classList.toggle('of-warn',error?!values.empty:net<0)
+        if(error)estimate.textContent=error
+        else if(mode==='later')estimate.textContent='Đơn chưa chốt phí. Tiền thu hộ COD được tính riêng.'
+        else estimate.innerHTML=`<span>Phí nộp Ryo <b>${labelRate(values)}</b></span>
+          <span>${net==null?'Nhập cước để xem tiền thực nhận':(net<0?'Phí vượt cước · ':'')+'Shipper thực nhận <b>'+vnd(net)+'</b>'}</span>`
+        for(const b of document.querySelectorAll('#of-form .of-presets button')){
+          const selected=values.rateMode==='flat'?Number(b.dataset.feeAmount)===rate:
+            values.rateMode==='percent'&&Number(b.dataset.feePercent)*100===values.rateBps
+          b.setAttribute('aria-pressed',String(selected))
+        }
+      }
+      function choose(key){
+        mode=key
+        for(const b of document.querySelectorAll('#of-form [data-fee-mode]'))b.setAttribute('aria-pressed',String(b.dataset.feeMode===mode))
+        $('#of-flat').hidden=fixed.disabled=mode!=='flat'
+        $('#of-percent').hidden=pct.disabled=mode!=='percent'
+        $('#of-later').hidden=mode!=='later'
+        fare.required=mode==='percent'
+        fare.placeholder=fare.required?'Nhập cước để tính phí':'Có thể để trống'
+        preview()
+      }
+      const box=$('#of-form .of-fees')
+      box.oninput=box.onchange=preview
+      box.onclick=e=>{
+        const b=e.target.closest('button')
+        if(!b)return
+        if(b.dataset.feeMode)return choose(b.dataset.feeMode)
+        if(b.dataset.feeAmount)fixed.value=format(Number(b.dataset.feeAmount))
+        if(b.dataset.feePercent)pct.value=b.dataset.feePercent
+        preview()
+      }
+      choose(mode)
+      select.onchange=check
+      check()
+      review.onclick=()=>{
+        const warn=(name,msg)=>{$('#offer-'+name).focus();notify(msg)}
+        const values={}
+        for(const key of ['from','to','details']){
+          const value=$('#offer-'+key).value.trim().normalize(key==='details'?'NFC':'NFKC')
+          if(key!=='details'){
+            if(!value||value.length>70)return warn(key,'Nhập khu vực từ 1 đến 70 ký tự.')
+            if(value.replace(/\D/g,'').length>7||/https?:|www\.|@/i.test(value))return warn(key,'Không ghi số điện thoại, email hoặc đường dẫn ở khu vực công khai. Hãy dùng ghi chú riêng.')
+          }
+          if(value.length>300||/[\u0000-\u001F\u007F]/.test(value))return warn(key,'Chỉ nhập một dòng, tối đa 300 ký tự.')
+          values[key]=value
+        }
+        const fee=fees()
+        if(fee.error)return warn(fee.field,fee.error)
+        Object.assign(values,fee)
+        const target=scope()
+        if(select.value&&!target||!free(drivers,target))return check()
+        const minutes=Number($('#offer-minutes').value)
+        const prioritySeconds=$('#offer-priority').checked?20:0
+        const body={action:'offerPost',requestId:crypto.randomUUID(),...values,teamId:target?.id||null,minutes,prioritySeconds}
+        confirm('Xác nhận tạo đơn',`<div class="of-review">
+          <h3>${target?'Nhóm '+esc(target.name):'Toàn đội'} · ${free(drivers,target)} người đang rảnh</h3>
+          <span class="small">Chờ nhận trong ${minutes} phút</span>
+          <p class="of-mode">${prioritySeconds?'Ưu tiên shipper ít đơn trong 20 giây đầu, sau đó mở cho mọi shipper rảnh trong nhóm đã chọn. Nếu tất cả bằng nhau hoặc nhóm ưu tiên không còn ai rảnh, đơn mở ngay.':'Mở ngay cho mọi shipper rảnh trong nhóm đã chọn.'}</p>
+          ${route(body)}${cost(body)}
+          ${body.details?line('<b>Ghi chú riêng</b><p>'+esc(body.details)+'</p>','lock-keyhole'):''}
+        </div>
+        <p>Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.</p>`,
+        body,'Tạo đơn','Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor(body))
+      }
+    }
+    root.onclick=async e=>{
+      const b=e.target.closest('[data-offer],[data-offer-filter]')
+      if(!b)return
+      const {offer:action,id,offerFilter}=b.dataset
+      if(offerFilter){view.state=offerFilter;view.limit=24;draw();return}
+      if(action==='clear'){view.state='all';view.query=query.value='';view.limit=24;draw();return}
+      if(action==='more'){view.limit+=24;return draw()}
+      if(action==='add')return editor()
+      const o=offers.find(item=>item.id===id)
+      if(!o)return notify('Hãy làm mới để kiểm tra lại đơn.')
+      const state=stateOf(o,clock())
+      if(action==='private')return modal('Ghi chú riêng · '+o.ref,`<p class="pre">${esc(o.details)}</p><div class="wrap end">${op('close','Đóng')}</div>`)
+      if(action==='again'&&['expired','cancelled'].includes(state))return editor({...o,details:'',minutes:10})
+      if((action==='copy'||action==='withdraw')&&state!=='open'){draw();return notify('Đơn không còn chờ nhận. Hãy làm mới để kiểm tra.')}
+      if(action==='copy'){
+        const text=['Ryo Giồng Riềng có đơn ngoài '+o.ref+' đang chờ nhận đến '+stamp(o.expires)+'.',
+          'Anh em đang rảnh hãy dừng xe an toàn, mở trang chấm công và bấm Nhận đơn nếu đơn còn hiện.',
+          groupUrl].filter(Boolean).join('\n')
+        try{await clipboard(text)}catch{modal('Tin nhắn nhóm Zalo',`<textarea readonly rows="7">${esc(text)}</textarea>`)}
+        return
+      }
+      const commands={
+        withdraw:['offerWithdraw','Thu hồi đơn','Đơn sẽ ngừng hiển thị cho shipper. Bạn có thể tạo lại nếu cần.'],
+        cancel:['offerCancel','Hủy đơn','Chỉ hủy sau khi đã trao đổi với shipper. Shipper sẽ trở lại trạng thái rảnh, không cộng đơn và không thu phí.'],
+        finish:['offerFinish','Hoàn tất đơn','Xác nhận giao thành công sẽ cộng một đơn ngoài và chuyển shipper về trạng thái rảnh. '+(o.rate==null?'Hãy xác nhận mức phí sau tại Đơn ngoài.':o.rate===0?'Đơn này được miễn phí nộp Ryo.':'Phí cần thu là '+vnd(o.rate)+'.')]
+      }
+      if(!Object.hasOwn(commands,action)||action!=='withdraw'&&state!=='taken')return
+      const [name,title,message]=commands[action]
+      confirm(title+' '+o.ref+'?',`${o.driverName?'<h3>'+esc(o.driverName)+'</h3>':''}${route(o)}${cost(o)}<p>${message}</p>`,
+        {action:name,offerId:o.id},title,'Đã '+title.toLowerCase()+' '+o.ref+'.',closeModal,action!=='finish')
+    }
+  }
+  globalThis.ryoOffers={render,init,calcFee}
+})()
