@@ -331,7 +331,7 @@ function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
   }
 }
 
-async function start() {
+export async function start() {
   if (Number(process.versions.node.split('.')[0])<22) throw Error('Cần Node.js 22 trở lên.')
   ensureBuilt()
   const bindHost = process.env.HOST || '0.0.0.0'
