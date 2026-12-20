@@ -83,7 +83,6 @@ dialog p{margin:12px 0 22px}
 .totals>div+div{border-left:1px solid #ffffff40;padding-left:13px}
 .totals b{display:block;font-size:1.65rem;line-height:1.15;margin-top:4px}
 .totals>div:first-child b{color:#ffda98}
-.fee{margin-top:15px;font-size:.875rem;color:#566761;line-height:1.5}
 .stepper{display:grid;grid-template-columns:54px 1fr 54px;gap:10px;margin-bottom:12px}
 .stepper button{font-size:1.6rem}
 .stepper input{font-size:1.4rem;text-align:center;font-weight:700;appearance:textfield;-moz-appearance:textfield}
