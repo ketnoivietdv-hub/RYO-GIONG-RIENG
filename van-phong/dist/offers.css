@@ -38,6 +38,11 @@
 .of-route>div:first-child:after{content:"";position:absolute;left:6px;top:18px;bottom:-14px;border-left:1px dashed #9eaebd}
 .of-route strong{font-size:1rem;min-width:0}
 .of-route small{font-size:.83rem}
+.of-phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:10px 12px;background:#f4f7fa;border-radius:12px}
+.of-phones>div{display:grid;gap:2px;min-width:0}
+.of-phones small{font-size:.8rem;color:#586879}
+.of-phones a{font-weight:600;color:#005c4c;text-decoration:none;overflow-wrap:anywhere}
+.of-phones a:hover{text-decoration:underline}
 .of-price{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#f4f7fa;border-radius:12px;padding:12px 14px;gap:14px}
 .of-price>div{display:grid;align-content:start;gap:2px}
 .of-price>div+div{border-left:1px solid #dce6ec;padding-left:14px}
@@ -68,6 +73,7 @@
   .of-price small{font-size:.76rem}
   .of-price b{font-size:.9rem}
   .of-route strong{font-size:.95rem}
+  .of-phones{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:380px){
   #of-board .of-guide{display:grid;gap:6px}

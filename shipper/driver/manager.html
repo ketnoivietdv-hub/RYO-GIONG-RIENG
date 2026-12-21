@@ -221,8 +221,16 @@
           <label for="offerTo">Khu vực giao hàng</label>
           <input id="offerTo" required maxlength="70" placeholder="Ví dụ, khu trường học" aria-describedby="offerPrivacy">
         </div>
+        <div>
+          <label for="offerSenderPhone">SĐT người gửi</label>
+          <input id="offerSenderPhone" type="tel" inputmode="tel" required maxlength="24" placeholder="Ví dụ, 0912 345 678" autocomplete="off">
+        </div>
+        <div>
+          <label for="offerReceiverPhone">SĐT người nhận</label>
+          <input id="offerReceiverPhone" type="tel" inputmode="tel" required maxlength="24" placeholder="Ví dụ, 0987 654 321" autocomplete="off">
+        </div>
       </div>
-      <small id="offerPrivacy">Tài xế rảnh trong nhóm thấy hai khu vực này. Không ghi tên, số điện thoại hoặc địa chỉ cụ thể.</small>
+      <small id="offerPrivacy">Tài xế rảnh trong nhóm thấy hai khu vực này. Số điện thoại chỉ hiện trên đơn sau khi nhận. Không ghi tên hoặc địa chỉ cụ thể ở khu vực.</small>
       <label for="offerDetails">Ghi chú riêng <small>(nếu cần)</small></label>
       <input id="offerDetails" maxlength="300" placeholder="Điểm hẹn, hướng dẫn nhận hàng…" aria-describedby="offerPrivate">
       <small id="offerPrivate">Chỉ chủ văn phòng, người tạo và tài xế nhận đơn có thể xem.</small>

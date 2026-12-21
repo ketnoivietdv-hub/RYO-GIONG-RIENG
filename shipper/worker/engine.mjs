@@ -465,9 +465,15 @@ function offerCard(o,now) {
   return {id,ref,from,to,fare,...feeFields(o),created,expires,state,priorityUntil:priorityDeadline(o,now)}
 }
 function offerRecord(o,now) {
-  const {teamId,teamName,createdBy,details,driverId,driverName,taken,closed,closedBy}=o
-  return {...offerCard(o,now),teamId,teamName,createdBy,details,driverId,driverName,taken,closed,closedBy,
+  const {teamId,teamName,createdBy,details,senderPhone='',receiverPhone='',driverId,driverName,taken,closed,closedBy}=o
+  return {...offerCard(o,now),teamId,teamName,createdBy,details,senderPhone,receiverPhone,driverId,driverName,taken,closed,closedBy,
     prioritySeconds:o.prioritySeconds??0,priorityCount:o.priorityIds?.length??0}
+}
+function offerContacts(o) {
+  return {details:o.details,senderPhone:o.senderPhone||'',receiverPhone:o.receiverPhone||''}
+}
+function clearPrivate(o, extra={}) {
+  Object.assign(o,{details:'',senderPhone:'',receiverPhone:'',...extra})
 }
 // Symbol metadata is private to the enclosing Worker and never serialized.
 const pendingAlertIds=Symbol('pending-alerts')
@@ -484,22 +490,29 @@ function attachAlerts(view,offers,now) {
 function courierView(ledger,driver,now) {
   const view=ownView(driver,now)
   const current=driver.offerRef&&ledger.offers.find(o=>o.driverId===driver.id&&o.state==='taken')
-  view.currentOffer=current?{...offerCard(current,now),details:current.details,taken:current.taken}:null
+  view.currentOffer=current?{...offerCard(current,now),...offerContacts(current),taken:current.taken}:null
   view.offers=ledger.offers.filter(o=>availableFor(o,driver,ledger,now)).map(o=>offerCard(o,now))
   return attachAlerts(view,ledger.offers,now)
 }
 function expireOffers(ledger,now){
   for(const o of ledger.offers){
     if(o.state==='open' && now>=o.expires){
-      Object.assign(o,{state:'expired',closed:o.expires,details:''})
+      clearPrivate(o,{state:'expired',closed:o.expires})
     }
   }
 }
 function routeArea(raw,label){
   const area=requiredText(raw,70,label).normalize('NFKC')
   if(area.length>70 || area.replace(/[^0-9]/g,'').length>=8 || /https?:|www\.|@/i.test(area))
-    fail(400,'Chỉ ghi khu vực lấy và giao. Hãy để số điện thoại và thông tin khách trong ghi chú riêng.')
+    fail(400,'Chỉ ghi khu vực lấy và giao. Hãy nhập SĐT người gửi và SĐT người nhận vào ô riêng.')
   return area
+}
+function contactPhone(raw,label){
+  const value=requiredText(raw,24,label)
+  if(/[^\d .()+-]/.test(value))fail(400,'Nhập '+label+' gồm 8 đến 15 chữ số.')
+  const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
+  if(!/^\d{8,15}$/.test(digits))fail(400,'Nhập '+label+' gồm 8 đến 15 chữ số.')
+  return digits
 }
 function postOffer(ledger,body,now,manager){
   const {minutes,fare=null,prioritySeconds=20}=body
@@ -517,12 +530,14 @@ function postOffer(ledger,body,now,manager){
   if(ledger.offers.some(o=>o.requestId===body.requestId&&o.authorTeam===authorTeam))
     fail(409,'Yêu cầu này đã được ghi nhận. Hãy kiểm tra danh sách đơn.')
   const from=routeArea(body.from,'Khu vực lấy hàng'), to=routeArea(body.to,'Khu vực giao hàng')
+  const senderPhone=contactPhone(body.senderPhone,'SĐT người gửi')
+  const receiverPhone=contactPhone(body.receiverPhone,'SĐT người nhận')
   const details=requiredText(body.details,300,'Ghi chú riêng',true)
   const id=crypto.randomUUID()
   let ref
   do{ref='NG-'+freshCode().slice(0,8)}while(ledger.offers.some(o=>o.ref===ref))
   const o={id,ref,requestId:body.requestId,authorTeam,teamId,teamName:team?.name||null,
-    createdBy:manager?.name||'Văn phòng',from,to,details,fare,...fee,created:now,expires:now+minutes*60000,
+    createdBy:manager?.name||'Văn phòng',from,to,senderPhone,receiverPhone,details,fare,...fee,created:now,expires:now+minutes*60000,
     prioritySeconds,priorityUntil:null,priorityIds:[],
     state:'open',driverId:null,driverName:null,taken:null,closed:null,closedBy:null}
   const eligible=ledger.drivers.filter(d=>inOfferScope(o,d,ledger))
@@ -545,7 +560,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   }
   if(manager||courier){
     const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),
-      ...(action==='offerPost'?['requestId','from','to','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds']:['offerId'])])
+      ...(action==='offerPost'?['requestId','from','to','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds']:['offerId'])])
     if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu vượt quá phạm vi được cấp.')
   }
   if(courier&&courier.version!==body.version)conflict()
@@ -556,7 +571,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   if(!o)conflict()
   if(action==='offerWithdraw'){
     if(o.state!=='open')conflict()
-    Object.assign(o,{state:'cancelled',closed:now,closedBy:manager?.name||'Văn phòng',details:''})
+    clearPrivate(o,{state:'cancelled',closed:now,closedBy:manager?.name||'Văn phòng'})
     if(manager)teamLog(ledger,manager,now,action,{ref:o.ref})
     return
   }
@@ -581,7 +596,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
     d.outside.push(trip)
     ledger.commissionVersion++
   }
-  Object.assign(o,{state:done?'done':'cancelled',closed:now,details:'',closedBy:manager?.name||courier?.name||'Văn phòng'})
+  clearPrivate(o,{state:done?'done':'cancelled',closed:now,closedBy:manager?.name||courier?.name||'Văn phòng'})
   delete d.offerRef
   mark(d,'free',now,by)
   Object.assign(d.events.at(-1),actor,{offerRef:o.ref})
@@ -746,7 +761,7 @@ async function updateTeam(ledger,body,now){
   for(const offer of ledger.offers){
     if(offer.state==='open' && offer.teamId===team.id &&
       (!team.enabled || (offer.authorTeam===team.id && !effectiveRights(team).includes('broadcast')))){
-      Object.assign(offer,{state:'cancelled',details:'',closed:now,closedBy:'Văn phòng'})
+      clearPrivate(offer,{state:'cancelled',closed:now,closedBy:'Văn phòng'})
     }
   }
   team.updatedAt=now

@@ -8,6 +8,13 @@
   const options={free:'Rảnh',outside:'Đi đơn ngoài',break:'Nghỉ ngắn',off:'Kết thúc ca'}
   const names={assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy đơn',broadcast:'Tạo đơn ngoài',shift:'Sắp ca',crew:'Shipper'}
   const time=(ms,day=false)=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false,...(day?{day:'2-digit',month:'2-digit'}:{})})
+  const prettyPhone=v=>String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  const parsePhone=s=>{
+    const value=String(s||'').trim()
+    if(!value||value.length>24||/[^\d .()+-]/.test(value))return ''
+    const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
+    return /^\d{8,15}$/.test(digits)?digits:''
+  }
   const storage=value=>{try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{}}
   let data=null,secret='',filter='all',request=null,edit=null,blocked=false,timer
   function notice(message='',ok=false){
@@ -396,7 +403,11 @@
       (known?'<div class="net">Shipper thực nhận<b>'+vnd(o.fare-o.rate)+'</b></div>':'')+
       (over?'<span>Phí cao hơn cước. Hãy kiểm tra lại với shipper.</span>':'')+'</div>'
   }
-  const route=o=>'<div class="offer-route">'+safe(o.from)+' <span>→</span> '+safe(o.to)+'</div>'
+  const route=o=>{
+    const call=(label,n)=>n?'<div><small>'+label+'</small><a href="tel:'+safe(n)+'">'+safe(prettyPhone(n))+'</a></div>':''
+    return '<div class="offer-route">'+safe(o.from)+' <span>→</span> '+safe(o.to)+'</div>'+
+      (o.senderPhone||o.receiverPhone?'<div class="offer-phones">'+call('SĐT người gửi',o.senderPhone)+call('SĐT người nhận',o.receiverPhone)+'</div>':'')
+  }
   let offerEdit=null,offset=0,priorityTimer
   const stateOf=o=>o.state==='open'&&o.expires<=Date.now()+offset?'expired':o.state
   const published=()=>Array.isArray(data?.offers)?data.offers:[]
@@ -559,13 +570,16 @@
     const from=$('offerFrom').value.trim().normalize('NFKC'),to=$('offerTo').value.trim().normalize('NFKC'),details=$('offerDetails').value.trim()
     for(const [area,id] of [[from,'offerFrom'],[to,'offerTo']]){
       if(!area||area.length>70)return offerWarning('Nhập khu vực từ 1 đến 70 ký tự.',id)
-      if(area.replace(/\D/g,'').length>=8||/https?:|www\.|@/i.test(area))return offerWarning('Hãy bỏ thông tin liên hệ và đường dẫn khỏi khu vực công khai.',id)
+      if(area.replace(/\D/g,'').length>=8||/https?:|www\.|@/i.test(area))return offerWarning('Hãy dùng ô SĐT riêng, không ghi số điện thoại vào khu vực.',id)
     }
+    const senderPhone=parsePhone($('offerSenderPhone').value),receiverPhone=parsePhone($('offerReceiverPhone').value)
+    if(!senderPhone)return offerWarning('Nhập SĐT người gửi gồm 8 đến 15 chữ số.','offerSenderPhone')
+    if(!receiverPhone)return offerWarning('Nhập SĐT người nhận gồm 8 đến 15 chữ số.','offerReceiverPhone')
     const price=fees(),minutes=Number($('offerMinutes').value)
     if(price.error)return offerWarning(price.error,price.id)
     if(![5,10,15,30].includes(minutes))return offerWarning('Chọn thời hạn nhận đơn.','offerMinutes')
     if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Hãy thử lại khi có người rảnh.')
-    const payload={action:'offerPost',teamVersion:offerEdit.teamVersion,requestId:crypto.randomUUID(),from,to,details,
+    const payload={action:'offerPost',teamVersion:offerEdit.teamVersion,requestId:crypto.randomUUID(),from,to,senderPhone,receiverPhone,details,
       ...price,minutes,prioritySeconds:$('offerPriority').checked?20:0}
     offerEdit.payload=payload
     offerStep('Xem lại đơn',
