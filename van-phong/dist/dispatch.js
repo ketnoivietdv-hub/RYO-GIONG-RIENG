@@ -3,8 +3,8 @@
   'use strict'
   const states = {free:'Rảnh', ryo:'Đang giao Ryo', outside:'Đi đơn ngoài', break:'Tạm nghỉ', off:'Ngoài ca', locked:'Đã khóa'}
   const orderStates = {active:'Đang giao', done:'Đã giao', cancelled:'Đã hủy'}
-  const labels={board:'Điều phối',offers:'Tạo đơn',shifts:'Lịch ca',orders:'Đơn & COD',outside:'Đơn ngoài',receipts:'Đối soát',commission:'Hoa hồng',payroll:'Chấm công',cashbook:'Thu chi',teams:'Phân quyền',history:'Nhật ký'}
-  const glyphs={board:'layout-grid',offers:'plus',shifts:'calendar-clock',orders:'package',outside:'route',receipts:'file-check',commission:'badge-check',payroll:'clock',cashbook:'panels-top-left',teams:'shield-check',history:'notebook-tabs'}
+  const labels={board:'Điều phối',offers:'Tạo đơn',shifts:'Lịch ca',orders:'Đơn & COD',outside:'Đơn ngoài',pricing:'Bảng giá',receipts:'Đối soát',commission:'Hoa hồng',payroll:'Chấm công',cashbook:'Thu chi',teams:'Phân quyền',history:'Nhật ký'}
+  const glyphs={board:'layout-grid',offers:'plus',shifts:'calendar-clock',orders:'package',outside:'route',pricing:'settings-2',receipts:'file-check',commission:'badge-check',payroll:'clock',cashbook:'panels-top-left',teams:'shield-check',history:'notebook-tabs'}
   const money = n => n == null ? 'Chưa nhập' : n.toLocaleString('vi-VN')+' ₫'
   const fmtTime = new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
   const fmtDay = new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'})
@@ -216,7 +216,7 @@
       if (usesModule()) {
         clearTimeout(tick)
         const current=tab
-        const module={offers:window.ryoOffers,teams:window.ryoTeams,outside:window.ryoOutside,commission:window.ryoCommission,payroll:window.ryoPayroll,shifts:window.ryoShifts,receipts:window.ryoReceipts,cashbook:window.ryoCashbook,history:window.ryoOps.history}[tab]
+        const module={offers:window.ryoOffers,teams:window.ryoTeams,outside:window.ryoOutside,pricing:window.ryoPricing,commission:window.ryoCommission,payroll:window.ryoPayroll,shifts:window.ryoShifts,receipts:window.ryoReceipts,cashbook:window.ryoCashbook,history:window.ryoOps.history}[tab]
         root.innerHTML=toolbar()+'<div id="fl-'+tab+'">'+module.render(drivers,data.now,data)+'</div>'+(tab==='teams'?auditPanel(data.teamAudit||[]):'')
         warning()
         if (tab!=='payroll') module.init(drivers,data.now,async (body,message)=>{

@@ -238,6 +238,10 @@
       <small id="offerPrivate">Chỉ chủ văn phòng, người tạo và tài xế nhận đơn có thể xem.</small>
       <div class="offer-grid offer-terms">
         <div>
+          <label for="offerKm">Số km</label>
+          <input id="offerKm" inputmode="decimal" maxlength="6" placeholder="Ví dụ, 4,5" aria-describedby="offerKmHint" autocomplete="off">
+        </div>
+        <div>
           <label for="offerFare">Cước khách trả (₫)</label>
           <input id="offerFare" inputmode="numeric" maxlength="13" placeholder="Ví dụ, 25.000" aria-describedby="offerFareHint">
         </div>
@@ -251,6 +255,7 @@
           </select>
         </div>
       </div>
+      <small id="offerKmHint">Nhập km để hiện giá. Có thể sửa cước.</small>
       <small id="offerFareHint">Chỉ nhập cước giao hàng. Có thể để trống nếu chưa biết cước.</small>
       <div id="feeLabel">Phí shipper nộp Ryo</div>
       <div id="feeModes" role="group" aria-labelledby="feeLabel">

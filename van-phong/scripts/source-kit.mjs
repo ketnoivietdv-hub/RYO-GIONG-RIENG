@@ -14,7 +14,7 @@ export async function makeKit(files){
    ...['.openai/hosting.json','driver/index.html','driver/driver.js','driver/driver.css','driver/manager.html','driver/manager.js','driver/manager.css',
      'driver/alerts.js','driver/sw.js','driver/manifest.webmanifest','driver/driver-icon.svg','driver/icon-192.png','driver/icon-512.png',
      'worker/priority.test.mjs','worker/alerts.mjs','worker/webpush.mjs','worker/webpush.test.mjs','tests/alerts.test.mjs',
-     'worker/bridge.mjs','worker/engine.mjs','worker/engine.test.mjs','worker/archive.mjs','worker/operations.test.mjs','worker/offers.test.mjs','worker/fees.test.mjs','worker/main.mjs',
+     'worker/bridge.mjs','worker/engine.mjs','worker/engine.test.mjs','worker/archive.mjs','worker/operations.test.mjs','worker/offers.test.mjs','worker/fees.test.mjs','worker/pricing.test.mjs','worker/main.mjs',
      'scripts/build.mjs','tests/access.test.mjs'].map(s=>'shipper/'+s)
   ]
   for(const name of shipped)include(name,read(root+'/'+name))

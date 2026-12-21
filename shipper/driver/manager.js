@@ -395,6 +395,52 @@
   const freeCount=()=>idlePeople().length
   const vnd=n=>Number(n).toLocaleString('vi-VN')+' ₫'
   const rateLabel=o=>o.rateMode==='percent'&&Number.isInteger(o.rateBps)?' ('+(o.rateBps/100).toLocaleString('vi-VN')+'%)':''
+  function feeRates(){
+    const r=data?.outsideRates
+    if(r&&Number.isInteger(r.low)&&Number.isInteger(r.high)&&r.low!==r.high&&r.low>=0&&r.high>=0)
+      return {low:r.low,high:r.high}
+    return {low:1000,high:2000}
+  }
+  function parseKm(value){
+    if(value==null||value==='')return null
+    const text=String(value).trim().replace(',','.')
+    if(!/^\d{1,3}(?:\.\d)?$/.test(text))return NaN
+    const n=Number(text)
+    if(!Number.isFinite(n)||n<0||n>200)return NaN
+    return Math.round(n*10)
+  }
+  function quoteKm(text){
+    const tenths=parseKm(text)
+    if(tenths==null)return {fare:null}
+    if(Number.isNaN(tenths))return {error:'Nhập số km từ 0 đến 200, tối đa một chữ thập phân.'}
+    const table=data?.pricing
+    if(table?.mode==='perKm'){
+      const base=Number.isInteger(table.base)?table.base:0
+      const per=Number.isInteger(table.perKm)?table.perKm:0
+      const amount=base+Math.max(0,Math.ceil(tenths/10))*per
+      if(!Number.isSafeInteger(amount)||amount>100000000)return {error:'Giá vượt 100.000.000 ₫.'}
+      return {fare:amount}
+    }
+    const tiers=Array.isArray(table?.tiers)?table.tiers:[]
+    if(!tiers.length)return {error:'Chưa có bảng giá km.'}
+    const row=tiers.find(t=>tenths>=t.from&&tenths<=t.to)
+    if(!row)return {error:'Không có mức giá cho số km này.'}
+    return {fare:row.price}
+  }
+  function paintFastFees(){
+    const {low,high}=feeRates()
+    const buttons=[...$('feeFlat').querySelectorAll('[data-fast-fee]')]
+    if(buttons[0]){buttons[0].dataset.fastFee=String(low);buttons[0].textContent=low.toLocaleString('vi-VN')+' ₫'}
+    if(buttons[1]){buttons[1].dataset.fastFee=String(high);buttons[1].textContent=high.toLocaleString('vi-VN')+' ₫'}
+  }
+  function applyKmQuote(){
+    if(offerEdit?.action!=='offerPost')return
+    const result=quoteKm($('offerKm').value)
+    const hint=$('offerKmHint')
+    hint.textContent=result.error||(result.fare==null?'Nhập km để hiện giá. Có thể sửa cước.':'Bảng giá · '+vnd(result.fare))
+    if(result.fare!=null)$('offerFare').value=result.fare.toLocaleString('vi-VN')
+    feePreview()
+  }
   function cost(o){
     const cancelled=['expired','cancelled'].includes(stateOf(o))
     const known=!cancelled&&o.fare!=null&&o.rate!=null
@@ -524,6 +570,9 @@
   function compose(){
     offerEdit.payload=null
     audience()
+    paintFastFees()
+    $('offerKm').value=''
+    $('offerKmHint').textContent='Nhập km để hiện giá. Có thể sửa cước.'
     setFeeMode(offerEdit.rateMode||'flat')
     offerStep('Tạo đơn')
   }
@@ -584,6 +633,7 @@
     feePreview()
   }
   for(const id of ['offerRate','offerFare','offerPercent'])$(id).oninput=feePreview
+  $('offerKm').oninput=applyKmQuote
   $('offerDriver').onchange=()=>{if(offerEdit?.action==='offerPost')audience()}
   function reviewPost(){
     const from=$('offerFrom').value.trim().normalize('NFKC'),to=$('offerTo').value.trim().normalize('NFKC'),details=$('offerDetails').value.trim()

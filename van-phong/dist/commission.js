@@ -22,7 +22,8 @@ const flowLabel={
  manager:'Quản lý thu phí, giữ hoa hồng và nộp lại cho Ryo',
  confirmed:'Ryo trả hoa hồng ngay khi xác nhận phí'
 }
-const rule=m=>m.mode==='percent'?(m.bps/100).toLocaleString('vi-VN')+'% phí ngoài':money(m.low)+' trên 1.000 ₫ · '+money(m.high)+' trên 2.000 ₫'+(m.other!=null?' · '+money(m.other)+' cho mức phí khác':'')
+let bands={low:1000,high:2000}
+const rule=m=>m.mode==='percent'?(m.bps/100).toLocaleString('vi-VN')+'% phí ngoài':money(m.low)+' trên '+money(bands.low)+' · '+money(m.high)+' trên '+money(bands.high)+(m.other!=null?' · '+money(m.other)+' cho mức phí khác':'')
 const rosterManager=(d,ms)=>ms.find(m=>m.members.includes(d.id))||ms.find(m=>m.all)
 function roster(d,ms){
  const m=rosterManager(d,ms)
@@ -45,9 +46,9 @@ function editor(drivers,managers,m,send){
  modal(m?'Sửa cách chia hoa hồng':'Thêm quản lý nhóm',`<div id="cm-editor" class="stack">
    ${field('Tên quản lý',textInput('cm-name',m?.name||'','Nhập tên hoặc biệt danh',48))}
    ${field('Cách tính',`<select id="cm-mode">${option('flat',m?.mode||'flat','Số tiền trên mỗi đơn')}${option('percent',m?.mode,'Phần trăm phí đơn ngoài')}</select>`)}
-   <div id="cm-flat" class="stack"><div class="cm-rates">${rate('low','Hoa hồng khi phí 1.000 ₫',m?.mode==='flat'?m.low:null,'1.000') }
-   ${rate('high','Hoa hồng khi phí 2.000 ₫',m?.mode==='flat'?m.high:null,'2.000')}</div>
-   ${rate('other','Hoa hồng khi phí khác 1.000 ₫ và 2.000 ₫ (tùy chọn)',m?.mode==='flat'?m.other:null,'100.000.000')}
+   <div id="cm-flat" class="stack"><div class="cm-rates">${rate('low','Hoa hồng khi phí '+money(bands.low),m?.mode==='flat'?m.low:null,money(bands.low)) }
+   ${rate('high','Hoa hồng khi phí '+money(bands.high),m?.mode==='flat'?m.high:null,money(bands.high))}</div>
+   ${rate('other','Hoa hồng khi phí khác hai mức tự nhận (tùy chọn)',m?.mode==='flat'?m.other:null,'100.000.000')}
    <p class="small">Hoa hồng tối đa bằng phí nộp Ryo. Để trống để xử lý sau, nhập 0 nếu không chia cho các mức phí khác. Đơn miễn phí không tính hoa hồng.</p></div>
    <div id="cm-percent">${field('Hoa hồng của quản lý (%)',`<input id="cm-pct" type="text" value="${m?.mode==='percent'?m.bps/100:''}" placeholder="0 đến 100" inputmode="decimal">`)}
    <p class="small">Tính trên phí shipper nộp Ryo. Nhập tối đa hai chữ số sau dấu phẩy. Hoa hồng làm tròn đến đồng cho mỗi chuyến.</p></div>
@@ -74,7 +75,7 @@ function editor(drivers,managers,m,send){
     other:flat&&$('#cm-other').value.trim()?number($('#cm-other').value):null,
     bps:flat?0:/^\d{1,3}(?:\.\d{1,2})?$/.test(pct)?Math.round(Number(pct)*100):NaN}
  }
- const valid=r=>Number.isInteger(r.low)&&r.low<=1000&&Number.isInteger(r.high)&&r.high<=2000&&(r.other==null||Number.isInteger(r.other)&&r.other<=100000000)&&Number.isInteger(r.bps)&&r.bps<=10000
+ const valid=r=>Number.isInteger(r.low)&&r.low<=bands.low&&Number.isInteger(r.high)&&r.high<=bands.high&&(r.other==null||Number.isInteger(r.other)&&r.other<=100000000)&&Number.isInteger(r.bps)&&r.bps<=10000
  function display(){
    const r=read()
    $('#cm-flat').hidden=r.mode!=='flat'
@@ -84,9 +85,9 @@ function editor(drivers,managers,m,send){
    $('#cm-impact').textContent=moved.length?'Sẽ chuyển sang nhóm này từ chuyến mới gồm '+moved.map(d=>d.name).join(', ')+'.':!r.all&&!r.members.length?'Chưa chọn shipper. Bạn có thể phân công từng chuyến theo ca sau khi lưu.':''
    const preview=$('#cm-preview')
    if(!valid(r)){preview.textContent='Nhập mức chia để xem phần quản lý và phần Ryo trên một đơn.';return}
-   const examples=r.mode==='flat'&&r.other==null?[1000,2000]:[1000,2000,2500]
+   const examples=r.mode==='flat'&&r.other==null?[bands.low,bands.high]:[bands.low,bands.high,Math.max(bands.high+500,2500)]
    preview.innerHTML=examples.map(fee=>{
-     const share=r.mode==='flat'?(fee===1000?r.low:fee===2000?r.high:Math.min(r.other,fee)):Math.round(fee*r.bps/10000)
+     const share=r.mode==='flat'?(fee===bands.low?r.low:fee===bands.high?r.high:Math.min(r.other,fee)):Math.round(fee*r.bps/10000)
      return `<div><b>Phí ${money(fee)}</b><span>Quản lý ${money(share)}</span><span>Ryo ${money(fee-share)}</span></div>`
    }).join('')
  }
@@ -104,6 +105,7 @@ function editor(drivers,managers,m,send){
 }
 let filter={},today=''
 function render(drivers,now,data){
+ bands=window.ryoPricing?.rates(data)||{low:1000,high:2000}
  const managers=data.managers||[]
  if(today!==date(now)){today=date(now);filter={from:today,to:today,manager:'',driver:''}}
  if(filter.manager&&!managers.some(m=>m.id===filter.manager))filter.manager=''
@@ -129,6 +131,7 @@ function render(drivers,now,data){
 }
 
 function init(drivers,now,send,data){
+ bands=window.ryoPricing?.rates(data)||{low:1000,high:2000}
  const root=$('#cm'), managers=data.managers||[]
  if(!Array.isArray(data.managers)){
   $('#cm-result').innerHTML=line('Cần cập nhật máy chủ điều phối để sử dụng hoa hồng.');return

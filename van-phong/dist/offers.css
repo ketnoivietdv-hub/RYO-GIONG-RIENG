@@ -99,6 +99,7 @@
 .of-fee-modes button:hover{background:#f2f7f6}
 .of-fee-modes button[aria-pressed=true]{color:#fff;background:#007e66;box-shadow:0 1px 3px #214a433b;font-weight:600}
 .of-fee-value{min-width:0}
+#offer-km-hint{grid-column:1/-1;margin:0}
 #of-form .of-fees .field>span{margin-bottom:5px}
 .of-presets{gap:6px;flex-wrap:wrap;margin-top:6px}
 .of-presets button{background:white;color:#036c57;border-radius:16px;border:1px solid #bfdbd4;padding:4px 13px;min-height:28px;font-size:.79rem}

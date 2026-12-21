@@ -56,7 +56,7 @@ function money(value) {
 
 const STATES = new Set(['off', 'free', 'ryo', 'outside', 'break'])
 const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'rotate', 'assign', 'cancel', 'edit', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect'])
-const COMMISSION_ACTIONS = new Set(['managerSave', 'shareAssign', 'shareSettle'])
+const COMMISSION_ACTIONS = new Set(['managerSave', 'pricingSave', 'shareAssign', 'shareSettle'])
 const PRICE_ACTIONS = new Set(['outsideRate', 'outsideAll', 'outsideCollect'])
 const DRIVER_ACTIONS = new Set(['me', 'status', 'done'])
 const OFFICE_OPERATIONS = new Set(['shiftCreate','shiftApprove','shiftReject','shiftCancel','rejectPayment'])
@@ -150,16 +150,104 @@ function rateNumber(value, max) {
 // Both values are integers: đồng and hundredths of a percent. Never infer
 // the percentage from a rounded fee. Historical records keep their amounts.
 const MAX_FEE = 100000000
+const DEFAULT_OUTSIDE_RATES = Object.freeze({ low: 1000, high: 2000 })
+const MAX_KM_TENTHS = 2000
+const MAX_TIERS = 20
+function dong(n) {
+  return n.toLocaleString('vi-VN')
+}
+function emptyPricing() {
+  return { mode: 'tiers', base: 0, perKm: 0, tiers: [] }
+}
+function officeRates(ledger) {
+  const r = ledger?.outsideRates
+  if (r && Number.isInteger(r.low) && Number.isInteger(r.high) && r.low >= 0 && r.high >= 0 &&
+      r.low <= MAX_FEE && r.high <= MAX_FEE && r.low !== r.high)
+    return { low: r.low, high: r.high }
+  return { low: DEFAULT_OUTSIDE_RATES.low, high: DEFAULT_OUTSIDE_RATES.high }
+}
+function parseKmTenths(value) {
+  if (value == null || value === '') return null
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < 0 || value > MAX_KM_TENTHS / 10) return NaN
+    return Math.round(value * 10)
+  }
+  const text = String(value).trim().replace(',', '.')
+  if (!/^\d{1,3}(?:\.\d)?$/.test(text)) return NaN
+  const n = Number(text)
+  if (!Number.isFinite(n) || n < 0 || n > MAX_KM_TENTHS / 10) return NaN
+  return Math.round(n * 10)
+}
+function validTier(row) {
+  return row && Number.isInteger(row.from) && Number.isInteger(row.to) && Number.isInteger(row.price) &&
+    row.from >= 0 && row.to <= MAX_KM_TENTHS && row.to > row.from && row.price >= 0 && row.price <= MAX_FEE
+}
+function parsePricing(input, strict) {
+  const bad = msg => { if (strict) fail(400, msg); return emptyPricing() }
+  if (input == null) return emptyPricing()
+  if (typeof input !== 'object' || Array.isArray(input)) return bad('Bảng giá không hợp lệ.')
+  if (input.mode === 'perKm') {
+    if (!Number.isInteger(input.base) || input.base < 0 || input.base > MAX_FEE)
+      return bad('Giá gốc phải là số nguyên từ 0 đến 100.000.000 đồng.')
+    if (!Number.isInteger(input.perKm) || input.perKm < 0 || input.perKm > MAX_FEE)
+      return bad('Giá mỗi km phải là số nguyên từ 0 đến 100.000.000 đồng.')
+    return { mode: 'perKm', base: input.base, perKm: input.perKm, tiers: [] }
+  }
+  if (input.mode !== 'tiers' && input.mode !== undefined) return bad('Chọn khoảng km hoặc giá gốc cộng mỗi km.')
+  if (!Array.isArray(input.tiers)) return bad('Danh sách khoảng km không hợp lệ.')
+  if (input.tiers.length > MAX_TIERS) return bad('Bảng giá tối đa 20 khoảng km.')
+  const tiers = []
+  for (const row of input.tiers) {
+    if (!validTier(row)) return bad('Mỗi khoảng cần từ km, đến km và giá hợp lệ. Tối đa 200 km.')
+    tiers.push({ from: row.from, to: row.to, price: row.price })
+  }
+  const ordered = [...tiers].sort((a, b) => a.from - b.from || a.to - b.to)
+  for (let i = 1; i < ordered.length; i++) {
+    if (ordered[i].from <= ordered[i - 1].to)
+      return bad('Các khoảng km không được chồng lên nhau. Ví dụ 0–3 và 3,1–5.')
+  }
+  return { mode: 'tiers', base: 0, perKm: 0, tiers: ordered }
+}
+function officePricing(ledger) {
+  return parsePricing(ledger?.pricing, false)
+}
+function quoteFare(pricing, kmText) {
+  const tenths = parseKmTenths(kmText)
+  if (tenths == null) return { fare: null }
+  if (Number.isNaN(tenths)) return { error: 'Nhập số km từ 0 đến 200, tối đa một chữ thập phân.' }
+  const table = parsePricing(pricing, false)
+  if (table.mode === 'perKm') {
+    const kmCeil = Math.max(0, Math.ceil(tenths / 10))
+    const amount = table.base + kmCeil * table.perKm
+    if (!Number.isSafeInteger(amount) || amount > MAX_FEE) return { error: 'Giá vượt 100.000.000 ₫.' }
+    return { fare: amount }
+  }
+  if (!table.tiers.length) return { error: 'Chưa có bảng giá km.' }
+  const row = table.tiers.find(t => tenths >= t.from && tenths <= t.to)
+  if (!row) return { error: 'Không có mức giá cho số km này.' }
+  return { fare: row.price }
+}
+function savePricing(ledger, body) {
+  const rates = body.outsideRates
+  if (!rates || !Number.isInteger(rates.low) || !Number.isInteger(rates.high) ||
+      rates.low < 0 || rates.high < 0 || rates.low > MAX_FEE || rates.high > MAX_FEE || rates.low === rates.high)
+    fail(400, 'Nhập hai mức phí tự nhận khác nhau, từ 0 đến 100.000.000 đồng.')
+  ledger.outsideRates = { low: rates.low, high: rates.high }
+  ledger.pricing = parsePricing(body.pricing, true)
+}
+function twoRateChoice(rates) {
+  return dong(rates.low) + ' hoặc ' + dong(rates.high) + ' đồng'
+}
 function feeFields(record) {
   const {rate}=record
   const rateMode=record.rateMode??(rate==null?'later':'flat')
   return {rate,rateMode,rateBps:rateMode==='percent'?record.rateBps:null}
 }
-function computeFee(body,fare) {
+function computeFee(body,fare,rates=DEFAULT_OUTSIDE_RATES) {
   const {rate,rateMode,rateBps=null}=body
   if(rateMode===undefined){
     // Clients that still use the original two-price selector.
-    if(rateBps!==null||![null,1000,2000].includes(rate))fail(400,'Hãy chọn cách tính phí.')
+    if(rateBps!==null||![null,rates.low,rates.high].includes(rate))fail(400,'Hãy chọn cách tính phí.')
     return feeFields({rate})
   }
   if(rateMode==='later'&&rate===null&&rateBps===null)return feeFields({rate})
@@ -191,11 +279,12 @@ function saveManager(ledger, input) {
   validateIds(input.members, true)
   const known = new Set(drivers.map(d => d.id))
   if (input.members.some(id => !known.has(id))) fail(404, 'Có tài xế không tồn tại trong danh sách.')
+  const bands = officeRates(ledger)
   const flat = input.mode === 'flat'
   const manager = {
     id: current?.id ?? crypto.randomUUID(), name, mode: input.mode,
-    low: flat ? rateNumber(input.low, 1000) : 0,
-    high: flat ? rateNumber(input.high, 2000) : 0,
+    low: flat ? rateNumber(input.low, bands.low) : 0,
+    high: flat ? rateNumber(input.high, bands.high) : 0,
     other: flat && input.other!=null ? rateNumber(input.other, MAX_FEE) : null,
     bps: flat ? 0 : rateNumber(input.bps, 10000), flow: input.flow,
     members: input.all ? [] : [...input.members], all: input.all
@@ -216,22 +305,26 @@ function shareAmount(trip, share) {
   if (trip.count <= 0 || !Number.isSafeInteger(trip.rate) || trip.rate<0 || trip.rate>MAX_FEE) return null
   if (trip.rate === 0) return 0
   if (share.mode === 'flat') {
-    const amount=trip.rate===1000 ? share.low : trip.rate===2000 ? share.high : share.other
+    const lowBand=Number.isInteger(share.rateLow)?share.rateLow:DEFAULT_OUTSIDE_RATES.low
+    const highBand=Number.isInteger(share.rateHigh)?share.rateHigh:DEFAULT_OUTSIDE_RATES.high
+    const amount=trip.rate===lowBand ? share.low : trip.rate===highBand ? share.high : share.other
     return amount==null ? null : trip.count*Math.min(amount,trip.rate)
   }
   // Round once per trip. Even 30 * MAX_FEE * 10000 is a safe integer.
   return Math.floor((trip.count * trip.rate * share.bps + 5000) / 10000)
 }
 
-function snapshot(trip, manager) {
+function snapshot(trip, manager, rates=DEFAULT_OUTSIDE_RATES) {
   if (!manager) return null
   const { id, name, mode, low, high, bps, flow } = manager
-  return { managerId: id, name, mode, low, high, bps, flow, other:manager.other??null,
-    amount: shareAmount(trip, manager), settled: null, batch: null }
+  const share={ managerId: id, name, mode, low, high, bps, flow, other:manager.other??null,
+    rateLow:rates.low, rateHigh:rates.high }
+  return { ...share, amount: shareAmount(trip, share), settled: null, batch: null }
 }
 
 function changeCommission(ledger, body, now) {
   if (body.action === 'managerSave') return saveManager(ledger, body.manager)
+  if (body.action === 'pricingSave') return savePricing(ledger, body)
   validateIds(body.trips)
   const requested = new Set(body.trips)
   const selected = new Map()
@@ -247,7 +340,7 @@ function changeCommission(ledger, body, now) {
       fail(409, 'Shipper đã báo nộp phí. Hãy đối chiếu trước khi đổi người phụ trách.')
     const manager = ledger.managers.find(m => m.id === body.managerId)
     if (body.managerId !== null && !manager) fail(404, 'Không tìm thấy quản lý cần phân công.')
-    for (const trip of selected.values()) trip.share = snapshot(trip, manager)
+    for (const trip of selected.values()) trip.share = snapshot(trip, manager, officeRates(ledger))
     return
   }
   if (!FLOWS.has(body.flow) || typeof body.managerId !== 'string' || !body.managerId)
@@ -272,9 +365,10 @@ function changeCommission(ledger, body, now) {
   for (const trip of selected.values()) Object.assign(trip.share, { settled: now, batch })
 }
 
-function changeOutside(driver, body, now) {
-  if (body.action==='outsideAll' && (![1000,2000].includes(body.rate)||body.rateMode!==undefined||body.rateBps!=null))
-    fail(400,'Chọn phí chung 1.000 hoặc 2.000 đồng.')
+function changeOutside(driver, body, now, rates=DEFAULT_OUTSIDE_RATES) {
+  const allowed=rate=>rate===rates.low||rate===rates.high
+  if (body.action==='outsideAll' && (!allowed(body.rate)||body.rateMode!==undefined||body.rateBps!=null))
+    fail(400,'Chọn phí chung '+twoRateChoice(rates)+'.')
   const ids = body.action === 'outsideAll' || (body.action === 'outsideCollect' && body.trips) ? body.trips : [body.trip]
   if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || !id) ||
       new Set(ids).size !== ids.length) fail(400, 'Hãy chọn các chuyến ngoài hợp lệ, không trùng lặp.')
@@ -292,10 +386,10 @@ function changeOutside(driver, body, now) {
     if(first.count!==body.count && first.reported==null)first.reported=first.count
     first.count = tripCount(body.count)
     if(first.offerRef){
-      Object.assign(first,computeFee(body,first.offerFare))
+      Object.assign(first,computeFee(body,first.offerFare,rates))
     }else{
-      if(![1000,2000].includes(body.rate)||body.rateMode!==undefined||body.rateBps!=null)
-        fail(400,'Chọn phí 1.000 hoặc 2.000 đồng cho đơn tự nhận.')
+      if(!allowed(body.rate)||body.rateMode!==undefined||body.rateBps!=null)
+        fail(400,'Chọn phí '+twoRateChoice(rates)+' cho đơn tự nhận.')
       first.rate=body.rate
     }
   } else if (body.action === 'outsideAll') {
@@ -315,7 +409,7 @@ function changeOutside(driver, body, now) {
   }
 }
 
-function changeStatus(drivers, driver, body, now, by, managers) {
+function changeStatus(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES) {
   if(driver.offerRef)fail(409,'Hãy hoàn tất hoặc hủy đơn đang giao ở mục Tạo đơn.')
   const next = body.action === 'assign' ? 'ryo' : body.status
   if (!STATES.has(next)) fail(400, 'Trạng thái không hợp lệ.')
@@ -328,7 +422,7 @@ function changeStatus(drivers, driver, body, now, by, managers) {
       id: crypto.randomUUID(), start: driver.since, end: now, count: tripCount(body.count),
       rate: null, collected: null, by
     }
-    trip.share = snapshot(trip, assignedManager(managers, driver.id))
+    trip.share = snapshot(trip, assignedManager(managers, driver.id), rates)
     driver.outside.push(trip)
   }
   if (body.action === 'assign') {
@@ -365,7 +459,7 @@ function updateOrder(driver, body, now, by) {
   mark(driver, 'free', now, by)
 }
 
-async function mutate(drivers, driver, body, now, by, managers) {
+async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES) {
   if (body.action === 'add') {
     const name = requiredText(body.name, 48, 'Tên tài xế').normalize('NFC').replace(/ +/g, ' ')
     if (drivers.some(d => d.name.toLowerCase() === name.toLowerCase()))
@@ -399,12 +493,12 @@ async function mutate(drivers, driver, body, now, by, managers) {
       return issue(driver)
     case 'status':
     case 'assign':
-      changeStatus(drivers, driver, body, now, by, managers)
+      changeStatus(drivers, driver, body, now, by, managers, rates)
       break
     case 'outsideRate':
     case 'outsideAll':
     case 'outsideCollect':
-      changeOutside(driver, body, now)
+      changeOutside(driver, body, now, rates)
       break
     case 'done':
     case 'cancel':
@@ -535,7 +629,7 @@ function postOffer(ledger,body,now,manager){
   const team=teamId===null?null:ledger.teams.find(t=>t.id===teamId&&t.enabled)
   if(teamId!==null&&!team)fail(409,'Nhóm đã thay đổi. Hãy chọn lại nhóm được nhận đơn.')
   if(![5,10,15,30].includes(minutes))fail(400,'Chọn thời gian chờ nhận đơn hợp lệ.')
-  const fee=computeFee(body,fare)
+  const fee=computeFee(body,fare,officeRates(ledger))
   if(fare!==null && money(fare)>100000000)fail(400,'Cước giao không được vượt quá 100.000.000 đồng.')
   if(typeof body.requestId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.requestId))
     fail(400,'Thiếu mã yêu cầu. Hãy tải lại trang rồi thử lại.')
@@ -610,7 +704,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   if(done){
     const trip={id:crypto.randomUUID(),start:o.taken,end:now,count:1,...feeFields(o),collected:null,by,
       offerRef:o.ref,offerFare:o.fare,offerIssuer:o.createdBy,...actor}
-    trip.share=snapshot(trip,assignedManager(ledger.managers,d.id))
+    trip.share=snapshot(trip,assignedManager(ledger.managers,d.id),officeRates(ledger))
     d.outside.push(trip)
     ledger.commissionVersion++
   }
@@ -726,6 +820,8 @@ function teamRoster(ledger,team,now,issued) {
   if(rights.includes('broadcast')){
     view.offers=ledger.offers.filter(o=>o.authorTeam===team.id&&(!o.driverId||ids.has(o.driverId))).map(o=>offerRecord(o,now))
   }
+  view.outsideRates=officeRates(ledger)
+  view.pricing=officePricing(ledger)
   return attachAlerts(view,ledger.offers,now)
 }
 function teamLog(ledger,team,now,action,details){
@@ -875,7 +971,7 @@ async function dispatchTeam(body,bucket,now) {
       if(body.action==='status'){
         if(body.status==='ryo')fail(403,'Dùng Giao đơn và nhập mã đơn để giao đơn Ryo.')
         if(before!=='outside'&&body.count!==undefined)fail(400,'Chỉ ghi số đơn khi kết thúc chuyến ngoài.')
-        changeStatus(ledger.drivers,driver,body,now,'team',ledger.managers)
+        changeStatus(ledger.drivers,driver,body,now,'team',ledger.managers,officeRates(ledger))
         if(before==='outside'){
           meta.count=body.count
           Object.assign(driver.outside.at(-1),actor)
@@ -886,7 +982,7 @@ async function dispatchTeam(body,bucket,now) {
         if(body.action==='assign'){
           // A dispatcher assigns the reference only. Financial details remain
           // unset until the owner fills them in, including for completed jobs.
-          changeStatus(ledger.drivers,driver,{action:'status',status:'ryo',ref},now,'team',ledger.managers)
+          changeStatus(ledger.drivers,driver,{action:'status',status:'ryo',ref},now,'team',ledger.managers,officeRates(ledger))
           Object.assign(driver.orders.at(-1),{assignedByTeam:team.id,assignedByName:team.name})
         }else{
           const current=active(driver)
@@ -908,7 +1004,8 @@ async function dispatchTeam(body,bucket,now) {
 async function readLedger(bucket) {
   try {
     const stored = await bucket.get(LEDGER_KEY)
-    if (!stored) return { drivers: [], managers: [], commissionVersion: 0, teams: [], teamAudit: [], offers: [], shifts: [], audit: [], etag: null }
+    if (!stored) return { drivers: [], managers: [], commissionVersion: 0, teams: [], teamAudit: [], offers: [], shifts: [], audit: [],
+      outsideRates: { ...DEFAULT_OUTSIDE_RATES }, pricing: emptyPricing(), etag: null }
     const data = await stored.json()
     if (data?.schema === 1 && Array.isArray(data.drivers) && stored.etag) {
       const { managers = [], commissionVersion = 0, teams = [], teamAudit = [], offers = [], shifts = [], audit = [] } = data
@@ -921,7 +1018,10 @@ async function readLedger(bucket) {
         if (!Array.isArray(driver.outside)) throw new Error()
         for (const trip of driver.outside) if (!Object.hasOwn(trip, 'share')) trip.share = null
       }
-      return { drivers: data.drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit, etag: stored.etag }
+      const ledger = { drivers: data.drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit, etag: stored.etag }
+      ledger.outsideRates = officeRates(data)
+      ledger.pricing = officePricing(data)
+      return ledger
     }
   } catch { /* Do not return R2 errors or storage metadata. */ }
   fail(503, 'Chưa đọc được dữ liệu điều phối. Hãy kiểm tra lại sau.')
@@ -931,11 +1031,13 @@ async function saveLedger(bucket, ledger, now=Date.now()) {
   releaseVacantPriorities(ledger,now)
   for(const o of ledger.offers)if(o.alertQueue&&(o.state!=='open'||now-o.created>90000))delete o.alertQueue
   const { drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit, etag }=ledger
+  const outsideRates=officeRates(ledger)
+  const pricing=officePricing(ledger)
   const onlyIf = etag === null
     ? new Headers({ 'If-None-Match': '*' })
     : new Headers({ 'If-Match': '"' + etag + '"' })
   try {
-    return await bucket.put(LEDGER_KEY, JSON.stringify({ schema: 1, drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit }), {
+    return await bucket.put(LEDGER_KEY, JSON.stringify({ schema: 1, drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit, outsideRates, pricing }), {
       onlyIf, httpMetadata: { contentType: 'application/json', cacheControl: 'private, no-store' }
     })
   } catch {
@@ -944,8 +1046,10 @@ async function saveLedger(bucket, ledger, now=Date.now()) {
   }
 }
 
-function adminView({drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit}, now) {
-  return attachAlerts({ now, drivers: drivers.map(publicDriver), managers, commissionVersion, teams:teams.map(describeTeam), teamAudit, offers:offers.map(o=>offerRecord(o,now)), shifts, audit },offers,now)
+function adminView(ledger, now) {
+  const {drivers, managers, commissionVersion, teams, teamAudit, offers, shifts, audit}=ledger
+  return attachAlerts({ now, drivers: drivers.map(publicDriver), managers, commissionVersion, teams:teams.map(describeTeam), teamAudit, offers:offers.map(o=>offerRecord(o,now)), shifts, audit,
+    outsideRates:officeRates(ledger), pricing:officePricing(ledger) },offers,now)
 }
 
 // Requests for the private statement are kept separate from live availability.
@@ -1089,6 +1193,10 @@ function auditOperation(ledger,body,now,by,driver,team,details={}) {
       const m=body.manager.id?ledger.managers.find(m=>m.id===body.manager.id):ledger.managers.at(-1)
       entry.managerName=m.name
       entry.count=m.members.length
+    } else if (action==='pricingSave') {
+      const rates=officeRates(ledger)
+      entry.amount=rates.low
+      entry.count=ledger.pricing?.tiers?.length||0
     } else {
       const manager=ledger.managers.find(m=>m.id===body.managerId)
       if(manager) entry.managerName=manager.name
@@ -1126,6 +1234,8 @@ function auditOperation(ledger,body,now,by,driver,team,details={}) {
   ledger.audit.unshift(entry)
   if(ledger.audit.length>500)ledger.audit.length=500
 }
+
+export { quoteFare, parseKmTenths, officeRates, officePricing, DEFAULT_OUTSIDE_RATES }
 
 export async function dispatch(body, admin, bucket, now = Date.now()) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.action !== 'string')
@@ -1183,7 +1293,7 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
     } else {
       if (PRICE_ACTIONS.has(body.action) && body.commissionVersion !== undefined &&
           body.commissionVersion !== commissionVersion) conflict()
-      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers)
+      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers, officeRates(ledger))
       if (PRICE_ACTIONS.has(body.action)){
         ledger.commissionVersion++
         if(body.action!=='outsideCollect'){

@@ -51,7 +51,7 @@
   function csv(rows) {
     const lines=[['Mã chuyến','Shipper','Bắt đầu (GMT+7)','Kết thúc (GMT+7)','Người ghi nhận','Số đơn ngoài',
       'Phí mỗi đơn (đ)','Tổng phí gốc (đ)','Bên thu phí','Shipper nộp lúc (GMT+7)','Đã thu từ shipper (đ)','Shipper còn nộp (đ)',
-      'Quản lý','Cách đối soát','Cách tính','Công mỗi đơn 1.000đ (đ)','Công mỗi đơn 2.000đ (đ)','Tỷ lệ hoa hồng (%)',
+      'Quản lý','Cách đối soát','Cách tính','Hoa hồng mức thấp (đ)','Hoa hồng mức cao (đ)','Tỷ lệ hoa hồng (%)',
       'Hoa hồng cả chuyến (đ)','Hoa hồng chờ thu phí (đ)','Hoa hồng đủ điều kiện (đ)','Ryo đã trả quản lý (đ)',
       'Quản lý đã giữ (đ)','Ryo còn trả quản lý (đ)','Phần Ryo theo phí gốc (đ)','Quản lý đã chuyển Ryo (đ)',
       'Quản lý còn chuyển Ryo (đ)','Trạng thái','Đối soát lúc (GMT+7)','Đợt đối soát',

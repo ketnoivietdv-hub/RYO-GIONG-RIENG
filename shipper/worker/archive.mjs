@@ -4,9 +4,9 @@ const archiveSlot = n => 'ryo/dispatch/v1/snapshots/'+n+'.json'
 const vnIndex = now => Math.floor((now+25200000)/86400000)
 function cleanArchive(data,now){
   const view=adminView(data,now)
-  const {drivers,managers,teams,teamAudit,offers,shifts=[],audit=[],commissionVersion}=view
+  const {drivers,managers,teams,teamAudit,offers,shifts=[],audit=[],commissionVersion,outsideRates,pricing}=view
   return {format:'ryo-ledger-report-1',at:now,drivers,managers,teams,teamAudit,shifts,audit,commissionVersion,
-    offers:offers.map(({details,senderPhone,receiverPhone,...rest})=>rest)}
+    outsideRates,pricing,offers:offers.map(({details,senderPhone,receiverPhone,...rest})=>rest)}
 }
 async function storeArchive(bucket,now,manual=false){
   const index=manual?'manual':String(vnIndex(now)%7)
