@@ -1,0 +1,14 @@
+{
+  "name": "ryo-giong-rieng",
+  "private": true,
+  "type": "module",
+  "main": "local.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node local.mjs",
+    "test": "node --test local.test.mjs"
+  }
+}
