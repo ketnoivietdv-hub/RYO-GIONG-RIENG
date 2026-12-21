@@ -10,6 +10,13 @@
   const stamp = n => time.format(n)+' · '+date.format(n)
   const vnd = n => n.toLocaleString('vi-VN')+' ₫'
   const percent = bps => (bps/100).toLocaleString('vi-VN',{maximumFractionDigits:2})
+  const prettyPhone = v => String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  const parsePhone = s => {
+    const value=String(s||'').trim()
+    if(!value||value.length>24||/[^\d .()+-]/.test(value))return ''
+    const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
+    return /^\d{8,15}$/.test(digits)?digits:''
+  }
   const labelRate = o => o.rate==null?'Chốt sau':vnd(o.rate)+(o.rateMode==='percent' && Number.isInteger(o.rateBps)?' ('+percent(o.rateBps)+'%)':'')
   const parseMoney = s => {
     if(!s)return null
@@ -50,10 +57,13 @@
     } catch { return '' }
   }
   function route(o){
+    const call=(label,n)=>n?`<div><small>${label}</small><a href="tel:${esc(n)}">${esc(prettyPhone(n))}</a></div>`:''
     return `<div class="of-route">
       <div><small>Lấy</small><strong>${esc(o.from)}</strong></div>
       <div><small>Giao</small><strong>${esc(o.to)}</strong></div>
-    </div>`
+    </div>${o.senderPhone||o.receiverPhone?`<div class="of-phones">
+      ${call('SĐT người gửi',o.senderPhone)}${call('SĐT người nhận',o.receiverPhone)}
+    </div>`:''}`
   }
   function cost(o,state){
     const closed=['expired','cancelled'].includes(state)
@@ -102,7 +112,7 @@
             ${n?'<p class="small">Để nhận thông báo khi khóa màn hình, shipper cần bật thông báo trên trang chấm công và dùng thiết bị, trình duyệt có hỗ trợ. Muốn báo qua Zalo, bạn tự sao chép tin rồi dán vào nhóm.</p>':tab('board','Mở Điều phối')}</div>
         </div>
         ${data.offers.length?`<div class="fl-filters">
-          <label class="fl-search">${icon('search',16)}<input id="offer-search" type="search" aria-label="Tìm đơn ngoài" placeholder="Mã, khu vực, shipper" maxlength="80" autocomplete="off"></label>
+          <label class="fl-search">${icon('search',16)}<input id="offer-search" type="search" aria-label="Tìm đơn ngoài" placeholder="Mã, khu vực, SĐT, shipper" maxlength="80" autocomplete="off"></label>
           <div class="wrap gap6" id="offer-filters"></div></div>`:''}
       </section>
       <div id="offer-list"></div>
@@ -145,7 +155,7 @@
       const rows=offers.map(o=>({o,state:stateOf(o,at)})).filter(r=>Object.hasOwn(stages,r.state))
       const q=fold(view.query)
       const list=rows.filter(({o,state})=>(view.state==='all'||view.state===state)&&
-        (!q||fold([o.ref,o.from,o.to,o.teamName,o.driverName,o.createdBy].join(' ')).includes(q)))
+        (!q||fold([o.ref,o.from,o.to,o.senderPhone,o.receiverPhone,o.teamName,o.driverName,o.createdBy].join(' ')).includes(q)))
       list.sort((a,b)=>order[a.state]-order[b.state]||b.o.created-a.o.created)
       if(chips)chips.innerHTML=Object.entries({all:['Tất cả'],...stages}).map(([key,[label]])=>{
         const on=key===view.state
@@ -154,7 +164,7 @@
       }).join('')
       board.innerHTML=list.length ? list.slice(0,view.limit).map(({o,state})=>card(o,state)).join('') :
         `<section class="card empty of-empty">${icon('package',28)}${!offers.length?
-          '<h3>Chưa tạo đơn nào</h3><p>Chọn Tạo đơn để nhập khu vực lấy hàng, nơi giao và mức phí. Bạn sẽ xem lại trước khi gửi cho shipper.</p>':
+          '<h3>Chưa tạo đơn nào</h3><p>Chọn Tạo đơn để nhập khu vực lấy hàng, nơi giao, SĐT người gửi, SĐT người nhận và mức phí. Bạn sẽ xem lại trước khi gửi cho shipper.</p>':
           '<h3>Không có đơn phù hợp</h3>'+button('clear','Xóa bộ lọc','','link')}</section>`
       $('#offer-more').hidden=list.length<=view.limit
       countdown()
@@ -214,8 +224,10 @@
           <div class="fields">
             ${field('Khu vực lấy hàng',input('from',draft.from,'Ví dụ, chợ Giồng Riềng'))}
             ${field('Khu vực giao',input('to',draft.to,'Ví dụ, gần bến xe'))}
+            ${field('SĐT người gửi',input('sender-phone',draft.senderPhone,'Ví dụ, 0912 345 678',24,'type="tel" inputmode="tel"'))}
+            ${field('SĐT người nhận',input('receiver-phone',draft.receiverPhone,'Ví dụ, 0987 654 321',24,'type="tel" inputmode="tel"'))}
           </div>
-          <p class="small">Shipper rảnh sẽ thấy hai khu vực này. Để thông tin khách trong ghi chú riêng.</p>
+          <p class="small">Shipper rảnh sẽ thấy hai khu vực này. Số điện thoại chỉ hiện trên đơn sau khi shipper nhận. Ghi chú riêng cho thông tin khác.</p>
         </div>
         <section class="of-fees" aria-labelledby="offer-fee-title">
           <div class="of-fee-head">
@@ -300,11 +312,17 @@
           const value=$('#offer-'+key).value.trim().normalize(key==='details'?'NFC':'NFKC')
           if(key!=='details'){
             if(!value||value.length>70)return warn(key,'Nhập khu vực từ 1 đến 70 ký tự.')
-            if(value.replace(/\D/g,'').length>7||/https?:|www\.|@/i.test(value))return warn(key,'Không ghi số điện thoại, email hoặc đường dẫn ở khu vực công khai. Hãy dùng ghi chú riêng.')
+            if(value.replace(/\D/g,'').length>7||/https?:|www\.|@/i.test(value))return warn(key,'Không ghi số điện thoại, email hoặc đường dẫn ở khu vực công khai. Hãy dùng ô SĐT người gửi và SĐT người nhận.')
           }
           if(value.length>300||/[\u0000-\u001F\u007F]/.test(value))return warn(key,'Chỉ nhập một dòng, tối đa 300 ký tự.')
           values[key]=value
         }
+        const senderPhone=parsePhone($('#offer-sender-phone').value)
+        const receiverPhone=parsePhone($('#offer-receiver-phone').value)
+        if(!senderPhone)return warn('sender-phone','Nhập SĐT người gửi gồm 8 đến 15 chữ số.')
+        if(!receiverPhone)return warn('receiver-phone','Nhập SĐT người nhận gồm 8 đến 15 chữ số.')
+        values.senderPhone=senderPhone
+        values.receiverPhone=receiverPhone
         const fee=fees()
         if(fee.error)return warn(fee.field,fee.error)
         Object.assign(values,fee)

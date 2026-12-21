@@ -9,6 +9,7 @@
   let offers=[], currentOffer=null, reviewing=null, serverOffset=0, lastList='', expiryTimer
   const seenOffers=new Map()
   const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN')+' đ':''
+  const prettyPhone=v=>String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
   const fare=o=>money(o.fare)||'Chưa báo giá'
   const percent=o=>o.rateMode==='percent'&&Number.isInteger(o.rateBps)?' ('+(o.rateBps/100).toLocaleString('vi-VN')+'%)':''
   const rate=o=>money(o.rate)?money(o.rate)+percent(o):'Chốt sau'
@@ -283,8 +284,8 @@
   function clearOffers(){
     clearTimeout(expiryTimer)
     reviewing=null;currentOffer=null;offers=[];lastList=''
-    $('currentOffer').hidden=$('offers').hidden=$('offerPrivate').hidden=true
-    $('deliveryInfo').textContent=$('offerDetails').textContent=$('offerList').textContent=''
+    $('currentOffer').hidden=$('offers').hidden=$('offerPrivate').hidden=$('offerContacts').hidden=true
+    $('deliveryInfo').textContent=$('offerDetails').textContent=$('offerContacts').textContent=$('offerList').textContent=''
   }
   function itinerary(o,available){
     const net=earnings(o)
@@ -296,6 +297,15 @@
     return priority+'<div class="offer-meta"><b>'+escape(o.ref)+'</b>'+deadline+'</div>'+
       '<dl class="itinerary"><dt>Lấy</dt><dd>'+escape(o.from)+'</dd><dt>Giao</dt><dd>'+escape(o.to)+'</dd></dl>'+
       '<div class="offer-price"><div>Khách trả bạn<b>'+fare(o)+'</b></div><div>Phí nộp Ryo<b>'+rate(o)+'</b></div>'+netRow+'</div>'
+  }
+  function contactLinks(o){
+    const row=(label,n)=>{
+      if(!n)return ''
+      const digits=String(n).replace(/\D/g,'')
+      if(!/^\d{8,15}$/.test(digits))return ''
+      return '<a class="call-party" href="tel:'+digits+'"><svg aria-hidden="true"><use href="#phone"/></svg>'+escape(label)+'<b>'+escape(prettyPhone(digits))+'</b></a>'
+    }
+    return row('SĐT người gửi',o.senderPhone)+row('SĐT người nhận',o.receiverPhone)
   }
   function updatePriority(){
     for(const node of $('offerList').querySelectorAll('[data-priority-until]')){
@@ -352,6 +362,9 @@
     $('currentOffer').hidden=!currentOffer
     const route=currentOffer?itinerary(currentOffer,false):''
     if($('deliveryInfo').innerHTML!==route)$('deliveryInfo').innerHTML=route
+    const phones=currentOffer?contactLinks(currentOffer):''
+    $('offerContacts').hidden=!phones
+    if($('offerContacts').innerHTML!==phones)$('offerContacts').innerHTML=phones
     $('offerPrivate').hidden=!currentOffer?.details
     const details=currentOffer?.details||''
     if($('offerDetails').textContent!==details)$('offerDetails').textContent=details

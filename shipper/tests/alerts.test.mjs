@@ -155,7 +155,7 @@ test('a group broadcast only notifies free opted-in members of that group',async
   const {code,id}=created.issuedTeam
   const teamVersion=created.teams.find(row=>row.id===id).version
   const message={action:'offerPost',code,teamVersion,requestId:crypto.randomUUID(),
-    from:'Khu chợ',to:'Khu trường học',fare:20000,rate:1000,minutes:5,prioritySeconds:0}
+    from:'Khu chợ',to:'Khu trường học',senderPhone:'0912000111',receiverPhone:'0987000222',fare:20000,rate:1000,minutes:5,prioritySeconds:0}
   const result=await post('/api/team',message)
   assert.equal(result.offers.length,1)
   for(const d of [free,busy,other])publicOnly(result,d)
@@ -173,7 +173,7 @@ async function unequalTeam(t){
   await owner('status',{id:b.id,version:3,status:'free',count:1})
   const created=await owner('teamSave',{name:'Nhóm có ưu tiên',members:[a.id,b.id],rights:['broadcast']})
   const postBody={action:'offerPost',code:created.issuedTeam.code,teamVersion:1,requestId:crypto.randomUUID(),
-    from:'Chợ',to:'Bến xe',rate:1000,minutes:5,prioritySeconds:20}
+    from:'Chợ',to:'Bến xe',senderPhone:'0912000111',receiverPhone:'0987000222',rate:1000,minutes:5,prioritySeconds:20}
   return {...fx,a,b,postBody}
 }
 function holdRelease(t){

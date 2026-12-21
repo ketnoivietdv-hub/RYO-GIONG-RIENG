@@ -26,6 +26,7 @@ const pages=[],errors=[],actions=[],rejections=[]
 const admin=(action='list',fields={})=>dispatch({action,...fields},true,bucket,clock)
 const url='https://courier.example/'
 const note='Gặp khách tại cổng <A> & điểm hẹn riêng',note2='Ghi chú nội bộ chuyến thứ hai'
+const senderPhone='0912000111',receiverPhone='0987000222'
 async function idle(){
   for(let i=0;i<100;i++){
     await sleep(8)
@@ -60,7 +61,7 @@ function page(role){
         else {
           const text=JSON.stringify(reply)
           assert(!text.includes('digest')&&!text.includes(req.code),'secret exposed')
-          if(!team&&!reply.currentOffer)assert(!text.includes(note)&&!text.includes(note2),'notes leaked to an unassigned driver')
+          if(!team&&!reply.currentOffer)assert(!text.includes(note)&&!text.includes(note2)&&!text.includes(senderPhone)&&!text.includes(receiverPhone),'notes leaked to an unassigned driver')
           if(team)assert(!text.includes(note),'owner notes exposed to manager')
         }
         return Response.json(reply)
@@ -112,7 +113,7 @@ async function add(name){
 }
 function checkCopy(o){
   assert(clipboard.includes(url)&&clipboard.includes(o.ref),'invitation must point to driver portal')
-  for(const value of [note,note2,o.from,o.to,o.id])assert(!clipboard.includes(value),'sensitive details in group invitation')
+  for(const value of [note,note2,o.from,o.to,o.id,o.senderPhone,o.receiverPhone,senderPhone,receiverPhone])assert(!clipboard.includes(value),'sensitive details in group invitation')
   clipboard=''
 }
 async function run(){
@@ -125,6 +126,8 @@ async function run(){
   assert($('#offer-priority').checked)
   fill('#offer-from','Chợ thử')
   fill('#offer-to','Khu dân cư thử')
+  fill('#offer-sender-phone',senderPhone)
+  fill('#offer-receiver-phone',receiverPhone)
   fill('#offer-fare','24.000')
   fill('#offer-rate','2000')
   fill('#offer-details',note)
@@ -134,17 +137,23 @@ async function run(){
   const o=(await admin()).offers[0]
   assert.equal(o.prioritySeconds,20)
   assert(o&&o.state==='open'&&o.teamId===null&&o.fare===24000&&o.rate===2000)
+  assert.equal(o.senderPhone,senderPhone)
+  assert.equal(o.receiverPhone,receiverPhone)
+  assert($('[data-offer-state=open] a[href="tel:'+senderPhone+'"]'))
+  assert($('[data-offer-state=open] a[href="tel:'+receiverPhone+'"]'))
   await click('[data-offer=copy]')
   checkCopy(o)
   for(const p of [a,b]){
     await p.click('#refresh')
     const card=p.$('#offerList').textContent
     assert(card.includes(o.from)&&card.includes(o.to)&&card.includes(o.ref))
-    assert(!card.includes(note))
+    assert(!card.includes(note)&&!card.includes(senderPhone)&&!card.includes(receiverPhone))
     await p.click('[data-offer-take]')
   }
   await a.click('#confirm')
   assert.equal(a.$('#offerDetails').textContent,note)
+  assert(a.$('#offerContacts a[href="tel:'+senderPhone+'"]'))
+  assert(a.$('#offerContacts a[href="tel:'+receiverPhone+'"]'))
   assert(!a.$('#offerDetails a'),'notes must be rendered as plain text')
   assert(a.$('#controls').hidden)
   await b.click('#confirm')
@@ -152,10 +161,13 @@ async function run(){
   assert(!b.$('[data-offer-take]')&&b.$('#currentOffer').hidden)
   await click('[data-fleet=refresh]')
   assert($('[data-offer-state=taken]').textContent.includes('Mai thử'))
+  assert($('[data-offer-state=taken]').textContent.includes('0912 000 111'))
+  assert($('[data-offer-state=taken]').textContent.includes('0987 000 222'))
   await a.click('#offerFinish')
   await a.click('#confirm')
   assert.equal(a.$('#outsideCount').textContent,'1')
   assert.equal(a.$('#offerDetails').textContent,'')
+  assert(a.$('#offerContacts').hidden)
   const first=await admin()
   const winner=first.drivers.find(d=>d.id===a.id)
   assert.equal(winner.status,'free')
@@ -173,8 +185,7 @@ async function run(){
   await click('[data-team=add]')
   fill('#team-name','Nhóm điều phối')
   await click('[name=team-member][value="'+a.id+'"]')
-  assert(!$('[name=team-right][value=broadcast]').checked)
-  await click('[name=team-right][value=broadcast]')
+  assert($('[name=team-right][value=broadcast]').checked)
   await click('#team-save')
   await click('#team-confirm')
   const t=await login('team',$('#fl-secret').value)
@@ -184,6 +195,8 @@ async function run(){
   await t.click('#offerPriority')
   t.fill('#offerFrom','Khu hàng thử')
   t.fill('#offerTo','Cổng khu thử')
+  t.fill('#offerSenderPhone',senderPhone)
+  t.fill('#offerReceiverPhone',receiverPhone)
   await t.click('[data-fee-mode=later]')
   t.fill('#offerDetails',note2)
   await t.click('#offerReview')
@@ -224,6 +237,8 @@ async function run(){
   await click('[data-offer=add]')
   fill('#offer-from','Chợ thử')
   fill('#offer-to','Khu dân cư thử')
+  fill('#offer-sender-phone',senderPhone)
+  fill('#offer-receiver-phone',receiverPhone)
   await click('[data-fee-mode=percent]')
   fill('#offer-fare','25.000')
   fill('#offer-percent','10')

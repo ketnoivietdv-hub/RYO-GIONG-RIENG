@@ -44,7 +44,7 @@ function fixture(){
       take:(o,now=at)=>dispatch({action:'offerTake',code,id,version,offerId:o.id},false,bucket,now)
     }
   }
-  const data=()=>({action:'offerPost',from:'Chợ',to:'Cổng trường',minutes:5,rate:1000,requestId:crypto.randomUUID()})
+  const data=()=>({action:'offerPost',from:'Chợ',to:'Cổng trường',senderPhone:'0912000111',receiverPhone:'0987000222',minutes:5,rate:1000,requestId:crypto.randomUUID()})
   const post=async(extra={},now=at)=>(await admin({...data(),teamId:null,...extra},now)).offers[0]
   async function team(...members){
     const properties={action:'teamSave',name:'Ca sáng',members:members.map(d=>d.id),rights:['broadcast']}

@@ -6,7 +6,7 @@ function cleanArchive(data,now){
   const view=adminView(data,now)
   const {drivers,managers,teams,teamAudit,offers,shifts=[],audit=[],commissionVersion}=view
   return {format:'ryo-ledger-report-1',at:now,drivers,managers,teams,teamAudit,shifts,audit,commissionVersion,
-    offers:offers.map(({details,...rest})=>rest)}
+    offers:offers.map(({details,senderPhone,receiverPhone,...rest})=>rest)}
 }
 async function storeArchive(bucket,now,manual=false){
   const index=manual?'manual':String(vnIndex(now)%7)

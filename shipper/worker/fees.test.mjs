@@ -45,7 +45,7 @@ async function fixture(){
   }
   return {admin,ready,a,post,finish,setManager,edit,bucket,revisions:()=>rev,clock:()=>++now}
 }
-const job=()=>({requestId:crypto.randomUUID(),from:'Gần chợ',to:'Khu trường học',fare:24000,minutes:10,prioritySeconds:0})
+const job=()=>({requestId:crypto.randomUUID(),from:'Gần chợ',to:'Khu trường học',senderPhone:'0912000111',receiverPhone:'0987000222',fare:24000,minutes:10,prioritySeconds:0})
 const flat=rate=>({rateMode:'flat',rateBps:null,rate})
 const pct=(rateBps,rate)=>({rateMode:'percent',rateBps,rate})
 const later={rateMode:'later',rateBps:null,rate:null}

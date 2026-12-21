@@ -119,6 +119,11 @@ dialog p{margin:12px 0 22px}
 .offer-net.net-warning{color:#8d430d}
 .offer-net span{flex-basis:100%;line-height:1.45;font-weight:500}
 #currentOffer h2{margin-bottom:8px}
+#offerContacts{display:grid;gap:8px;margin:4px 0 12px}
+#offerContacts[hidden]{display:none}
+#offerContacts .call-party{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-height:44px;padding:8px 12px;border-radius:12px;background:#e7f7f1;color:#005c4c;text-decoration:none;font-weight:650}
+#offerContacts .call-party svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8}
+#offerContacts .call-party b{margin-left:auto;letter-spacing:.02em}
 #offerPrivate{margin:12px 0}
 #offerPrivate h3{margin:0 0 6px;font-size:.94rem}
 #offerDetails{white-space:pre-wrap;user-select:text}

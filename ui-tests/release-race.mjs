@@ -45,18 +45,21 @@ async function driver(name){
 const a=await driver('A')
 const b=await driver('B')
 const both=[a,b]
-const post=()=>admin('offerPost',{teamId:null,from:'Chợ sáng',to:'Khu trung tâm',details:'ghi chú bí mật',fare:15000,rate:2000,minutes:5,requestId:crypto.randomUUID()})
+const post=()=>admin('offerPost',{teamId:null,from:'Chợ sáng',to:'Khu trung tâm',senderPhone:'0912000111',receiverPhone:'0987000222',details:'ghi chú bí mật',fare:15000,rate:2000,minutes:5,requestId:crypto.randomUUID()})
 const take='[data-offer-take]'
 try{
  const [offer]=(await post()).offers
- for(const x of both){await x.poll();assert(!x.w.document.body.textContent.includes(offer.details));await x.click(take)}
+ for(const x of both){await x.poll();assert(!x.w.document.body.textContent.includes(offer.details));assert(!x.w.document.body.textContent.includes(offer.senderPhone));await x.click(take)}
  await Promise.all(both.map(x=>x.click('#confirm')))
  const accepted=both.filter(x=>!x.$('#currentOffer').hidden)
  assert.equal(accepted.length,1)
  const [winner]=accepted
  const [loser]=both.filter(x=>x!==winner)
  assert.equal(winner.$('#offerDetails').textContent,offer.details)
+ assert(winner.$('#offerContacts a[href="tel:'+offer.senderPhone+'"]'))
+ assert(winner.$('#offerContacts a[href="tel:'+offer.receiverPhone+'"]'))
  assert(!loser.w.document.body.textContent.includes(offer.details))
+ assert(!loser.w.document.body.textContent.includes(offer.senderPhone))
  assert(!loser.$(take))
  assert(loser.$('#notice').textContent.includes('đã có người nhận'))
  assert(winner.$('#controls').hidden)
@@ -75,6 +78,8 @@ try{
  assert.equal(result.offers[0].driverName,winner.name)
  assert.equal(result.offers[0].state,'done')
  assert.equal(result.offers[0].details,'')
+ assert.equal(result.offers[0].senderPhone,'')
+ assert.equal(result.offers[0].receiverPhone,'')
  const [next]=(await post()).offers
  await loser.poll();await loser.click(take);await loser.click('#confirm')
  await loser.click('#offerCancel');await loser.click('#confirm')

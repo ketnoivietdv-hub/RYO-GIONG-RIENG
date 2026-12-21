@@ -134,6 +134,9 @@ dialog p{color:var(--soft)}
 .offer-top b{font-size:.9rem;font-variant-numeric:tabular-nums}
 .offer-route{font-size:1.02rem;line-height:1.4;font-weight:660;color:var(--dark)}
 .offer-route span{color:var(--mint);padding:0 5px}
+.offer-phones{display:grid;gap:4px;margin-top:4px;font-size:.88rem;font-weight:500}
+.offer-phones a{color:var(--mint);text-decoration:none;font-weight:650}
+.offer-phones small{display:block;color:var(--soft);font-weight:500}
 .offer-list small{font-size:.84rem}
 .offer-controls{margin-top:auto;padding-top:5px}
 .offer-controls .action{flex:1 0 105px;min-height:44px;font-size:.9rem;background-color:#fff}

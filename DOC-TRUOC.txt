@@ -30,7 +30,7 @@ MỞ TRÊN WINDOWS
 
 Thử thêm một shipper giả ở Văn phòng, sao chép mã riêng rồi dán vào thẻ shipper.
 Vào ca để báo Rảnh, sau đó mở http://127.0.0.1:4310/#offers trên máy thử.
-Chọn Tạo đơn, điền hai khu vực, chọn Tiền, Phần trăm hoặc Chốt sau.
+Chọn Tạo đơn, điền hai khu vực, SĐT người gửi, SĐT người nhận, chọn Tiền, Phần trăm hoặc Chốt sau.
 Thử cước 25.000 ₫ và tỷ lệ 10% để xem phí nộp Ryo 2.500 ₫.
 Mặc định ưu tiên 20 giây cho những người đang rảnh, đã giao ít đơn nhất hôm nay.
 Ở thẻ shipper, mở Báo đơn mới để thử chuông. Báo nền cần trang HTTPS thật.

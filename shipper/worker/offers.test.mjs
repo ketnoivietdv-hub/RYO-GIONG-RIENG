@@ -49,8 +49,11 @@ const noLeak = (reply,...terms) => {
   const text=JSON.stringify(reply)
   for (const value of terms) assert.ok(!text.includes(value),'restricted data in response')
 }
+const senderPhone = '0912000111'
+const receiverPhone = '0987000222'
 const job = (changes={}) => ({
   requestId:crypto.randomUUID(), from:'Khu chợ', to:'Khu trường học',
+  senderPhone, receiverPhone,
   details:privateNote, fare:24000, rate:2000, minutes:10, ...changes
 })
 const post = (b,changes={},at=start) => admin(b,'offerPost',job({teamId:null,...changes}),at)
@@ -116,13 +119,17 @@ test('public route, duration, rate, fare and note are validated before committin
   for(const invalid of [
     {from:''},{to:'   '},{to:'a'.repeat(71)},{from:'b'.repeat(71)},
     {from:'Chợ 0900000000'},{to:'0900000000 gần trường'},{details:'c'.repeat(301)},
-    {fare:-1},{fare:0.5},{fare:'20000'},{rate:1500},{rate:-1},{minutes:7},{minutes:0}
+    {senderPhone:''},{receiverPhone:'   '},{senderPhone:'12'},{receiverPhone:'abcdefghij'},
+    {senderPhone:'0900 000 000 extra'},{fare:-1},{fare:0.5},{fare:'20000'},{rate:1500},{rate:-1},{minutes:7},{minutes:0}
   ])await rejected(post(b,invalid),400)
   assert.equal(b.writes,writes)
   assert.equal((await admin(b)).offers.length,0)
-  const created=await post(b,{from:'x'.repeat(70),to:'y'.repeat(70),details:'z'.repeat(300),fare:0,rate:null})
+  const created=await post(b,{from:'x'.repeat(70),to:'y'.repeat(70),details:'z'.repeat(300),fare:0,rate:null,
+    senderPhone:'+84 912 000 111',receiverPhone:'0987.000.222'})
   assert.equal(created.offers[0].fare,0)
   assert.equal(created.offers[0].rate,null)
+  assert.equal(created.offers[0].senderPhone,senderPhone)
+  assert.equal(created.offers[0].receiverPhone,receiverPhone)
 })
 
 test('owner broadcast shows only open jobs to free drivers and keeps details private until claim',async()=>{
@@ -131,6 +138,8 @@ test('owner broadcast shows only open jobs to free drivers and keeps details pri
   assert.ok(o.id && o.ref && o.createdBy)
   assert.equal(o.teamId,null)
   assert.equal(o.details,privateNote)
+  assert.equal(o.senderPhone,senderPhone)
+  assert.equal(o.receiverPhone,receiverPhone)
   assert.equal(o.state,'open')
   clocks(o,start)
   for(const person of [a,z]){
@@ -141,17 +150,19 @@ test('owner broadcast shows only open jobs to free drivers and keeps details pri
     assert.equal(card.fare,o.fare)
     assert.equal(card.rate,o.rate)
     assert.equal(view.currentOffer,null)
-    noLeak(view,privateNote,a.code,z.code)
+    noLeak(view,privateNote,senderPhone,receiverPhone,a.code,z.code)
   }
   const active=await take(b,a,o)
   const own=await driver(b,active,'me',{},start+2000)
   assert.equal(own.currentOffer.details,privateNote)
+  assert.equal(own.currentOffer.senderPhone,senderPhone)
+  assert.equal(own.currentOffer.receiverPhone,receiverPhone)
   assert.equal(own.currentOffer.state,'taken')
   assert.equal(offers(own).length,0)
   const next=await driver(b,z,'me',{},start+2000)
   assert.equal(offers(next).length,0)
   assert.equal(next.currentOffer,null)
-  noLeak(next,privateNote,a.id)
+  noLeak(next,privateNote,senderPhone,receiverPhone,a.id)
   const state=await admin(b,'list',{},start+2000)
   assert.equal(state.offers[0].driverId,a.id)
   assert.equal(state.offers[0].driverName,'Tài xế A')
@@ -409,6 +420,8 @@ test('revocation withdraws pending offers permanently and active deliveries rema
   const revoked=await admin(b,'teamRevoke',target(first),start+2000)
   assert.equal(byId(revoked.offers,pending.id).state,'cancelled')
   assert.equal(byId(revoked.offers,pending.id).details,'')
+  assert.equal(byId(revoked.offers,pending.id).senderPhone,'')
+  assert.equal(byId(revoked.offers,pending.id).receiverPhone,'')
   await admin(b,'teamRotate',target(byId(revoked.teams,first.id)),start+3000)
   const done=await driver(b,courier,'offerFinish',{offerId:o.id},start+4000)
   assert.equal(done.driver.outsideToday,1)
