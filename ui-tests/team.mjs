@@ -49,7 +49,7 @@ function checkResponse(role,person,data){
   excludes(text,codes,'raw access code in API response')
   if(role==='team'){
     const fields=['id','name','status','since','version','active','today','outsideToday','enabled','offerRef']
-    const allowed=new Set(['now','drivers','team','commission','offers','shifts','issued'])
+    const allowed=new Set(['now','drivers','team','commission','offers','shifts','issued','outsideRates','pricing'])
     if(person.expectedCommission){
       assert.deepEqual(data.commission,person.expectedCommission,'unexpected commission details')
     }

@@ -59,7 +59,8 @@ test('only admin gets initial code, storage holds just SHA-256 and no digest lea
   assert.ok(b.raw.includes(digest))
   const data = await admin(b,null,'list')
   assert.deepEqual(data,{now:instant,drivers:[d],managers:[],commissionVersion:0,teams:[],teamAudit:[],offers:[],shifts:[],
-    audit:[{at:instant,by:'admin',actor:'Văn phòng',action:'add',driverId:d.id,driverName:d.name}]})
+    audit:[{at:instant,by:'admin',actor:'Văn phòng',action:'add',driverId:d.id,driverName:d.name}],
+    outsideRates:{low:1000,high:2000},pricing:{mode:'tiers',base:0,perKm:0,tiers:[]}})
   assert.deepEqual(d.events,[{at:instant,status:'off',by:'admin'}])
   assert.deepEqual(Object.keys(d).sort(),['id','name','status','since','events','enabled','version','orders','outside'].sort())
   const view = await me(b,code.toLowerCase())
@@ -334,7 +335,7 @@ const settle = (b,v,m,trips,expectedGross,expectedShare,time=instant) =>
 
 test('configuration is admin-only, bounded, versioned separately and keyed by unique names',async()=>{
   const {b,d,code}=await onDuty()
-  for(const action of ['managerSave','shareAssign','shareSettle'])
+  for(const action of ['managerSave','pricingSave','shareAssign','shareSettle'])
     await lost(self(b,code,d,action,{commissionVersion:0}),403)
   for(const patch of [{name:''},{mode:'bad'},{low:-1},{low:1001},{high:2001},{low:3.2},{mode:'percent',bps:10001},
     {mode:'percent',bps:-1},{mode:'percent',bps:1.1},{flow:'other'},{members:[d.id,d.id]},{all:1}])

@@ -52,7 +52,8 @@ function render(drivers,now){
    <p class="small">Số đơn do shipper hoặc điều phối viên khai báo. Kiểm tra với người giao nếu báo 0 đơn, chạy ngoài lâu hoặc quên đổi trạng thái. Phí đơn ngoài tách riêng với tiền công và tiền thu hộ.</p>
   </div>`
 }
-function init(drivers,now,send){
+function init(drivers,now,send,data={}){
+  const feeRates=window.ryoPricing?.rates(data)||{low:1000,high:2000}
   const root=$('#ox')
   const lookup=id=>drivers.find(d=>d.id===id)
   let selected=[]
@@ -63,7 +64,7 @@ function init(drivers,now,send){
   const amount=t=>t.count===0?'0 ₫':t.rate!=null?vnd(cost(t)):'Chưa tính phí'
   function card({d,trips}){
     const open=trips.filter(pending),ready=trips.filter(due)
-    const actions=`<div class="wrap gap6">${open.length?btn('rate1','1.000 đ/đơn','btn sm',d.id)+btn('rate2','2.000 đ/đơn','btn sm',d.id):''}
+    const actions=`<div class="wrap gap6">${open.length?btn('rate1',vnd(feeRates.low).replace(' ₫',' đ/đơn'),'btn sm',d.id)+btn('rate2',vnd(feeRates.high).replace(' ₫',' đ/đơn'),'btn sm',d.id):''}
     ${ready.length?btn('collect','Ghi đã thu '+vnd(sum(ready,cost)),'btn primary sm',d.id):''}</div>`
     return `<section class="card pad stack">
     <div class="between wrap"><div class="grow"><h3>${esc(d.name)} · ${sum(trips,t=>t.count)} đơn</h3>
@@ -116,7 +117,7 @@ function init(drivers,now,send){
     if(!trips?.length)return
     const t=trips.find(t=>t.id===trip)
     const rating=ox==='rate1'||ox==='rate2'
-    const rate=ox==='rate1'?1000:2000, editing=ox==='edit'
+    const rate=ox==='rate1'?feeRates.low:feeRates.high, editing=ox==='edit'
     const list=t?[t]:trips.filter(rating?pending:due)
     const n=sum(list,t=>t.count)
     if(!list.length)return
@@ -124,7 +125,7 @@ function init(drivers,now,send){
     const title=editing?'Kiểm tra chuyến ngoài':rating?'Áp phí '+vnd(rate)+' mỗi đơn?':'Đã nhận đủ '+vnd(total)+'?'
     modal(title,`<p><b>${esc(d.name)}</b> · ${list.length} chuyến · ${n} đơn${editing?'':' · '+vnd(total)}</p>
      ${editing?`<p class="small">${stamp(t.start)} – ${stamp(t.end)}</p><label>${t.offerRef?'Đã giao · '+esc(t.offerRef):'Số đơn đã giao (0 nếu hủy)'}<input ${t.offerRef?'readonly':''} type="number" min="0" max="30" id="ox-count" value="${t.count}"></label>
-     ${t.offerRef?offerFeeEditor(t):`<label>Phí mỗi đơn<select id="ox-rate"><option value="">Chọn mức phí</option>${[1000,2000].map(r=>`<option value="${r}" ${t.rate===r?'selected':''}>${vnd(r)}</option>`).join('')}</select></label>`} `:rating?line('Chỉ tính phí cho những chuyến chưa có mức phí trong bộ lọc hiện tại.'):line('Chỉ xác nhận khi bên phụ trách đã thu đủ tiền từ shipper. Nếu quản lý thu, ghi nhận phần nộp lại cho Ryo ở mục Hoa hồng. Sau khi xác nhận, phí của những chuyến này sẽ được khóa.')}
+     ${t.offerRef?offerFeeEditor(t):`<label>Phí mỗi đơn<select id="ox-rate"><option value="">Chọn mức phí</option>${[feeRates.low,feeRates.high].map(r=>`<option value="${r}" ${t.rate===r?'selected':''}>${vnd(r)}</option>`).join('')}</select></label>`} `:rating?line('Chỉ tính phí cho những chuyến chưa có mức phí trong bộ lọc hiện tại.'):line('Chỉ xác nhận khi bên phụ trách đã thu đủ tiền từ shipper. Nếu quản lý thu, ghi nhận phần nộp lại cho Ryo ở mục Hoa hồng. Sau khi xác nhận, phí của những chuyến này sẽ được khóa.')}
      <div class="wrap end">${op('close','Quay lại')}<button type="button" id="ox-apply" class="btn primary">${editing?'Lưu thay đổi':rating?'Áp phí':'Xác nhận đã thu'}</button></div>`)
     if(editing&&t.offerRef){
       const fields=$('#ox-fees')

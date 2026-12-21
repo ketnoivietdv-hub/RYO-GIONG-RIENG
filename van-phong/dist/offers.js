@@ -207,6 +207,7 @@
       const format=n=>n==null?'':n.toLocaleString('vi-VN')
       const modes=[['flat','Tiền (₫)'],['percent','Phần trăm (%)'],['later','Chốt sau']]
       const presets=(list,unit,attr)=>list.map(n=>`<button type="button" data-fee-${attr}="${n}">${format(n)}${unit}</button>`).join('')
+      const feeRates=window.ryoPricing?.rates(data)||{low:1000,high:2000}
       modal('Tạo đơn',`<div id="of-form" class="stack">
         <div class="fields">
           ${field('Gửi cho',`<select id="offer-team">
@@ -241,10 +242,12 @@
             </div>
           </div>
           <div class="fields">
+            ${field('Số km',input('km',draft.km||'','Ví dụ, 4,5',6,'inputmode="decimal"'))}
             ${field('Cước khách trả shipper (₫)',input('fare',format(draft.fare),'Có thể để trống',15,'inputmode="numeric"'))}
+            <p id="offer-km-hint" class="small">Nhập km để hiện giá. Có thể sửa cước.</p>
             <div id="of-flat" class="of-fee-value">
               ${field('Số tiền nộp Ryo (₫)',input('rate',mode==='flat'?format(draft.rate):'','Nhập số tiền',15,'inputmode="numeric"'))}
-              <div class="of-presets">${presets([1000,2000],' ₫','amount')}</div>
+              <div class="of-presets">${presets([feeRates.low,feeRates.high],' ₫','amount')}</div>
             </div>
             <div id="of-percent" class="of-fee-value" hidden>
               ${field('Tỷ lệ trên cước (%)',input('percent',mode==='percent'&&draft.rateBps!=null?percent(draft.rateBps):'','Ví dụ, 7,5',8,'inputmode="decimal"'))}
@@ -286,6 +289,7 @@
       const fare=$('#offer-fare'),fixed=$('#offer-rate'),pct=$('#offer-percent')
       const estimate=$('#offer-fee-preview')
       const fees=()=>calcFee(mode,fare.value.trim(),fixed.value.trim(),pct.value.trim())
+      window.ryoPricing?.bindQuote($('#offer-km'),fare,$('#offer-km-hint'),data,format)
       function preview(){
         const values=fees()
         const {rate,fare:amount,error}=values
@@ -362,7 +366,7 @@
           ${body.details?line('<b>Ghi chú riêng</b><p>'+esc(body.details)+'</p>','lock-keyhole'):''}
         </div>
         <p>${assigned?'Xác nhận để giao đơn cho '+esc(assigned.name)+'.':'Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.'}</p>`,
-        body,'Tạo đơn',assigned?'Đã giao đơn cho '+assigned.name+'. Đơn đang hiện trên trang chấm công.':'Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor(body))
+        body,'Tạo đơn',assigned?'Đã giao đơn cho '+assigned.name+'. Đơn đang hiện trên trang chấm công.':'Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor({...body,km:$('#offer-km')?.value||draft.km}))
       }
     }
     root.onclick=async e=>{
