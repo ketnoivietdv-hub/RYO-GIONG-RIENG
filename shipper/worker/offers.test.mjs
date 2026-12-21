@@ -170,6 +170,45 @@ test('owner broadcast shows only open jobs to free drivers and keeps details pri
   assert.equal(state.offers[0].details,privateNote)
 })
 
+test('owner can assign a free driver on post; others never see the offer',async()=>{
+  const {b,a,z}=await prepare()
+  await rejected(post(b,{driverId:'not-a-uuid'}),400)
+  const idle=await addDriver(b,'Chưa vào ca',false)
+  await rejected(post(b,{driverId:idle.id}),409)
+  const [o]=(await post(b,{driverId:a.id,prioritySeconds:20})).offers
+  assert.equal(o.state,'taken')
+  assert.equal(o.driverId,a.id)
+  assert.equal(o.driverName,'Tài xế A')
+  assert.equal(o.prioritySeconds,0)
+  assert.equal(o.taken,start)
+  const own=await driver(b,a)
+  assert.equal(own.driver.status,'outside')
+  assert.equal(own.currentOffer.id,o.id)
+  assert.equal(own.currentOffer.senderPhone,senderPhone)
+  assert.equal(own.currentOffer.details,privateNote)
+  assert.equal(offers(own).length,0)
+  const other=await driver(b,z)
+  assert.equal(other.currentOffer,null)
+  assert.equal(offers(other).length,0)
+  noLeak(other,privateNote,senderPhone,a.id)
+  await rejected(driver(b,z,'offerTake',{offerId:o.id}),409)
+  await rejected(post(b,{driverId:a.id}),409)
+})
+
+test('manager can assign only an idle member of own team',async()=>{
+  const {b,a,z,first,other}=await groups()
+  await rejected(team(b,first,'offerPost',job({driverId:z.id})),409)
+  await rejected(post(b,{teamId:first.id,driverId:z.id}),409)
+  const [o]=(await team(b,first,'offerPost',job({driverId:a.id}))).offers
+  assert.equal(o.state,'taken')
+  assert.equal(o.driverId,a.id)
+  assert.equal(o.teamId,first.id)
+  const own=await driver(b,a)
+  assert.equal(own.currentOffer.id,o.id)
+  noLeak(await driver(b,z),privateNote,senderPhone)
+  await rejected(team(b,other,'offerPost',job({driverId:a.id})),409)
+})
+
 test('assign alone grants no broadcast access; a stale team version cannot publish',async()=>{
   const {b,a,first}=await groups(['assign'])
   const scoped=(await post(b,{teamId:first.id})).offers[0]

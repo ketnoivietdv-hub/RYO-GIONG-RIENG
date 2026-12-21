@@ -42,7 +42,8 @@
     }
     return {fare,rateMode:mode,rateBps,rate}
   }
-  const free = (drivers,team) => drivers.filter(d=>d.enabled && d.status==='free' && !d.offerRef && !d.orders?.some(o=>o.state==='active') && (!team || team.members.includes(d.id))).length
+  const idle = (drivers,team) => drivers.filter(d=>d.enabled && d.status==='free' && !d.offerRef && !d.orders?.some(o=>o.state==='active') && (!team || team.members.includes(d.id)))
+  const free = (drivers,team) => idle(drivers,team).length
   const refresh = '<button type="button" class="btn sm" data-fleet="refresh">'+icon('refresh-cw',16)+' Làm mới</button>'
   const button = (action,label,id='',style='btn sm',glyph='') => `<button type="button" class="${style}" data-offer="${action}" data-id="${esc(id)}">${glyph?icon(glyph,16):''}${esc(label)}</button>`
   const tab = (id,label) => `<button class="link" type="button" data-fleet="tab" data-id="${id}">${label}${icon('arrow-right',15)}</button>`
@@ -86,7 +87,7 @@
       ${cost(o,state)}
       ${open?`<small class="of-priority" data-priority-until="${Number(o.priorityUntil)||0}" data-priority-count="${Number(o.priorityCount)||0}"></small>`:''}
       <div class="of-meta">
-        ${o.driverName?`<div class="row">${icon('user-round',16)} <b>${esc(o.driverName)}</b><small>Nhận lúc ${time.format(o.taken)}</small></div>`:''}
+        ${o.driverName?`<div class="row">${icon('user-round',16)} <b>${esc(o.driverName)}</b><small>${o.taken===o.created?'Giao thẳng':'Nhận lúc'} ${time.format(o.taken)}</small></div>`:''}
         <small>${esc(audience(o))} · ${esc(o.createdBy)} tạo lúc ${stamp(o.created)}</small>
         ${o.closedBy?`<small>${state==='done'?'Hoàn tất':o.driverId?'Hủy đơn':'Thu hồi'} · ${esc(o.closedBy)}</small>`:''}
         ${o.details&&['open','taken'].includes(state)?button('private','Xem ghi chú riêng',o.id,'link','lock-keyhole'):''}
@@ -108,7 +109,7 @@
         </div>
         <div class="of-guide">
           <div class="of-ready"><b>${n}</b><span>shipper rảnh</span></div>
-          <div class="grow">${n?'Shipper nhận đơn trên trang chấm công. Ai nhận thành công trước sẽ giữ đơn.':'Cần có ít nhất một shipper vào ca và báo rảnh để tạo đơn.'}
+          <div class="grow">${n?'Có thể chọn một shipper rảnh để giao thẳng, hoặc để ai nhận trước trên trang chấm công sẽ giữ đơn.':'Cần có ít nhất một shipper vào ca và báo rảnh để tạo đơn.'}
             ${n?'<p class="small">Để nhận thông báo khi khóa màn hình, shipper cần bật thông báo trên trang chấm công và dùng thiết bị, trình duyệt có hỗ trợ. Muốn báo qua Zalo, bạn tự sao chép tin rồi dán vào nhóm.</p>':tab('board','Mở Điều phối')}</div>
         </div>
         ${data.offers.length?`<div class="fl-filters">
@@ -164,7 +165,7 @@
       }).join('')
       board.innerHTML=list.length ? list.slice(0,view.limit).map(({o,state})=>card(o,state)).join('') :
         `<section class="card empty of-empty">${icon('package',28)}${!offers.length?
-          '<h3>Chưa tạo đơn nào</h3><p>Chọn Tạo đơn để nhập khu vực lấy hàng, nơi giao, SĐT người gửi, SĐT người nhận và mức phí. Bạn sẽ xem lại trước khi gửi cho shipper.</p>':
+          '<h3>Chưa tạo đơn nào</h3><p>Chọn Tạo đơn để nhập khu vực, SĐT, phí và shipper sẽ chạy đơn. Bạn sẽ xem lại trước khi gửi.</p>':
           '<h3>Không có đơn phù hợp</h3>'+button('clear','Xóa bộ lọc','','link')}</section>`
       $('#offer-more').hidden=list.length<=view.limit
       countdown()
@@ -213,12 +214,15 @@
             <option value="">Toàn đội · ${free(drivers)} rảnh</option>
             ${teams.map(t=>`<option value="${esc(t.id)}"${selected(draft.teamId,t.id)}>${esc(t.name)} · ${free(drivers,t)} rảnh</option>`).join('')}
           </select>`)}
-          ${field('Thời gian chờ nhận',`<select id="offer-minutes">${[5,10,15,30].map(m=>`<option value="${m}"${selected(draft.minutes??10,m)}>${m} phút</option>`).join('')}</select>`)}
+          ${field('Shipper chạy đơn',`<select id="offer-driver"></select>`)}
         </div>
         <p id="offer-eligible" role="status"></p>
-        <div class="of-fair">
-          <label><input type="checkbox" id="offer-priority" aria-describedby="offer-priority-help" ${draft.prioritySeconds===0?'':'checked'}>Ưu tiên shipper ít đơn</label>
-          <p id="offer-priority-help" class="small">Ưu tiên 20 giây cho người giao ít đơn Ryo và đơn ngoài nhất hôm nay. Nếu bằng nhau hoặc hết người ưu tiên, mọi shipper rảnh trong nhóm đều có thể nhận.</p>
+        <div id="offer-wait">
+          ${field('Thời gian chờ nhận',`<select id="offer-minutes">${[5,10,15,30].map(m=>`<option value="${m}"${selected(draft.minutes??10,m)}>${m} phút</option>`).join('')}</select>`)}
+          <div class="of-fair">
+            <label><input type="checkbox" id="offer-priority" aria-describedby="offer-priority-help" ${draft.prioritySeconds===0?'':'checked'}>Ưu tiên shipper ít đơn</label>
+            <p id="offer-priority-help" class="small">Ưu tiên 20 giây cho người giao ít đơn Ryo và đơn ngoài nhất hôm nay. Nếu bằng nhau hoặc hết người ưu tiên, mọi shipper rảnh trong nhóm đều có thể nhận.</p>
+          </div>
         </div>
         <div class="of-entry">
           <div class="fields">
@@ -227,7 +231,7 @@
             ${field('SĐT người gửi',input('sender-phone',draft.senderPhone,'Ví dụ, 0912 345 678',24,'type="tel" inputmode="tel"'))}
             ${field('SĐT người nhận',input('receiver-phone',draft.receiverPhone,'Ví dụ, 0987 654 321',24,'type="tel" inputmode="tel"'))}
           </div>
-          <p class="small">Shipper rảnh sẽ thấy hai khu vực này. Số điện thoại chỉ hiện trên đơn sau khi shipper nhận. Ghi chú riêng cho thông tin khác.</p>
+          <p class="small">Nếu giao thẳng, shipper thấy đơn ngay trên trang chấm công. Nếu để ai nhận trước, shipper rảnh chỉ thấy khu vực; số điện thoại hiện sau khi nhận. Ghi chú riêng cho thông tin khác.</p>
         </div>
         <section class="of-fees" aria-labelledby="offer-fee-title">
           <div class="of-fee-head">
@@ -256,13 +260,28 @@
         </div>
         <div class="wrap end">${op('close','Hủy')}<button class="btn primary" type="button" id="offer-review">Xem lại đơn ${icon('arrow-right',16)}</button></div>
       </div>`,true)
-      const select=$('#offer-team'),info=$('#offer-eligible'),review=$('#offer-review')
+      const select=$('#offer-team'),pick=$('#offer-driver'),info=$('#offer-eligible'),review=$('#offer-review'),wait=$('#offer-wait')
       const scope=()=>teams.find(t=>t.id===select.value)
+      const people=()=>select.value&&!scope()?[]:idle(drivers,scope())
+      function fillDrivers(){
+        const rows=people()
+        const keep=rows.some(d=>d.id===pick.value)?pick.value:rows.some(d=>d.id===draft.driverId)?draft.driverId:''
+        pick.innerHTML=`<option value="">Ai nhận trước · ${rows.length} rảnh</option>`+
+          rows.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')
+        pick.value=keep
+      }
       function check(){
-        const n=select.value&&!scope()?0:free(drivers,scope())
-        review.disabled=!n
+        fillDrivers()
+        const rows=people()
+        const assigned=rows.find(d=>d.id===pick.value)
+        const n=rows.length
+        review.disabled=!n||(pick.value&&!assigned)
+        wait.hidden=!!assigned
         info.classList.toggle('of-warn',!n)
-        info.textContent=n ? n+' shipper đang rảnh có thể nhận đơn.' : select.value&&!scope() ? 'Nhóm cũ đã ngừng hoạt động. Hãy chọn lại nơi phát.' : 'Chưa có shipper rảnh. Hãy chọn nhóm khác hoặc làm mới danh sách.'
+        info.textContent=assigned ? 'Giao thẳng cho '+assigned.name+'. Đơn hiện ngay trên trang chấm công của người đó.' :
+          n ? n+' shipper đang rảnh có thể nhận đơn.' :
+          select.value&&!scope() ? 'Nhóm cũ đã ngừng hoạt động. Hãy chọn lại nơi phát.' :
+          'Chưa có shipper rảnh. Hãy chọn nhóm khác hoặc làm mới danh sách.'
       }
       const fare=$('#offer-fare'),fixed=$('#offer-rate'),pct=$('#offer-percent')
       const estimate=$('#offer-fee-preview')
@@ -303,7 +322,7 @@
         preview()
       }
       choose(mode)
-      select.onchange=check
+      select.onchange=pick.onchange=check
       check()
       review.onclick=()=>{
         const warn=(name,msg)=>{$('#offer-'+name).focus();notify(msg)}
@@ -327,19 +346,23 @@
         if(fee.error)return warn(fee.field,fee.error)
         Object.assign(values,fee)
         const target=scope()
-        if(select.value&&!target||!free(drivers,target))return check()
+        const rows=people()
+        const assigned=rows.find(d=>d.id===pick.value)
+        if(select.value&&!target||!rows.length||pick.value&&!assigned)return check()
         const minutes=Number($('#offer-minutes').value)
-        const prioritySeconds=$('#offer-priority').checked?20:0
+        const prioritySeconds=assigned?0:$('#offer-priority').checked?20:0
         const body={action:'offerPost',requestId:crypto.randomUUID(),...values,teamId:target?.id||null,minutes,prioritySeconds}
+        if(assigned)body.driverId=assigned.id
         confirm('Xác nhận tạo đơn',`<div class="of-review">
-          <h3>${target?'Nhóm '+esc(target.name):'Toàn đội'} · ${free(drivers,target)} người đang rảnh</h3>
-          <span class="small">Chờ nhận trong ${minutes} phút</span>
-          <p class="of-mode">${prioritySeconds?'Ưu tiên shipper ít đơn trong 20 giây đầu, sau đó mở cho mọi shipper rảnh trong nhóm đã chọn. Nếu tất cả bằng nhau hoặc nhóm ưu tiên không còn ai rảnh, đơn mở ngay.':'Mở ngay cho mọi shipper rảnh trong nhóm đã chọn.'}</p>
+          <h3>${assigned?'Giao thẳng cho '+esc(assigned.name):((target?'Nhóm '+esc(target.name):'Toàn đội')+' · '+rows.length+' người đang rảnh')}</h3>
+          ${assigned?'<span class="small">Đơn vào Đang giao ngay, không chờ nhận.</span>':`<span class="small">Chờ nhận trong ${minutes} phút</span>`}
+          <p class="of-mode">${assigned?'Shipper đã chọn thấy đơn ngay trên trang chấm công. Người khác trong nhóm không nhận được đơn này.':
+            prioritySeconds?'Ưu tiên shipper ít đơn trong 20 giây đầu, sau đó mở cho mọi shipper rảnh trong nhóm đã chọn. Nếu tất cả bằng nhau hoặc nhóm ưu tiên không còn ai rảnh, đơn mở ngay.':'Mở ngay cho mọi shipper rảnh trong nhóm đã chọn.'}</p>
           ${route(body)}${cost(body)}
           ${body.details?line('<b>Ghi chú riêng</b><p>'+esc(body.details)+'</p>','lock-keyhole'):''}
         </div>
-        <p>Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.</p>`,
-        body,'Tạo đơn','Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor(body))
+        <p>${assigned?'Xác nhận để giao đơn cho '+esc(assigned.name)+'.':'Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.'}</p>`,
+        body,'Tạo đơn',assigned?'Đã giao đơn cho '+assigned.name+'. Đơn đang hiện trên trang chấm công.':'Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor(body))
       }
     }
     root.onclick=async e=>{

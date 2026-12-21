@@ -278,6 +278,7 @@
   // Each broadcast is scoped by the server to this manager's current team.
   // Private notes are never copied to the announcement or rendered on the board.
   const offerSuccess={offerPost:'Đã tạo đơn cho nhóm. Bạn có thể sao chép lời mời để gửi qua Zalo.',offerWithdraw:'Đã thu hồi đơn.',offerFinish:'Đã cộng một đơn ngoài cho tài xế.',offerCancel:'Đã hủy đơn, không tính phí.',
+    offerAssign:'Đã giao đơn cho shipper đã chọn. Đơn đang hiện trên trang chấm công.',
     shiftCreate:'Đã xếp ca cho shipper.',shiftApprove:'Đã duyệt ca đăng ký.',shiftReject:'Đã từ chối đăng ký ca.',shiftCancel:'Đã hủy ca.',
     add:'Đã thêm shipper vào nhóm.',disable:'Đã khóa shipper.',enable:'Đã mở khóa. Gửi mã mới cho đúng người.',remove:'Đã xóa shipper khỏi nhóm.'}
   const dayMs=86400000,minuteMs=60000
@@ -390,7 +391,8 @@
   }
   const states={open:'Đang chờ nhận',taken:'Đang giao',expired:'Hết hạn',done:'Hoàn tất',cancelled:'Đã hủy'}
   const actionText={copy:'Sao chép tin Zalo',offerWithdraw:'Thu hồi',offerFinish:'Hoàn tất',offerCancel:'Hủy đơn'}
-  const freeCount=()=>data.drivers.filter(d=>d.status==='free'&&!d.active&&!d.offerRef).length
+  const idlePeople=()=>data.drivers.filter(d=>d.status==='free'&&!d.active&&!d.offerRef)
+  const freeCount=()=>idlePeople().length
   const vnd=n=>Number(n).toLocaleString('vi-VN')+' ₫'
   const rateLabel=o=>o.rateMode==='percent'&&Number.isInteger(o.rateBps)?' ('+(o.rateBps/100).toLocaleString('vi-VN')+'%)':''
   function cost(o){
@@ -423,7 +425,7 @@
     const priority=state==='open'?'<small class="offer-priority" data-priority-until="'+(Number(o.priorityUntil)||0)+'" data-priority-count="'+(Number(o.priorityCount)||0)+'"></small>':''
     const person=o.driverName?safe(o.driverName)+' · ':''
     const stamp=state==='open'?'Nhận trước '+time(o.expires,true):
-      state==='taken'?person+'Nhận lúc '+time(o.taken,true):
+      state==='taken'?person+(o.taken===o.created?'Giao thẳng ':'Nhận lúc ')+time(o.taken,true):
       state==='expired'?'Hết hạn lúc '+time(o.expires,true):person+time(o.closed||o.created,true)
     const tag=state==='open'?'free':state==='taken'?'outside':state==='done'?'ryo':''
     const title=state==='cancelled'&&!o.taken?'Đã thu hồi':states[state]
@@ -483,8 +485,24 @@
     if(!data||!offerEdit||!can('broadcast')||offerEdit.teamVersion!==data.team.version)return false
     return offerEdit.action==='offerPost'||controls(findOffer(offerEdit.offerId)).includes(offerEdit.action)
   }
+  function fillDriver(){
+    const rows=idlePeople()
+    const pick=$('offerDriver')
+    const keep=rows.some(d=>d.id===pick.value)?pick.value:rows.some(d=>d.id===offerEdit?.driverId)?offerEdit.driverId:''
+    pick.innerHTML='<option value="">Ai nhận trước · '+rows.length+' rảnh</option>'+
+      rows.map(d=>'<option value="'+safe(d.id)+'">'+safe(d.name)+'</option>').join('')
+    pick.value=keep
+  }
+  function chosenDriver(){
+    return idlePeople().find(d=>d.id===$('offerDriver').value)||null
+  }
   function audience(){
-    $('offerAudience').textContent='Nhóm '+data.team.name+' · '+freeCount()+' tài xế đang rảnh. Ai nhận thành công trước sẽ giữ đơn.'
+    fillDriver()
+    const assigned=chosenDriver()
+    $('offerWaitMinutes').hidden=$('offerWaitFair').hidden=!!assigned
+    $('offerAudience').textContent=assigned?
+      'Nhóm '+data.team.name+' · Giao thẳng cho '+assigned.name+'. Đơn hiện ngay trên trang chấm công.':
+      'Nhóm '+data.team.name+' · '+freeCount()+' tài xế đang rảnh. Ai nhận thành công trước sẽ giữ đơn.'
   }
   function offerStep(title,summary='',label='',danger=false){
     const fields=!summary
@@ -566,6 +584,7 @@
     feePreview()
   }
   for(const id of ['offerRate','offerFare','offerPercent'])$(id).oninput=feePreview
+  $('offerDriver').onchange=()=>{if(offerEdit?.action==='offerPost')audience()}
   function reviewPost(){
     const from=$('offerFrom').value.trim().normalize('NFKC'),to=$('offerTo').value.trim().normalize('NFKC'),details=$('offerDetails').value.trim()
     for(const [area,id] of [[from,'offerFrom'],[to,'offerTo']]){
@@ -579,15 +598,22 @@
     if(price.error)return offerWarning(price.error,price.id)
     if(![5,10,15,30].includes(minutes))return offerWarning('Chọn thời hạn nhận đơn.','offerMinutes')
     if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Hãy thử lại khi có người rảnh.')
+    const assigned=chosenDriver()
+    if($('offerDriver').value&&!assigned)return offerWarning('Shipper đã chọn không còn rảnh. Hãy chọn lại.','offerDriver')
     const payload={action:'offerPost',teamVersion:offerEdit.teamVersion,requestId:crypto.randomUUID(),from,to,senderPhone,receiverPhone,details,
-      ...price,minutes,prioritySeconds:$('offerPriority').checked?20:0}
+      ...price,minutes,prioritySeconds:assigned?0:$('offerPriority').checked?20:0}
+    if(assigned)payload.driverId=assigned.id
     offerEdit.payload=payload
+    offerEdit.driverId=assigned?.id||''
     offerStep('Xem lại đơn',
-      '<p>Nhóm <b>'+safe(data.team.name)+'</b> · Nhận trong '+minutes+' phút</p>'+
-      '<small class="offer-mode">'+(payload.prioritySeconds?'Ưu tiên shipper ít đơn trong 20 giây đầu, sau đó mở cho mọi shipper rảnh trong nhóm. Nếu tất cả bằng nhau hoặc nhóm ưu tiên không còn ai rảnh, đơn mở ngay.':'Mở ngay cho mọi shipper rảnh trong nhóm.')+'</small>'+
+      (assigned?
+        '<p>Giao thẳng cho <b>'+safe(assigned.name)+'</b>. Đơn vào Đang giao ngay.</p>'+
+        '<small class="offer-mode">Người này thấy đơn ngay trên trang chấm công. Người khác trong nhóm không nhận được đơn này.</small>':
+        '<p>Nhóm <b>'+safe(data.team.name)+'</b> · Nhận trong '+minutes+' phút</p>'+
+        '<small class="offer-mode">'+(payload.prioritySeconds?'Ưu tiên shipper ít đơn trong 20 giây đầu, sau đó mở cho mọi shipper rảnh trong nhóm. Nếu tất cả bằng nhau hoặc nhóm ưu tiên không còn ai rảnh, đơn mở ngay.':'Mở ngay cho mọi shipper rảnh trong nhóm.')+'</small>')+
       '<div class="order">'+route(payload)+cost(payload)+'</div>'+
       (details?'<p>Ghi chú riêng · '+safe(details)+'</p>':'')+
-      '<small>Chỉ tài xế rảnh trong nhóm mới được nhận. Không tự gửi tin Zalo.</small>','Tạo đơn')
+      '<small>'+(assigned?'Xác nhận để giao đơn cho '+safe(assigned.name)+'.':'Chỉ tài xế rảnh trong nhóm mới được nhận. Không tự gửi tin Zalo.')+'</small>','Tạo đơn')
   }
   function confirmOffer(action,o){
     const finish=action==='offerFinish',withdraw=action==='offerWithdraw'
@@ -638,7 +664,10 @@
     if(!validEdit()){closeOffer();notice('Đơn hoặc quyền vừa thay đổi. Hãy kiểm tra lại danh sách.');return send()}
     if(offerEdit.action==='offerPost'){
       if(!offerEdit.payload)return reviewPost()
-      if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Vui lòng đợi nhóm cập nhật.')
+      if(offerEdit.payload.driverId){
+        if(!idlePeople().some(d=>d.id===offerEdit.payload.driverId))
+          return offerWarning('Shipper đã chọn không còn rảnh. Hãy chọn lại.','offerDriver')
+      }else if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Vui lòng đợi nhóm cập nhật.')
     }
     const payload=offerEdit.payload||offerEdit
     closeOffer();send(payload)
@@ -670,7 +699,7 @@
       }else if(issued){
         notice(offerSuccess[params.action]||'Đã cấp mã shipper.',true)
         showIssued(issued)
-      }else if(write)notice(offerSuccess[params.action]||'Đã cập nhật nhóm.',true)
+      }else if(write)notice(offerSuccess[params.action==='offerPost'&&params.driverId?'offerAssign':params.action]||'Đã cập nhật nhóm.',true)
       else if(afterConflict)notice('Dữ liệu đã thay đổi. Đã tải lại danh sách, hãy kiểm tra trước khi thực hiện lại.')
       else if(!old||priorBlock)notice()
       draw()
