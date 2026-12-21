@@ -124,6 +124,7 @@ dialog p{color:var(--soft)}
 .offer-hint{margin-top:10px;font-size:.83rem;line-height:1.5}
 .offer-priority.offer-first,.offer-mode{padding:9px 12px;background:#e4f7ee;color:#085744;font-weight:600;border-radius:10px}
 #offerFields .offer-fair{border:1px solid var(--line);border-radius:13px;padding:6px 12px 12px;margin-top:16px}
+#offerWaitMinutes[hidden],#offerWaitFair[hidden]{display:none}
 #offerFields .offer-fair label{display:flex;gap:10px;align-items:center;margin:0;min-height:40px;cursor:pointer}
 #offerPriority{width:19px;min-height:19px;height:19px;padding:0;flex:none;accent-color:var(--mint);cursor:pointer}
 #offerNew{width:auto;min-height:46px;padding-inline:15px;font-size:.95rem}

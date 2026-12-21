@@ -514,6 +514,19 @@ function contactPhone(raw,label){
   if(!/^\d{8,15}$/.test(digits))fail(400,'Nhập '+label+' gồm 8 đến 15 chữ số.')
   return digits
 }
+function chosenCourier(body){
+  const id=body.driverId
+  if(id==null||id==='')return null
+  if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
+    fail(400,'Chọn lại shipper sẽ chạy đơn.')
+  return id
+}
+function takeOffer(o,courier,now,by){
+  Object.assign(o,{state:'taken',driverId:courier.id,driverName:courier.name,taken:now})
+  courier.offerRef=o.ref
+  mark(courier,'outside',now,by)
+  courier.version++
+}
 function postOffer(ledger,body,now,manager){
   const {minutes,fare=null,prioritySeconds=20}=body
   if(prioritySeconds!==0&&prioritySeconds!==20)
@@ -526,6 +539,7 @@ function postOffer(ledger,body,now,manager){
   if(fare!==null && money(fare)>100000000)fail(400,'Cước giao không được vượt quá 100.000.000 đồng.')
   if(typeof body.requestId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.requestId))
     fail(400,'Thiếu mã yêu cầu. Hãy tải lại trang rồi thử lại.')
+  const chosenId=chosenCourier(body)
   const authorTeam=manager?.id||null
   if(ledger.offers.some(o=>o.requestId===body.requestId&&o.authorTeam===authorTeam))
     fail(409,'Yêu cầu này đã được ghi nhận. Hãy kiểm tra danh sách đơn.')
@@ -538,15 +552,22 @@ function postOffer(ledger,body,now,manager){
   do{ref='NG-'+freshCode().slice(0,8)}while(ledger.offers.some(o=>o.ref===ref))
   const o={id,ref,requestId:body.requestId,authorTeam,teamId,teamName:team?.name||null,
     createdBy:manager?.name||'Văn phòng',from,to,senderPhone,receiverPhone,details,fare,...fee,created:now,expires:now+minutes*60000,
-    prioritySeconds,priorityUntil:null,priorityIds:[],
+    prioritySeconds:chosenId?0:prioritySeconds,priorityUntil:null,priorityIds:[],
     state:'open',driverId:null,driverName:null,taken:null,closed:null,closedBy:null}
   const eligible=ledger.drivers.filter(d=>inOfferScope(o,d,ledger))
   if(!eligible.length)
     fail(409,'Chưa có shipper rảnh trong phạm vi đã chọn. Hãy kiểm tra ca trực trước khi phát đơn.')
-  reservePriority(o,eligible,now)
-  if(eligible.some(d=>d.devices?.length))o.alertQueue={}
+  if(chosenId){
+    const courier=eligible.find(d=>d.id===chosenId)
+    if(!courier)fail(409,'Shipper đã chọn không còn rảnh hoặc không thuộc phạm vi phát đơn.')
+    takeOffer(o,courier,now,manager?'team':'admin')
+    Object.assign(courier.events.at(-1),{offerRef:o.ref,...(manager?{teamId:manager.id,teamName:manager.name}:{})})
+  }else{
+    reservePriority(o,eligible,now)
+    if(eligible.some(d=>d.devices?.length))o.alertQueue={}
+  }
   ledger.offers.unshift(o)
-  if(manager)teamLog(ledger,manager,now,'offerPost',{ref})
+  if(manager)teamLog(ledger,manager,now,'offerPost',o.driverId?{ref,driverId:o.driverId,driverName:o.driverName}:{ref})
 }
 function updateOffer(ledger,body,now,manager=null,courier=null){
   const action=body.action
@@ -560,7 +581,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   }
   if(manager||courier){
     const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),
-      ...(action==='offerPost'?['requestId','from','to','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds']:['offerId'])])
+      ...(action==='offerPost'?['requestId','from','to','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds','driverId']:['offerId'])])
     if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu vượt quá phạm vi được cấp.')
   }
   if(courier&&courier.version!==body.version)conflict()
@@ -578,10 +599,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   if(action==='offerTake'){
     if(!courier||!availableFor(o,courier,ledger,now))
       fail(409,'Đơn đã có người nhận, hết hạn hoặc không còn dành cho bạn. Hãy xem lại danh sách.')
-    Object.assign(o,{state:'taken',driverId:courier.id,driverName:courier.name,taken:now})
-    courier.offerRef=o.ref
-    mark(courier,'outside',now,'driver')
-    courier.version++
+    takeOffer(o,courier,now,'driver')
     return
   }
   const d=ledger.drivers.find(d=>d.id===o.driverId)

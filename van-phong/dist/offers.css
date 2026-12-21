@@ -52,6 +52,8 @@
 #of-form .of-entry{display:grid;gap:6px}
 #of-form .of-entry p{line-height:1.6}
 #of-form #offer-eligible{background:var(--mint);color:#006850;border-radius:10px;padding:10px 13px;font-size:.91rem;margin-top:-7px}
+#of-form #offer-wait{display:grid;gap:12px}
+#of-form #offer-wait[hidden]{display:none}
 #of-form #offer-eligible.of-warn{color:#92480a;background:#fff5df}
 #of-check .of-review{display:grid;gap:14px}
 #of-check .of-review h3+span{margin-top:-10px}
