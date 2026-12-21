@@ -1,5 +1,6 @@
 ;(()=>{
 'use strict'
+let lastKm=''
 const vnd=n=>n.toLocaleString('vi-VN')+' ₫'
 const money=s=>{
   const text=String(s||'').trim()
@@ -71,7 +72,7 @@ function render(){
     </section>
     <section class="card pad stack" id="px-rates">
       <h3>Phí tự nhận</h3>
-      <p class="small">Hai mức khi áp phí đơn ngoài shipper tự nhận. Nút 1.000 / 2.000 trên Đơn ngoài dùng đúng hai số này.</p>
+      <p class="small">Hai mức khi áp phí đơn ngoài shipper tự nhận. Nút nhanh trên Đơn ngoài và Tạo đơn dùng đúng hai số này.</p>
       <div class="fields px-two">
         ${field('Mức thấp (₫)','<input id="px-low" inputmode="numeric" maxlength="15" autocomplete="off">')}
         ${field('Mức cao (₫)','<input id="px-high" inputmode="numeric" maxlength="15" autocomplete="off">')}
@@ -117,6 +118,7 @@ function init(drivers,now,send,data={}){
   $('#px-high').value=format(rates.high)
   $('#px-base').value=format(table.base||'')
   $('#px-per').value=format(table.perKm||'')
+  $('#px-km').value=lastKm
   function paintMode(){
     for(const b of root.querySelectorAll('[data-px-mode]'))b.setAttribute('aria-pressed',String(b.dataset.pxMode===mode))
     $('#px-tiers').hidden=mode!=='tiers'
@@ -174,6 +176,7 @@ function init(drivers,now,send,data={}){
     }
   }
   root.oninput=e=>{
+    if(e.target.id==='px-km')lastKm=e.target.value
     const cell=e.target.closest('[data-px]')
     if(cell){
       const i=Number(cell.dataset.i),key=cell.dataset.px
