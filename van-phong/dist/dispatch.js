@@ -284,7 +284,7 @@
     function auditPanel(events) {
       if(!events.length)return ''
       const titles={offerPost:'Tạo đơn',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn'}
-      const permissions={broadcast:'Tạo đơn',assign:'Giao đơn',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy'}
+      const permissions={broadcast:'Tạo đơn ngoài',assign:'Giao đơn',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy',shift:'Sắp ca',crew:'Shipper'}
       return `<section class="card pad stack"><div class="between wrap"><div><h3>Nhật ký điều phối nhóm</h3><p class="small">Tối đa 240 thao tác gần nhất · Giờ Việt Nam</p></div>${button('refresh','Làm mới','refresh-cw','btn sm')}</div>
       <div class="fl-audit">${events.map(a=>`<article>
         <time>${dateTime(a.at)}</time>

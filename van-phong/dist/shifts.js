@@ -158,7 +158,7 @@
     </div>`:''
     return `<article class="sr-row sh-row" data-shift-id="${esc(s.id)}">
       <div class="sr-grow"><strong>${d?driverName(d):'Shipper không còn trong danh sách'}</strong>
-        <small>${s.by==='driver'?'Shipper đăng ký':'Văn phòng xếp ca'}</small></div>
+        <small>${s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'}</small></div>
       <div><strong>${period(s.start,s.end)}</strong><small>${duration(s.end-s.start)}</small></div>
       <div class="sr-grow"><div class="wrap gap6">${pill(a.label,a.tone)}${a.late?pill('Trễ '+a.late+' phút','orange'):''}</div>
         ${a.detail?`<small>${esc(a.detail)}</small>`:''}</div>
@@ -282,7 +282,7 @@
       if(cmd==='reset')return show({person:'',from:'',to:'',stage:'all'})
       if(cmd==='more'){view.limit+=30;draw();return}
       if(cmd==='csv')return csv('Lich-ca-'+today,[['Shipper','Tài khoản','Ngày vào','Giờ vào','Ngày ra','Giờ ra','Nguồn','Duyệt ca','Ghi nhận','Vào thực tế','Ra trước khi hết ca','Phút có mặt trong ca','Phút vào trễ','Cập nhật lúc'],
-        ...selected.map(({d,s,a})=>[d?.name,d?.enabled?'Hoạt động':'Đã khóa',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),s.by==='driver'?'Shipper':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
+        ...selected.map(({d,s,a})=>[d?.name,d?.enabled?'Hoạt động':'Đã khóa',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
       if(cmd==='add')return shiftEditor(root,drivers,now,write,view,shifts)
       const row=byId.get(b.closest('[data-shift-id]')?.dataset.shiftId)
       if(!row?.d)return notify('Hãy tải lại danh sách ca.')

@@ -6,7 +6,7 @@
   const codes=/^[A-Z0-9]{26}$/, key='ryo-manager-session'
   const modes={all:'Tất cả',free:'Rảnh',outside:'Đơn ngoài',ryo:'Giao Ryo',break:'Nghỉ ngắn',off:'Ngoài ca'}
   const options={free:'Rảnh',outside:'Đi đơn ngoài',break:'Nghỉ ngắn',off:'Kết thúc ca'}
-  const names={assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy đơn',broadcast:'Tạo đơn'}
+  const names={assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy đơn',broadcast:'Tạo đơn ngoài',shift:'Sắp ca',crew:'Shipper'}
   const time=(ms,day=false)=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false,...(day?{day:'2-digit',month:'2-digit'}:{})})
   const storage=value=>{try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{}}
   let data=null,secret='',filter='all',request=null,edit=null,blocked=false,timer
@@ -26,11 +26,10 @@
   function reset(message=''){
     request?.abort();request=null
     storage('');secret='';data=null;filter='all';blocked=false
-    close();closeOffer();clearOffers();closeHandoff()
+    close();closeOffer();clearOffers();closeHandoff();closeShift();closeCrew()
     $('sortDrivers').value='status'
     renderCommission()
-    $('shiftSchedule').open=false
-    $('shiftSchedule').hidden=$('longTrips').hidden=true
+    $('shiftSchedule').hidden=$('longTrips').hidden=$('crewAdd').hidden=$('shiftNew').hidden=true
     $('longTrips').setAttribute('aria-pressed','false')
     for(const id of ['longMessage','longLabel','shiftTitle','shiftRows','teamMix','teamCompleted','barCaption'])$(id).replaceChildren()
     $('board').hidden=$('logout').hidden=true;$('login').hidden=false
@@ -113,30 +112,41 @@
     const {now,drivers}=data
     const members=new Map(drivers.map(d=>[d.id,d]))
     const shifts=(Array.isArray(data.shifts)?data.shifts:[]).filter(s=>
-      members.has(s.driverId)&&Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.end>now&&s.end>s.start&&(!s.state||s.state==='approved')
+      members.has(s.driverId)&&Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.end>now&&s.end>s.start
     ).sort((a,b)=>a.start-b.start)
-    const active=shifts.filter(s=>s.start<=now)
-    const upcoming=shifts.length-active.length
-    const missing=active.filter(s=>members.get(s.driverId).status==='off').length
-    $('shiftSchedule').hidden=!shifts.length
-    if(!shifts.length)$('shiftSchedule').open=false
-    $('shiftTitle').textContent=shifts.length?'Ca đã duyệt · '+active.length+' hiện tại · '+upcoming+' sắp tới'+(missing?' · '+missing+' chưa vào ca':''):''
+    const manage=can('shift')
+    $('shiftSchedule').hidden=!manage&&!shifts.length
+    $('shiftNew').hidden=!manage
+    if($('shiftSchedule').hidden)return
+    const pending=shifts.filter(s=>s.state==='pending').length
+    const active=shifts.filter(s=>s.state==='approved'&&s.start<=now)
+    const upcoming=shifts.filter(s=>s.state==='approved'&&s.start>now).length
+    $('shiftTitle').textContent='Lịch ca nhóm'
+    $('shiftStats').textContent=pending+' chờ duyệt · '+active.length+' đang ca · '+upcoming+' sắp tới'
+    const stamp=(ms)=>time(ms,day(ms)!==day(now))
     const html=shifts.map(s=>{
       const d=members.get(s.driverId)
-      const current=s.start<=now,late=current&&d.status==='off'
-      const label=current?(late?'Chưa vào ca':'Trong ca'):'Sắp tới'
-      const stamp=(ms)=>time(ms,day(ms)!==day(now))
-      return '<div><div><strong>'+safe(d.name)+'</strong><small>'+stamp(s.start)+' – '+stamp(s.end)+'</small></div>'+
-        '<span class="badge '+(late?'outside':current?'free':'')+'">'+label+'</span></div>'
-    }).join('')
+      const current=s.state==='approved'&&s.start<=now,late=current&&d.status==='off'
+      const waiting=s.state==='pending'
+      const label=waiting?'Chờ duyệt':current?(late?'Chưa vào ca':'Trong ca'):'Sắp tới'
+      const buttons=manage?(waiting?
+        '<button type="button" data-shift="shiftApprove" class="action main">Duyệt</button><button type="button" data-shift="shiftReject" class="action">Từ chối</button>':
+        (s.state==='approved'&&s.start>now?'<button type="button" data-shift="shiftCancel" class="action end">Hủy ca</button>':'')):''
+      return '<div data-shift-id="'+safe(s.id)+'" data-driver="'+safe(d.id)+'"><div><strong>'+safe(d.name)+'</strong><small>'+stamp(s.start)+' – '+stamp(s.end)+(waiting?' · Shipper đăng ký':s.by==='team'?' · Quản lý xếp':'')+'</small></div>'+
+        '<span class="badge '+(late||waiting?'outside':current?'free':'')+'">'+label+'</span>'+
+        (buttons?'<div class="shift-actions">'+buttons+'</div>':'')+'</div>'
+    }).join('')||(manage?'<p class="empty">Chưa có ca. Chọn Xếp ca để sắp lịch cho nhóm.</p>':'')
     if($('shiftRows').innerHTML!==html)$('shiftRows').innerHTML=html
   }
   function card(d,highest){
-    const ref=d.active?.ref,actions=available(d)
+    const locked=d.enabled===false
+    const ref=d.active?.ref,actions=locked?[]:available(d)
+    const crew=can('crew')?(locked?[['enable','Mở khóa'],['remove','Xóa']]:[['disable','Khóa'],['remove','Xóa']]):[]
     const initials=d.name.trim().split(/\s+/).slice(-2).map(s=>s[0]).join('').toUpperCase()
-    const buttons=actions.map(a=>'<button type="button" data-action="'+a+'" class="action '+(a==='cancel'?'end':a==='status'?'':'main')+'">'+names[a]+'</button>').join('')
+    const buttons=actions.map(a=>'<button type="button" data-action="'+a+'" class="action '+(a==='cancel'?'end':a==='status'?'':'main')+'">'+names[a]+'</button>').join('')+
+      crew.map(([a,label])=>'<button type="button" data-crew="'+a+'" class="action '+(a==='enable'?'main':'end')+'">'+label+'</button>').join('')
     const warning=delayed(d)
-    return '<article class="card'+(warning?' overdue':'')+'" data-id="'+safe(d.id)+'"><div class="person"><div><span aria-hidden="true" class="avatar">'+safe(initials)+'</span><h3>'+safe(d.name)+'</h3></div><span class="badge '+safe(d.status)+'">'+modes[d.status]+'</span></div>'+
+    return '<article class="card'+(warning?' overdue':'')+(locked?' locked':'')+'" data-id="'+safe(d.id)+'" data-version="'+safe(d.version)+'"><div class="person"><div><span aria-hidden="true" class="avatar">'+safe(initials)+'</span><h3>'+safe(d.name)+'</h3></div><span class="badge '+(locked?'':'')+safe(locked?'off':d.status)+'">'+(locked?'Đã khóa':modes[d.status])+'</span></div>'+
       '<small class="elapsed">'+(warning?'<svg aria-hidden="true"><use href="#clock-icon"/></svg>Kiểm tra · ':'')+(d.since?duration(d.since)+' · Từ '+time(d.since,true):'Chưa có thời điểm bắt đầu')+'</small>'+
       (ref?'<p class="order">Mã đơn <b>'+safe(ref)+'</b></p>':'')+
       (d.offerRef?'<div class="order">Đơn ngoài <b>'+safe(d.offerRef)+'</b><small>Tài xế hoặc chủ văn phòng có thể kết thúc đơn.</small></div>':'')+
@@ -185,9 +195,11 @@
     $('shell').classList.add('active')
     $('teamName').textContent=team.name
     $('rights').textContent=Object.keys(names).filter(can).map(a=>names[a]).join(' · ')||'Chỉ xem'
-    const stats=workload(drivers)
+    $('crewAdd').hidden=!can('crew')
+    const live=drivers.filter(d=>d.enabled!==false)
+    const stats=workload(live)
     const total=stats.outsideDone+stats.ryoDone
-    $('working').textContent=drivers.length-stats.off+' / '+drivers.length
+    $('working').textContent=live.length-stats.off+' / '+live.length
     $('outsideTotal').textContent=stats.outsideDone
     $('ryoTotal').textContent=stats.ryoDone
     $('teamMix').innerHTML=bar(stats.outsideDone,stats.ryoDone,total)
@@ -199,6 +211,8 @@
     $('guideStatus').hidden=!can('status')
     $('guideAssign').hidden=!can('assign')
     $('guideActive').hidden=!can('done')&&!can('cancel')
+    $('guideShift').hidden=!can('shift')
+    $('guideCrew').hidden=!can('crew')
     $('filters').innerHTML=Object.keys(modes).map(s=>'<button type="button" data-filter="'+s+'" aria-pressed="'+(s===filter)+'">'+modes[s]+'<b>'+drivers.filter(d=>s==='all'||d.status===s).length+'</b></button>').join('')
     drawOffers()
     rows()
@@ -214,7 +228,13 @@
     $('handoff').disabled=busy||blocked||!data
     for(const b of $('drivers').querySelectorAll('button'))b.disabled=busy||blocked
     for(const b of $('offerLive').querySelectorAll('button'))b.disabled=busy||blocked
+    for(const b of $('shiftRows').querySelectorAll('button'))b.disabled=busy||blocked
     $('offerNew').disabled=busy||blocked||!data||!can('broadcast')||!freeCount()
+    $('shiftNew').disabled=busy||blocked||!data||!can('shift')||!data.drivers.some(d=>d.enabled!==false)
+    $('crewAdd').disabled=busy||blocked||!data||!can('crew')
+    $('shiftConfirm').disabled=busy||blocked||!$('shiftDialog').open||!$('shiftError').hidden
+    $('crewConfirm').disabled=busy||blocked||$('crewConfirm').hidden
+    $('crewCopy').disabled=busy||blocked
     $('offerReview').disabled=busy||blocked||$('offerReview').hidden
     $('offerConfirm').disabled=busy||blocked||$('offerConfirm').hidden
     $('confirm').disabled=busy||blocked||(!$('trip').hidden&&!validCount())
@@ -250,7 +270,117 @@
   }
   // Each broadcast is scoped by the server to this manager's current team.
   // Private notes are never copied to the announcement or rendered on the board.
-  const offerSuccess={offerPost:'Đã tạo đơn cho nhóm. Bạn có thể sao chép lời mời để gửi qua Zalo.',offerWithdraw:'Đã thu hồi đơn.',offerFinish:'Đã cộng một đơn ngoài cho tài xế.',offerCancel:'Đã hủy đơn, không tính phí.'}
+  const offerSuccess={offerPost:'Đã tạo đơn cho nhóm. Bạn có thể sao chép lời mời để gửi qua Zalo.',offerWithdraw:'Đã thu hồi đơn.',offerFinish:'Đã cộng một đơn ngoài cho tài xế.',offerCancel:'Đã hủy đơn, không tính phí.',
+    shiftCreate:'Đã xếp ca cho shipper.',shiftApprove:'Đã duyệt ca đăng ký.',shiftReject:'Đã từ chối đăng ký ca.',shiftCancel:'Đã hủy ca.',
+    add:'Đã thêm shipper vào nhóm.',disable:'Đã khóa shipper.',enable:'Đã mở khóa. Gửi mã mới cho đúng người.',remove:'Đã xóa shipper khỏi nhóm.'}
+  const dayMs=86400000,minuteMs=60000
+  const vnStamp=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).replace(' ','T')
+  const vnDay=ms=>vnStamp(ms).slice(0,10)
+  let shiftEdit=null,crewEdit=null
+  function closeShift(){
+    shiftEdit=null
+    if($('shiftDialog').open)$('shiftDialog').close()
+    $('shiftError').hidden=true
+    $('shiftPreview').replaceChildren()
+    $('shiftForm').reset()
+  }
+  function closeCrew(){
+    crewEdit=null
+    if($('crewDialog').open)$('crewDialog').close()
+    $('crewError').hidden=true
+    $('crewBody').textContent=''
+    $('crewName').value=$('crewCode').value=''
+    $('crewAddFields').hidden=$('crewSecret').hidden=$('crewCopy').hidden=true
+    $('crewConfirm').hidden=false
+  }
+  function liveDrivers(){
+    return (data?.drivers||[]).filter(d=>d.enabled!==false)
+  }
+  function readShift(){
+    const d=liveDrivers().find(x=>x.id===$('shiftDriver').value)
+    if(!d)throw Error('Hãy chọn shipper đang hoạt động.')
+    const dt=$('shiftDate').value,from=$('shiftStart').value,to=$('shiftEnd').value
+    if(!dt||!from||!to||from===to)throw Error('Điền ngày, giờ vào và giờ ra khác nhau.')
+    const start=Date.parse(dt+'T'+from+'+07:00')
+    const end=Date.parse(dt+'T'+to+'+07:00')+(to<from?dayMs:0)
+    if(!Number.isFinite(start)||!Number.isFinite(end)||start<=data.now||start>data.now+90*dayMs)
+      throw Error('Chọn giờ bắt đầu trong tương lai, tối đa 90 ngày tới.')
+    if(end-start<30*minuteMs||end-start>16*3600000)throw Error('Thời lượng ca từ 30 phút đến 16 giờ.')
+    const clash=(data.shifts||[]).find(s=>s.driverId===d.id&&(s.state==='approved'||s.state==='pending')&&s.start<end&&s.end>start)
+    if(clash)throw Error('Trùng ca '+time(clash.start,true)+' – '+time(clash.end,true)+'.')
+    return {action:'shiftCreate',id:d.id,version:d.version,teamVersion:data.team.version,start,end}
+  }
+  function previewShift(){
+    if(!data||!shiftEdit)return
+    try{
+      const {start,end}=readShift()
+      const overnight=vnDay(start)!==vnDay(end)
+      $('shiftPreview').textContent=(overnight?'Qua ngày · ':'')+time(start,true)+' – '+time(end,true)
+      $('shiftError').hidden=true
+      $('shiftConfirm').disabled=false
+    }catch(err){
+      $('shiftPreview').textContent=''
+      $('shiftError').textContent=err.message
+      $('shiftError').hidden=false
+      $('shiftConfirm').disabled=true
+    }
+    lock()
+  }
+  function openShift(){
+    if(request||blocked||!data||!can('shift')||!liveDrivers().length)return
+    if(!$('shiftDialog').showModal)return notice('Vui lòng mở bằng Chrome hoặc Safari phiên bản mới để tiếp tục.')
+    shiftEdit={teamVersion:data.team.version}
+    const people=liveDrivers()
+    $('shiftDriver').innerHTML=people.map(d=>'<option value="'+safe(d.id)+'">'+safe(d.name)+'</option>').join('')
+    const tomorrow=vnDay(data.now+dayMs)
+    $('shiftDate').min=vnDay(data.now)
+    $('shiftDate').max=vnDay(data.now+90*dayMs)
+    $('shiftDate').value=tomorrow
+    $('shiftStart').value='06:00'
+    $('shiftEnd').value='14:00'
+    $('shiftError').hidden=true
+    $('shiftDialog').showModal()
+    previewShift()
+  }
+  function openCrew(action,d){
+    if(request||blocked||!data||!can('crew'))return
+    if(action!=='add'&&!d)return
+    if(!$('crewDialog').showModal)return notice('Vui lòng mở bằng Chrome hoặc Safari phiên bản mới để tiếp tục.')
+    crewEdit=action==='add'?{action:'add',teamVersion:data.team.version}:{action,id:d.id,version:d.version,teamVersion:data.team.version,name:d.name}
+    const titles={add:'Thêm shipper',disable:'Khóa '+d?.name,enable:'Mở khóa '+d?.name,remove:'Xóa '+d?.name+' khỏi nhóm'}
+    $('crewTitle').textContent=titles[action]
+    $('crewBody').textContent=({
+      add:'Nhập tên hiển thị. Mã đăng nhập chỉ hiện một lần.',
+      disable:'Shipper sẽ mất quyền đăng nhập. Lịch sử đơn vẫn được giữ ở văn phòng.',
+      enable:'Hệ thống cấp mã mới. Gửi riêng mã đó cho đúng người.',
+      remove:'Khóa tài khoản nếu đang mở, gỡ khỏi nhóm này. Sổ văn phòng vẫn giữ lịch sử. Không xóa được nếu còn COD hoặc phí ngoài chưa đối soát.'
+    })[action]
+    $('crewAddFields').hidden=action!=='add'
+    $('crewName').required=action==='add'
+    $('crewName').disabled=action!=='add'
+    $('crewSecret').hidden=$('crewCopy').hidden=true
+    $('crewConfirm').hidden=false
+    $('crewConfirm').textContent=action==='add'?'Thêm và cấp mã':action==='enable'?'Mở khóa':action==='disable'?'Khóa shipper':'Xóa khỏi nhóm'
+    $('crewConfirm').className='action '+(action==='remove'||action==='disable'?'end':'main')
+    $('crewError').hidden=true
+    $('crewDialog').showModal()
+    if(action==='add')$('crewName').focus()
+  }
+  function showIssued(issued){
+    if(!issued?.code)return
+    crewEdit={action:'issued'}
+    $('crewTitle').textContent='Mã của '+(issued.name||'shipper')
+    $('crewBody').textContent='Gửi riêng mã này cho đúng người. Không đăng vào nhóm Zalo.'
+    $('crewAddFields').hidden=true
+    $('crewSecret').hidden=false
+    $('crewCode').value=issued.code
+    $('crewCopy').hidden=false
+    $('crewConfirm').hidden=true
+    $('crewError').hidden=true
+    if(!$('crewDialog').open)$('crewDialog').showModal()
+    $('crewCode').focus()
+    $('crewCode').select()
+  }
   const states={open:'Đang chờ nhận',taken:'Đang giao',expired:'Hết hạn',done:'Hoàn tất',cancelled:'Đã hủy'}
   const actionText={copy:'Sao chép tin Zalo',offerWithdraw:'Thu hồi',offerFinish:'Hoàn tất',offerCancel:'Hủy đơn'}
   const freeCount=()=>data.drivers.filter(d=>d.status==='free'&&!d.active&&!d.offerRef).length
@@ -512,22 +642,29 @@
       if(request!==controller)return
       if(res.status===401||res.status===403)return reset('Mã quản lý không hợp lệ hoặc đã bị thu hồi. Vui lòng đăng nhập lại.')
       if(!res.ok||!result?.team||!Array.isArray(result.team.rights)||!Array.isArray(result.drivers)){
-        if(res.status===409&&write)reconcile=true
-        throw Error('api',{cause:typeof result?.error==='string'?result.error:null})
+        const msg=typeof result?.error==='string'?result.error:''
+        if(res.status===409&&write&&msg.includes('Dữ liệu đã thay đổi'))reconcile=true
+        throw Error('api',{cause:msg||null})
       }
       if(data&&result.team.id!==data.team.id)return reset('Nhóm đã thay đổi. Vui lòng đăng nhập lại.')
       secret=code;storage(code);$('code').value=''
       const old=data,priorBlock=blocked
+      const issued=result.issued
       data=result;blocked=false
       if(edit&&!current()){
         close();notice('Trạng thái hoặc quyền vừa thay đổi. Hãy kiểm tra lại trước khi tiếp tục.')
+      }else if(issued){
+        notice(offerSuccess[params.action]||'Đã cấp mã shipper.',true)
+        showIssued(issued)
       }else if(write)notice(offerSuccess[params.action]||'Đã cập nhật nhóm.',true)
       else if(afterConflict)notice('Dữ liệu đã thay đổi. Đã tải lại danh sách, hãy kiểm tra trước khi thực hiện lại.')
       else if(!old||priorBlock)notice()
       draw()
     }catch(err){
       if(request!==controller)return
-      blocked=true;close();closeOffer();closeHandoff();renderCommission()
+      blocked=true;close();closeOffer();closeHandoff();closeShift()
+      if(crewEdit?.action!=='issued')closeCrew()
+      renderCommission()
       notice((err.cause||'Chưa nhận được xác nhận từ máy chủ.')+(data?' Hãy làm mới và kiểm tra trước khi tiếp tục.':' Hãy kiểm tra kết nối và thử lại.'))
     }finally{
       clearTimeout(deadline)
@@ -556,9 +693,77 @@
     close();send(payload)
   }
   $('drivers').onclick=e=>{
+    const crew=e.target.closest('[data-crew]')
+    if(crew&&data){
+      const d=data.drivers.find(x=>String(x.id)===crew.closest('article').dataset.id)
+      return openCrew(crew.dataset.crew,d)
+    }
     const b=e.target.closest('[data-action]')
     if(!b||!data)return
     open(data.drivers.find(d=>String(d.id)===b.closest('article').dataset.id),b.dataset.action)
+  }
+  $('shiftNew').onclick=openShift
+  $('shiftBack').onclick=closeShift
+  $('shiftDialog').oncancel=closeShift
+  $('shiftForm').oninput=previewShift
+  $('shiftForm').onchange=previewShift
+  $('shiftForm').onclick=e=>{
+    const preset=e.target.closest('[data-shift-preset]')?.dataset.shiftPreset
+    if(!preset)return
+    $('shiftStart').value=preset
+    $('shiftEnd').value=preset==='06:00'?'14:00':'22:00'
+    previewShift()
+  }
+  $('shiftForm').onsubmit=e=>{
+    e.preventDefault()
+    if(request||blocked||!shiftEdit||!can('shift'))return
+    try{
+      const payload=readShift()
+      closeShift();send(payload)
+    }catch(err){
+      $('shiftError').textContent=err.message
+      $('shiftError').hidden=false
+    }
+  }
+  $('shiftRows').onclick=e=>{
+    const b=e.target.closest('[data-shift]')
+    if(!b||!data||request||blocked||!can('shift'))return
+    const row=b.closest('[data-shift-id]')
+    const d=data.drivers.find(x=>x.id===row.dataset.driver)
+    const shift=(data.shifts||[]).find(s=>s.id===row.dataset.shiftId)
+    if(!d||!shift)return notice('Ca vừa thay đổi. Hãy làm mới danh sách.')
+    send({action:b.dataset.shift,id:d.id,version:d.version,teamVersion:data.team.version,shift:shift.id})
+  }
+  $('crewAdd').onclick=()=>openCrew('add')
+  $('crewBack').onclick=closeCrew
+  $('crewDialog').oncancel=closeCrew
+  $('crewCopy').onclick=async()=>{
+    const text=$('crewCode').value
+    if(!text)return
+    try{
+      await navigator.clipboard.writeText(text)
+      $('crewSecretHint').textContent='Đã sao chép. Gửi riêng cho đúng shipper.'
+    }catch{
+      $('crewCode').focus();$('crewCode').select()
+      $('crewSecretHint').textContent='Hãy sao chép mã đã bôi đen trên thiết bị.'
+    }
+  }
+  $('crewForm').onsubmit=e=>{
+    e.preventDefault()
+    if(request||blocked||!crewEdit||crewEdit.action==='issued'||!can('crew'))return
+    if(crewEdit.action==='add'){
+      const name=$('crewName').value.trim().normalize('NFC').replace(/ +/g,' ')
+      if(!name||name.length>48){
+        $('crewError').textContent='Nhập tên shipper từ 1 đến 48 ký tự.'
+        $('crewError').hidden=false
+        $('crewName').focus()
+        return
+      }
+      closeCrew();send({action:'add',teamVersion:data.team.version,name})
+      return
+    }
+    const {action,id,version,teamVersion}=crewEdit
+    closeCrew();send({action,id,version,teamVersion})
   }
   $('filters').onclick=e=>{
     const b=e.target.closest('[data-filter]')

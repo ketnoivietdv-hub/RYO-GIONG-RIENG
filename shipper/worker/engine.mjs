@@ -423,7 +423,7 @@ function inOfferScope(o,driver,ledger) {
   if(!driver.enabled || driver.status!=='free' || driver.offerRef || active(driver))return false
   if(o.teamId===null)return true
   const t=ledger.teams.find(team=>team.id===o.teamId)
-  return !!(t?.enabled && t.members.includes(driver.id) && (!o.authorTeam || t.rights.includes('broadcast')))
+  return !!(t?.enabled && t.members.includes(driver.id) && (!o.authorTeam || effectiveRights(t).includes('broadcast')))
 }
 // Freeze the minimum-count cohort on publication. A later fee adjustment,
 // a new driver entering the shift, or midnight must not reshuffle this offer.
@@ -536,9 +536,10 @@ function postOffer(ledger,body,now,manager){
 function updateOffer(ledger,body,now,manager=null,courier=null){
   const action=body.action
   if(manager){
-    if(!manager.rights.includes('broadcast') ||
-      (action==='offerFinish'&&!manager.rights.includes('done')) ||
-      (action==='offerCancel'&&!manager.rights.includes('cancel')))
+    const granted=effectiveRights(manager)
+    if(!granted.includes('broadcast') ||
+      (action==='offerFinish'&&!granted.includes('done')) ||
+      (action==='offerCancel'&&!granted.includes('cancel')))
       fail(403,'Bạn chưa được cấp quyền này.')
     if(manager.version!==body.teamVersion)conflict()
   }
@@ -591,8 +592,23 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
 // Dispatch access is explicit, independent of commission membership and
 // checked again against the current roster on every read and conditional retry.
 const TEAM_ADMIN = new Set(['teamSave','teamRotate','teamRevoke'])
-const RIGHTS = new Set(['assign','status','done','cancel','broadcast'])
+const RIGHTS = new Set(['assign','status','done','cancel','broadcast','shift','crew'])
+const TEAM_SHIFT = new Set(['shiftCreate','shiftApprove','shiftReject','shiftCancel'])
+const TEAM_CREW = new Set(['add','disable','enable','remove'])
+const TEAM_DISPATCH = new Set(['assign','status','done','cancel'])
+const LEGACY_RIGHTS = new Set(['assign','status','done','cancel'])
+const PHONE_POWERS = ['broadcast','shift','crew']
 const TEAM_LIMIT = 240
+// Bản cũ mặc định giao/đổi/hoàn tất — chưa có sắp ca, tạo đơn, quản shipper trên điện thoại.
+function effectiveRights(team) {
+  const rights = Array.isArray(team.rights) ? [...team.rights] : []
+  const set = new Set(rights)
+  if (set.has('assign') && set.has('status') && set.has('done') &&
+      [...set].every(r => LEGACY_RIGHTS.has(r))) {
+    for (const r of PHONE_POWERS) if (!set.has(r)) rights.push(r)
+  }
+  return rights
+}
 function teamDenied(){
   fail(401,'Mã quản lý chưa đúng hoặc quyền điều phối đã bị thu hồi.')
 }
@@ -604,8 +620,32 @@ async function teamDigest(raw) {
   } catch { teamDenied() }
 }
 function describeTeam(t){
-  const {id,name,members,rights,version,enabled,issuedAt,updatedAt}=t
+  const {id,name,members,version,enabled,issuedAt,updatedAt}=t
+  const rights=effectiveRights(t)
   return {id,name,members,rights,version,enabled,issuedAt,updatedAt,...(t.commissionId?{commissionId:t.commissionId}:{})}
+}
+function teamMember(ledger,team,id,requireEnabled=true){
+  const driver=ledger.drivers.find(d=>d.id===id&&team.members.includes(d.id))
+  if(!driver||(requireEnabled&&!driver.enabled))fail(403,'Shipper không còn thuộc phạm vi điều phối của bạn.')
+  return driver
+}
+function crewBusy(driver){
+  if(active(driver))fail(409,'Hãy hoàn thành hoặc hủy đơn đang giao trước khi khóa hoặc xóa shipper.')
+  if(driver.status==='outside'||driver.offerRef)fail(409,'Hãy kết thúc chuyến ngoài và ghi số đơn trước khi khóa hoặc xóa shipper.')
+}
+function dueMoney(driver){
+  if(driver.orders.some(o=>o.state==='done'&&o.settled==null&&Number.isSafeInteger(o.cod)&&o.cod>0))
+    fail(409,'Shipper còn COD chưa đối soát. Hãy xử lý ở văn phòng trước khi xóa khỏi nhóm.')
+  if(driver.outside.some(t=>t.count>0&&t.rate>0&&t.collected==null))
+    fail(409,'Shipper còn phí ngoài chưa thu. Hãy xử lý ở văn phòng trước khi xóa khỏi nhóm.')
+}
+function cancelUpcomingShifts(ledger,driverId,now){
+  for(const s of ledger.shifts){
+    if(s.driverId===driverId&&s.start>now&&(s.state==='approved'||s.state==='pending')){
+      s.state='cancelled'
+      s.updated=now
+    }
+  }
 }
 // Same eligibility and settlement rules as the office. Use the historical
 // split on each trip, intersected with the live, enabled dispatch roster.
@@ -631,19 +671,27 @@ function commissionSummary(ledger,commissionId,enabled,now) {
   }
   return sums
 }
-function teamRoster(ledger,team,now) {
+function teamRoster(ledger,team,now,issued) {
   const ids=new Set(team.members)
-  const drivers=ledger.drivers.filter(d=>d.enabled&&ids.has(d.id)).map(d=>({...ownView(d,now).driver,...(d.offerRef?{offerRef:d.offerRef}:{})}))
-  const {id,name,version,rights}=team
-  const view={now,team:{id,name,version,rights},drivers}
-  const enabled=new Set(drivers.map(d=>d.id))
-  const roster=ledger.shifts.filter(s=>enabled.has(s.driverId)&&s.state==='approved'&&s.end>now)
-    .map(({driverId,start,end})=>({driverId,start,end})).sort((a,b)=>a.start-b.start)
+  const rights=effectiveRights(team)
+  const showLocked=rights.includes('crew')
+  const drivers=ledger.drivers.filter(d=>ids.has(d.id)&&(d.enabled||showLocked)).map(d=>({
+    ...ownView(d,now).driver,enabled:d.enabled,...(d.offerRef?{offerRef:d.offerRef}:{})
+  }))
+  const view={now,team:{id:team.id,name:team.name,version:team.version,rights},drivers}
+  if(issued){
+    const person=ledger.drivers.find(d=>d.id===issued.id)
+    view.issued={id:issued.id,code:issued.code,...(person?{name:person.name}:{})}
+  }
+  const live=new Set(ledger.drivers.filter(d=>d.enabled&&ids.has(d.id)).map(d=>d.id))
+  const shiftStates=rights.includes('shift')?new Set(['pending','approved']):new Set(['approved'])
+  const roster=ledger.shifts.filter(s=>live.has(s.driverId)&&shiftStates.has(s.state)&&s.end>now)
+    .map(({id,driverId,start,end,state,by})=>({id,driverId,start,end,state,by})).sort((a,b)=>a.start-b.start)
   if(roster.length)view.shifts=roster
   if(team.commissionId && ledger.managers.some(m=>m.id===team.commissionId))
-    view.commission=commissionSummary(ledger,team.commissionId,enabled,now)
+    view.commission=commissionSummary(ledger,team.commissionId,live,now)
   if(rights.includes('broadcast')){
-    view.offers=ledger.offers.filter(o=>o.authorTeam===id&&(!o.driverId||ids.has(o.driverId))).map(o=>offerRecord(o,now))
+    view.offers=ledger.offers.filter(o=>o.authorTeam===team.id&&(!o.driverId||ids.has(o.driverId))).map(o=>offerRecord(o,now))
   }
   return attachAlerts(view,ledger.offers,now)
 }
@@ -697,7 +745,7 @@ async function updateTeam(ledger,body,now){
   // A revoked grant must never revive an earlier open broadcast.
   for(const offer of ledger.offers){
     if(offer.state==='open' && offer.teamId===team.id &&
-      (!team.enabled || (offer.authorTeam===team.id && !team.rights.includes('broadcast')))){
+      (!team.enabled || (offer.authorTeam===team.id && !effectiveRights(team).includes('broadcast')))){
       Object.assign(offer,{state:'cancelled',details:'',closed:now,closedBy:'Văn phòng'})
     }
   }
@@ -707,6 +755,59 @@ async function updateTeam(ledger,body,now){
   teamLog(ledger,team,now,creating?'teamCreate':body.action,{memberCount:team.members.length,rights:[...team.rights],...(linked?{managerName:linked.name}:{})})
   return issued
 }
+function assertTeamFields(body,keys){
+  if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
+}
+async function applyTeamCrew(ledger,team,body,now,rights){
+  if(!rights.includes('crew'))fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
+  if(team.version!==body.teamVersion)conflict()
+  let issued,driver
+  if(body.action==='add'){
+    assertTeamFields(body,new Set(['action','code','teamVersion','name']))
+    issued=await mutate(ledger.drivers,null,{action:'add',name:body.name},now,'team',ledger.managers)
+    team.members.push(issued.id)
+    team.updatedAt=now
+    team.version++
+    driver=ledger.drivers.find(d=>d.id===issued.id)
+    teamLog(ledger,team,now,'add',{driverId:driver.id,driverName:driver.name})
+    return {issued,driver}
+  }
+  assertTeamFields(body,new Set(['action','code','id','version','teamVersion']))
+  driver=teamMember(ledger,team,body.id,body.action==='disable')
+  if(driver.version!==body.version)conflict()
+  if(body.action==='disable'){
+    crewBusy(driver)
+    await mutate(ledger.drivers,driver,{action:'disable',version:driver.version},now,'team',ledger.managers)
+  }else if(body.action==='enable'){
+    issued=await mutate(ledger.drivers,driver,{action:'enable',version:driver.version},now,'team',ledger.managers)
+    driver=ledger.drivers.find(d=>d.id===issued.id)
+  }else{
+    crewBusy(driver)
+    dueMoney(driver)
+    if(driver.enabled){
+      await mutate(ledger.drivers,driver,{action:'disable',version:driver.version},now,'team',ledger.managers)
+    }
+    cancelUpcomingShifts(ledger,driver.id,now)
+    team.members=team.members.filter(id=>id!==driver.id)
+    team.updatedAt=now
+    team.version++
+    teamLog(ledger,team,now,'remove',{driverId:driver.id,driverName:driver.name})
+  }
+  if(body.action!=='remove')teamLog(ledger,team,now,body.action,{driverId:driver.id,driverName:driver.name})
+  return {issued,driver}
+}
+function applyTeamShift(ledger,team,body,now,rights){
+  if(!rights.includes('shift'))fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
+  const create=body.action==='shiftCreate'
+  const fields=new Set(['action','code','id','version','teamVersion',...(create?['start','end']:['shift'])])
+  assertTeamFields(body,fields)
+  const driver=teamMember(ledger,team,body.id,!['shiftReject','shiftCancel'].includes(body.action))
+  if(team.version!==body.teamVersion||driver.version!==body.version)conflict()
+  const details=changeOperation(ledger,driver,{action:body.action,id:body.id,version:body.version,
+    ...(create?{start:body.start,end:body.end}:{shift:body.shift})},now,'team')
+  teamLog(ledger,team,now,body.action,{driverId:driver.id,driverName:driver.name,...details})
+  return {driver,details}
+}
 async function dispatchTeam(body,bucket,now) {
   const digest=await teamDigest(body.code)
   for(let i=0;i<4;i++){
@@ -714,6 +815,7 @@ async function dispatchTeam(body,bucket,now) {
     const team=ledger.teams.find(t=>t.enabled&&matches(t.digest,digest))
     if(!team)teamDenied()
     expireOffers(ledger,now)
+    const rights=effectiveRights(team)
     if(body.action==='list')return teamRoster(ledger,team,now)
     if(OWNER_OFFER.has(body.action)){
       updateOffer(ledger,body,now,team)
@@ -721,44 +823,51 @@ async function dispatchTeam(body,bucket,now) {
       if(await saveLedger(bucket,ledger,now))return teamRoster(ledger,team,now)
       continue
     }
-    if(body.action==='broadcast'||!RIGHTS.has(body.action)||!team.rights.includes(body.action))fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
-    const driver=ledger.drivers.find(d=>d.enabled&&d.id===body.id&&team.members.includes(d.id))
-    if(!driver)fail(403,'Shipper không còn thuộc phạm vi điều phối của bạn.')
-    if(team.version!==body.teamVersion||driver.version!==body.version)conflict()
-    const allowed=new Set(['action','code','id','version','teamVersion',...(body.action==='status'?['status','count']:['ref'])])
-    if(Object.keys(body).some(k=>!allowed.has(k)))fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
-    const before=driver.status
-    const meta={driverId:driver.id,driverName:driver.name,before}
-    const actor={teamId:team.id,teamName:team.name}
-    const previousEvents=driver.events.length
-    if(body.action==='status'){
-      if(body.status==='ryo')fail(403,'Dùng Giao đơn và nhập mã đơn để giao đơn Ryo.')
-      if(before!=='outside'&&body.count!==undefined)fail(400,'Chỉ ghi số đơn khi kết thúc chuyến ngoài.')
-      changeStatus(ledger.drivers,driver,body,now,'team',ledger.managers)
-      if(before==='outside'){
-        meta.count=body.count
-        Object.assign(driver.outside.at(-1),actor)
-      }
+    let issued,driver,auditDetails
+    if(TEAM_CREW.has(body.action)){
+      ({issued,driver}=await applyTeamCrew(ledger,team,body,now,rights))
+    }else if(TEAM_SHIFT.has(body.action)){
+      ({driver,details:auditDetails}=applyTeamShift(ledger,team,body,now,rights))
     }else{
-      const ref=parseRef(body.ref)
-      meta.ref=ref
-      if(body.action==='assign'){
-        // A dispatcher assigns the reference only. Financial details remain
-        // unset until the owner fills them in, including for completed jobs.
-        changeStatus(ledger.drivers,driver,{action:'status',status:'ryo',ref},now,'team',ledger.managers)
-        Object.assign(driver.orders.at(-1),{assignedByTeam:team.id,assignedByName:team.name})
+      if(body.action==='broadcast'||!TEAM_DISPATCH.has(body.action)||!rights.includes(body.action))
+        fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
+      driver=teamMember(ledger,team,body.id)
+      if(team.version!==body.teamVersion||driver.version!==body.version)conflict()
+      const allowed=new Set(['action','code','id','version','teamVersion',...(body.action==='status'?['status','count']:['ref'])])
+      assertTeamFields(body,allowed)
+      const before=driver.status
+      const meta={driverId:driver.id,driverName:driver.name,before}
+      const actor={teamId:team.id,teamName:team.name}
+      const previousEvents=driver.events.length
+      if(body.action==='status'){
+        if(body.status==='ryo')fail(403,'Dùng Giao đơn và nhập mã đơn để giao đơn Ryo.')
+        if(before!=='outside'&&body.count!==undefined)fail(400,'Chỉ ghi số đơn khi kết thúc chuyến ngoài.')
+        changeStatus(ledger.drivers,driver,body,now,'team',ledger.managers)
+        if(before==='outside'){
+          meta.count=body.count
+          Object.assign(driver.outside.at(-1),actor)
+        }
       }else{
-        const current=active(driver)
-        if(!current||!sameRef(current,ref))conflict()
-        updateOrder(driver,body,now,'team')
-        Object.assign(current,{closedByTeam:team.id,closedByName:team.name})
+        const ref=parseRef(body.ref)
+        meta.ref=ref
+        if(body.action==='assign'){
+          // A dispatcher assigns the reference only. Financial details remain
+          // unset until the owner fills them in, including for completed jobs.
+          changeStatus(ledger.drivers,driver,{action:'status',status:'ryo',ref},now,'team',ledger.managers)
+          Object.assign(driver.orders.at(-1),{assignedByTeam:team.id,assignedByName:team.name})
+        }else{
+          const current=active(driver)
+          if(!current||!sameRef(current,ref))conflict()
+          updateOrder(driver,body,now,'team')
+          Object.assign(current,{closedByTeam:team.id,closedByName:team.name})
+        }
       }
+      if(previousEvents<driver.events.length)Object.assign(driver.events.at(-1),actor)
+      driver.version++
+      teamLog(ledger,team,now,body.action,{...meta,after:driver.status})
     }
-    if(previousEvents<driver.events.length)Object.assign(driver.events.at(-1),actor)
-    driver.version++
-    teamLog(ledger,team,now,body.action,{...meta,after:driver.status})
-    auditOperation(ledger,body,now,'team',driver,team)
-    if(await saveLedger(bucket,ledger,now))return teamRoster(ledger,team,now)
+    auditOperation(ledger,body,now,'team',driver,team,auditDetails)
+    if(await saveLedger(bucket,ledger,now))return teamRoster(ledger,team,now,issued)
   }
   conflict()
 }
@@ -887,7 +996,7 @@ function shiftOperation(ledger, driver, body, now, by) {
     shift = ledger.shifts.find(s => s.id === body.shift && s.driverId === driver.id)
     if (!shift || shift.start <= now) fail(409,'Ca không còn hợp lệ hoặc đã bắt đầu.')
     const cancel = action === 'shiftCancel'
-    if (shift.state !== 'pending' && !(cancel && by === 'admin' && shift.state === 'approved'))
+    if (shift.state !== 'pending' && !(cancel && (by === 'admin' || by === 'team') && shift.state === 'approved'))
       fail(409,'Ca đã được xử lý. Hãy tải lại lịch.')
     shift.state = cancel ? 'cancelled' : action === 'shiftApprove' ? 'approved' : 'rejected'
     shift.updated = now
