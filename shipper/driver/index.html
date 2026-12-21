@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f3f7f6">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ryo Tài xế">
+  <title>Tài xế Ryo · Giồng Riềng</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="./driver.css">
+  <script src="./alerts.js" defer></script>
+  <script src="./driver.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M7 3H4c-1 0-1.5.8-1.5 2 1 9 7.5 15.5 16.5 16.5 1.2 0 2-.5 2-1.5v-3.2a1.8 1.8 0 0 0-1.5-1.7l-3.4-.8-2.2 2.1a17 17 0 0 1-6.3-6.3l2-2.2L8.7 4.5A1.7 1.7 0 0 0 7 3Z"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M9 12h12m-4-4 4 4-4 4"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="M12 3 3 7v5c0 4 4 7 9 10 5-3 9-6 9-10V7Z"/><path d="m8.5 12 2.4 2.4L16 9.5"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="#fff"/></symbol>
+  <symbol id="sync-icon" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.5 8.5 0 0 0-16-2m0 6a8.5 8.5 0 0 0 16 2"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5m-9 5v10 M7.5 4.5l9 5"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+  <symbol id="coffee" viewBox="0 0 24 24"><path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Zm13 0h1a3 3 0 1 1 0 6h-1M6 3v2m4-2v2m4-2v2"/></symbol>
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h8a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h8"/></symbol>
+  <symbol id="cal-icon" viewBox="0 0 24 24"><rect width="18" height="17" x="3" y="4" rx="3"/><path d="M7 2v5m10-5v5M3 10h18m-13 5 3 3 5-5"/></symbol>
+  <symbol id="wallet-icon" viewBox="0 0 24 24"><path d="M4 7V5a2 2 0 0 1 2-2h12v4M4 7h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M21 11h-6a3 3 0 0 0 0 6h6m-5-3h-1"/></symbol>
+  <symbol id="handover-icon" viewBox="0 0 24 24"><path d="M19 13V4l-4 2-3-2-3 2-4-2v16l4-2 3 2M9 10h6m-6 4h2m4 4 2 2 5-5"/></symbol>
+  <symbol id="bell-icon" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 4-1 6-2 7a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5c-1-1-2-3-2-7ZM10 20.5c1 1.4 3 1.4 4 0M12 2v1"/></symbol>
+</defs>
+</svg>
+<div class="shell">
+  <header>
+    <div class="brand"><span class="logo">ryo</span><span>Giồng Riềng<small>Dành cho tài xế</small></span></div>
+    <button type="button" id="logout" hidden><svg><use href="#exit"/></svg>Đăng xuất</button>
+  </header>
+  <noscript>Vui lòng bật JavaScript và mở lại trang bằng Chrome hoặc Safari.</noscript>
+  <p id="browser" class="note" hidden>Nếu đang dùng Zalo, hãy chọn “Mở bằng trình duyệt” và dùng Chrome hoặc Safari để giữ phiên làm việc.</p>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <main>
+    <section id="login" class="card">
+      <div class="welcome">
+        <div><p class="eyebrow">RYO • TÀI XẾ</p><h1>Chào bạn,<br>chúc ca tốt lành!</h1></div>
+        <svg class="rider" aria-hidden="true" viewBox="0 0 240 175" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="139" cy="98" r="75" fill="#47cfa9" opacity=".36"/>
+          <path d="M39 76C3 38 60 34 75 46s34 7 51-7" stroke="#a8ecda" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="4 7"/>
+          <path d="M40 46c0-27 39-27 39 0 0 13-20 33-20 33S40 59 40 46" fill="#ff9e58" transform="translate(59 -17)"/><circle cx="118" cy="28" r="7" fill="white"/>
+          <ellipse cx="130" cy="154" rx="108" ry="9" fill="#014f45" opacity=".62"/>
+          <g fill="#fbf7e7" stroke="#143840" stroke-width="10"><circle cx="76" cy="132" r="20"/><circle cx="190" cy="132" r="20"/></g>
+          <rect x="38" y="59" width="63" height="43" rx="8" fill="#fe9745"/><rect x="37" y="56" width="65" height="10" rx="4" fill="#ffbd74"/>
+          <rect x="63" y="56" width="13" height="18" rx="1" fill="#ffe2ae"/>
+          <path d="M31 81H12m17 11H20" stroke="#fafffd" stroke-width="4" stroke-linecap="round"/>
+          <path d="M42 126q2-28 33-28h47l15 26h8q24-19 17-53l14-6 22 45q-32 2-38 27H90q-3-19-48-11Z" fill="#79efd0"/>
+          <path d="M99 135h56m20-55 15 50M177 69l-14-13h-11" stroke="#18444b" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <path d="M164 66q0-11 23-9v23q-23 1-23-14Z" fill="#c2f8e6"/><path d="M184 56a11 12 0 0 1 0 24Z" fill="#fff7c6"/>
+          <rect x="98" y="89" width="37" height="12" rx="6" fill="#163b47"/>
+          <path d="M159 126q9-30 38-23 17 5 21 20l-8 2q-20-17-42 2Zm-121-5q17-31 62-13l15 14H38Z" fill="#36cba4"/>
+        </svg>
+      </div>
+      <form id="signin" autocomplete="off" method="post">
+        <h2>Đăng nhập tài xế</h2>
+        <label for="code">Mã đăng nhập riêng</label>
+        <div class="input-wrap">
+          <input id="code" type="password" required autocomplete="off" spellcheck="false" autocorrect="off" maxlength="80" placeholder="Nhập hoặc dán mã" aria-describedby="key-note">
+          <button id="paste" type="button"><svg><use href="#pencil"/></svg>Dán</button>
+        </div>
+        <small id="key-note">Dùng mã do điều phối viên cấp. Giữ kín mã và đăng xuất nếu dùng máy chung.</small>
+        <button class="action main" id="enter" type="submit">Đăng nhập</button>
+      </form>
+    </section>
+    <section id="board" hidden>
+      <nav id="panels" aria-label="Công việc của tôi">
+        <button type="button" data-panel="work" aria-pressed="true"><svg aria-hidden="true"><use href="#box"/></svg>Giao đơn<span id="newCount" hidden></span></button>
+        <button type="button" data-panel="shifts" aria-pressed="false"><svg aria-hidden="true"><use href="#cal-icon"/></svg>Ca trực</button>
+        <button type="button" data-panel="income" aria-pressed="false"><svg aria-hidden="true"><use href="#wallet-icon"/></svg>Thu nhập</button>
+        <button type="button" data-panel="pay" aria-pressed="false"><svg aria-hidden="true"><use href="#handover-icon"/></svg>Bàn giao</button>
+      </nav>
+      <div class="summary card">
+        <h1 id="driverName"></h1>
+        <div class="status-line"><span class="dot"></span><strong id="current"></strong></div>
+        <p id="since"></p>
+        <div class="totals">
+          <div><span>Đơn ngoài hôm nay</span><b id="outsideCount">0</b></div>
+          <div><span>Đơn Ryo hôm nay</span><b id="count">0</b></div>
+        </div>
+      </div>
+      <p class="note late-trip" id="outsideWarning" role="status" hidden></p>
+      <div class="update">
+        <small id="synced"></small>
+        <button id="refresh" type="button"><svg><use href="#sync-icon"/></svg>Làm mới</button>
+      </div>
+      <div id="conflict" class="card warning" hidden>
+        <h2>Trạng thái đã thay đổi</h2>
+        <p id="changed"></p>
+        <button type="button" id="accept" class="action">Xem trạng thái mới</button>
+      </div>
+      <div id="personal" hidden>
+        <p class="book-loading" id="bookLoading" role="status"></p>
+        <div id="bookContent" hidden>
+          <section id="shiftPage" hidden aria-label="Lịch trực và chấm công">
+            <section class="card book-block">
+              <h2>Ca của tôi</h2>
+              <small>Giờ Việt Nam. Khi bắt đầu làm việc, bạn vẫn cần vào ca ở mục Giao đơn.</small>
+              <div id="shiftList"></div>
+              <details id="requestBox">
+                <summary>Đăng ký ca trực</summary>
+                <form id="requestForm" autocomplete="off">
+                  <label for="shiftDay">Ngày bắt đầu</label>
+                  <input type="date" id="shiftDay" required>
+                  <div class="time-fields">
+                    <div><label for="shiftStart">Bắt đầu</label><input type="time" id="shiftStart" value="06:00" required></div>
+                    <div><label for="shiftEnd">Kết thúc</label><input type="time" id="shiftEnd" value="10:00" required></div>
+                  </div>
+                  <small id="shiftLength"></small>
+                  <button id="requestShift" type="submit" data-work class="action main">Xem lại ca</button>
+                </form>
+              </details>
+            </section>
+            <section class="card book-block">
+              <h2>Chấm công thực tế</h2>
+              <label for="historyDay">Xem ngày</label>
+              <input id="historyDay" type="date" required>
+              <div id="history"></div>
+            </section>
+          </section>
+          <section id="incomePage" hidden aria-label="Thu nhập và lịch sử giao hàng">
+            <div id="bookRange" class="book-segments" role="group" aria-label="Thời gian tính đến hôm nay">
+              <button type="button" data-range="1" aria-pressed="true">Hôm nay</button>
+              <button type="button" data-range="7" aria-pressed="false">7 ngày</button>
+              <button type="button" data-range="30" aria-pressed="false">30 ngày</button>
+            </div>
+            <div id="income"></div>
+          </section>
+          <section id="payPage" hidden aria-label="Tiền bàn giao cho văn phòng">
+            <div id="balance"></div>
+            <div id="payRange" class="book-segments" role="group" aria-label="Trạng thái bàn giao">
+              <button type="button" data-stage="due" aria-pressed="true">Cần nộp</button>
+              <button type="button" data-stage="waiting" aria-pressed="false">Chờ xác nhận</button>
+              <button type="button" data-stage="closed" aria-pressed="false">Đã thu</button>
+            </div>
+            <div class="card book-block" id="payList"></div>
+          </section>
+        </div>
+      </div>
+      <div id="workPage">
+      <details class="card alerts" id="alertSettings" hidden>
+        <summary>
+          <svg aria-hidden="true"><use href="#bell-icon"/></svg>
+          <strong>Báo đơn mới</strong>
+          <span id="alertSummary">Chưa bật</span>
+        </summary>
+        <section aria-labelledby="ringTitle">
+          <h3 id="ringTitle">Chuông trên trang</h3>
+          <small id="bellHelp">Chuông kêu khi bạn đang rảnh và mở trang này. Bật lại chuông sau khi tải lại trang.</small>
+          <div class="alert-actions">
+            <button id="bellToggle" type="button" class="action" aria-pressed="false">Bật chuông</button>
+            <button id="bellTest" type="button">Nghe thử</button>
+          </div>
+          <small id="bellStatus" role="status" hidden></small>
+        </section>
+        <section aria-labelledby="pushTitle">
+          <h3 id="pushTitle">Thông báo khi khóa máy</h3>
+          <small id="pushHelp">Khi bạn rảnh, thiết bị này có thể báo đơn ngay cả khi đóng trang. Thông báo chỉ nhắc mở Ryo, không hiện chi tiết khách.</small>
+          <div class="alert-actions">
+            <button id="pushToggle" type="button" class="action" aria-pressed="false">Bật báo nền</button>
+            <button id="pushTest" type="button" hidden>Gửi thử</button>
+          </div>
+          <small id="pushStatus" role="status" hidden></small>
+          <details class="alert-guide">
+            <summary>Cách bật và kiểm tra thông báo</summary>
+            <p><strong>Android</strong> · Mở trang tài xế bằng Chrome, bấm “Bật báo nền” và cho phép thông báo.</p>
+            <p><strong>iPhone hoặc iPad từ iOS 16.4</strong> · Mở trang bằng Safari, chọn Chia sẻ → Thêm vào Màn hình chính. Mở biểu tượng Ryo vừa thêm, đăng nhập và bấm “Bật báo nền”.</p>
+            <p>Bấm “Gửi thử” để kiểm tra. Nếu chưa nhận được, hãy kiểm tra quyền thông báo, mạng, chế độ tập trung và tiết kiệm pin. Thiết bị có thể báo trễ.</p>
+            <p>Đăng xuất để tắt báo nền trên máy dùng chung. Chỉ xem và nhận đơn sau khi dừng xe an toàn.</p>
+          </details>
+        </section>
+      </details>
+      <section id="offers" aria-labelledby="offerTitle" hidden>
+        <div class="offer-heading" aria-live="polite" aria-atomic="true">
+          <h2 id="offerTitle">Đơn ngoài chờ nhận</h2>
+          <span id="offerCount"></span>
+        </div>
+        <small>Trang tự cập nhật mỗi 8 giây khi đang mở. Bấm “Nhận đơn” rồi chờ hệ thống xác nhận.</small>
+        <div id="offerList"></div>
+        <p id="offerEmpty">Chưa có đơn mới.</p>
+      </section>
+      <section id="currentOffer" class="card delivery" aria-labelledby="deliveryTitle" hidden>
+        <h2 id="deliveryTitle">Đơn ngoài đang giao</h2>
+        <div id="deliveryInfo"></div>
+        <div id="offerPrivate" hidden>
+          <h3>Thông tin giao hàng</h3>
+          <p id="offerDetails"></p>
+        </div>
+        <small>Chỉ bấm hoàn tất khi đã giao xong. Hệ thống sẽ tự cộng 1 đơn ngoài.</small>
+        <button type="button" id="offerFinish" class="action main" data-work><svg><use href="#ok"/></svg>Hoàn tất đơn ngoài</button>
+        <button type="button" id="offerCancel" class="action end" data-work>Hủy đơn ngoài</button>
+      </section>
+      <div id="controls" class="card controls">
+        <h2 id="actionTitle">Đổi trạng thái</h2>
+        <p id="instruction"></p>
+        <div id="activeOrder" hidden>Mã đơn <b id="activeRef"></b></div>
+        <button type="button" id="outside" class="action main" data-work hidden><svg><use href="#route"/></svg>Đi đơn ngoài tự nhận</button>
+        <form id="job" autocomplete="off" method="post" hidden>
+          <label for="ref">Mã đơn Ryo <small>(nếu có)</small></label>
+          <input id="ref" maxlength="40" type="text" placeholder="Nhập mã đơn" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="ref-note">
+          <small id="ref-note">Bỏ trống để báo bận. Chỉ đơn có mã đã hoàn tất mới được tính.</small>
+          <button type="submit" class="action" id="take" data-work><svg><use href="#box"/></svg>Đang giao Ryo</button>
+        </form>
+        <button type="button" id="done" class="action main" data-work hidden><svg><use href="#ok"/></svg>Hoàn tất đơn</button>
+        <button type="button" id="free" class="action main" data-work hidden><svg><use href="#ok"/></svg><span>Sẵn sàng nhận đơn</span></button>
+        <div class="modes">
+          <button type="button" id="break" class="action" data-work hidden><svg><use href="#coffee"/></svg>Nghỉ ngắn</button>
+        </div>
+        <button type="button" id="off" class="action end" data-work hidden><svg><use href="#exit"/></svg>Kết thúc ca</button>
+        <p class="fee">Với đơn ngoài tự nhận trong ca, điều phối xác nhận phí 1.000 hoặc 2.000 đ/đơn. Với đơn do văn phòng hoặc quản lý tạo, hãy kiểm tra phí trước khi nhận.</p>
+      </div>
+      </div>
+    </section>
+    <footer>
+      <p><svg><use href="#alert"/></svg>Hãy dừng xe ở nơi an toàn trước khi thao tác.</p>
+      <a href="tel:0944896959"><svg><use href="#phone"/></svg>Hỗ trợ · 0944 896 959</a>
+    </footer>
+  </main>
+</div>
+<dialog id="review" aria-labelledby="reviewTitle" aria-describedby="reviewBody">
+  <h2 id="reviewTitle"></h2>
+  <p id="reviewBody"></p>
+  <div id="trip" hidden>
+    <label for="tripCount">Số đơn ngoài đã hoàn tất</label>
+    <div class="stepper">
+      <button type="button" class="action" id="minus" aria-label="Bớt một đơn">−</button>
+      <input type="number" inputmode="numeric" id="tripCount" min="0" max="30" step="1" required value="1">
+      <button type="button" class="action" id="plus" aria-label="Thêm một đơn">+</button>
+    </div>
+    <small id="tripHint" role="status">Chọn từ 1 đến 30 đơn. Chỉ chọn 0 khi hủy chuyến.</small>
+  </div>
+  <div class="choices"><button type="button" class="action" id="cancel">Quay lại</button><button type="button" class="action main" id="confirm">Xác nhận</button></div>
+</dialog>
+</body>
+</html>
+

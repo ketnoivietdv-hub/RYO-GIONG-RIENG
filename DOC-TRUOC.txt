@@ -1,0 +1,60 @@
+﻿RYO GIỒNG RIỀNG  |  TRỌN BỘ MÃ NGUỒN
+
+Gói gồm hai ứng dụng của dự án, có công cụ chạy thử chung trên một máy.
+Giữ nguyên cấu trúc thư mục sau khi giải nén.
+
+BẢN 9 · ĐIỀU HÀNH MỖI NGÀY
+Vào Lịch ca để duyệt giờ đăng ký. Shipper vẫn tự vào ca khi bắt đầu làm.
+Mở Điều phối để xem ai rảnh và ai đi đơn ngoài từ 45 phút trở lên.
+Khi nhận tiền, vào Đối soát rồi so số thực nhận với mục Chờ xác nhận.
+Chỉ xác nhận khi đã thu đủ. Thao tác này không chuyển tiền.
+Ở Thu chi, ghi phiếu thực thu và thực chi. Ở Nhật ký, tra lại thao tác điều phối.
+Chủ có thể cấp riêng quyền xem tổng hoa hồng cá nhân trong Phân quyền.
+Hẹn chăm sóc khách trong Khách hàng và xem lời nhắc ở Việc hôm nay.
+
+MỞ TRÊN WINDOWS
+1. Chọn Extract All (Giải nén tất cả) rồi mở thư mục Ryo-Giong-Rieng.
+2. Cài Node.js 24 LTS từ https://nodejs.org/ nếu máy chưa có Node.js 22 trở lên.
+3. Nhấp đúp MO-THU.cmd. Tệp này dựng lại hai ứng dụng rồi chạy thử trên máy.
+4. Giữ cửa sổ lệnh đang mở. Trong Chrome, mở các thẻ sau.
+
+   Văn phòng       http://127.0.0.1:4310/#fleet
+   Lịch ca         http://127.0.0.1:4310/#shifts
+   Đối soát        http://127.0.0.1:4310/#receipts
+   Thu chi         http://127.0.0.1:4310/#cashbook
+   Nhật ký         http://127.0.0.1:4310/#history
+   Việc hôm nay    http://127.0.0.1:4310/#today
+   Chuẩn bị kênh   http://127.0.0.1:4310/#channels
+   Trang shipper   http://127.0.0.1:4311/
+   Quản lý nhóm    http://127.0.0.1:4311/quan-ly
+
+Thử thêm một shipper giả ở Văn phòng, sao chép mã riêng rồi dán vào thẻ shipper.
+Vào ca để báo Rảnh, sau đó mở http://127.0.0.1:4310/#offers trên máy thử.
+Chọn Tạo đơn, điền hai khu vực, chọn Tiền, Phần trăm hoặc Chốt sau.
+Thử cước 25.000 ₫ và tỷ lệ 10% để xem phí nộp Ryo 2.500 ₫.
+Mặc định ưu tiên 20 giây cho những người đang rảnh, đã giao ít đơn nhất hôm nay.
+Ở thẻ shipper, mở Báo đơn mới để thử chuông. Báo nền cần trang HTTPS thật.
+Ở thẻ shipper, làm mới, bấm Nhận đơn rồi Hoàn tất. Mỗi đơn tự ghi một lần.
+Chỉ dùng Đi đơn ngoài tự nhận cho những chuyến shipper tự tìm được khách.
+Ở Đơn ngoài, nhập phí. Ở Hoa hồng, thiết lập mức chia và phân công người quản lý.
+Với chuyến đã có trước khi thiết lập, dùng Gán quản lý để áp dụng mức chia.
+
+Để thử quyền điều phối, vào Phân quyền, thêm quản lý, chọn shipper và quyền.
+Xem lại danh sách, cấp mã rồi dán vào thẻ Quản lý nhóm. Mã quản lý khác mã shipper.
+Không dùng mã của bản thử trên trang thật.
+
+Chạy thử không cần mua API. Dùng dữ liệu mẫu vì bản này mở ngay trên máy,
+không yêu cầu đăng nhập quản trị. Không chia sẻ các địa chỉ 127.0.0.1 cho nhóm.
+Nhấn Ctrl+C tại cửa sổ lệnh để dừng. Dữ liệu thử tách biệt với trang đang vận hành.
+
+Nếu cửa sổ lệnh gặp lỗi, mở Terminal tại thư mục này và chạy lần lượt
+node --version
+node check.mjs
+node local.mjs
+
+BÀN GIAO CHO KỸ THUẬT
+Xem HUONG-DAN.md để biết cấu trúc, cách dựng và triển khai. Các tệp chính nằm trong
+van-phong/ và shipper/. Gói không có mật khẩu, khóa thật, mã đăng nhập, dữ liệu của
+shipper hay khách hàng. Tệp SHA256SUMS.txt dùng để kiểm tra các tệp sau khi tải.
+Đây là mã của bộ công cụ Ryo Giồng Riềng đã xây dựng, không bao gồm mã độc quyền của
+hệ thống nhượng quyền Ryo, Facebook, Zalo hay ChatGPT.

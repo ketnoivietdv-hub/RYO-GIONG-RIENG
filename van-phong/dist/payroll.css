@@ -1,0 +1,64 @@
+#fl-payroll,#ryo-payroll,#ryo-payroll *{min-width:0}
+#ryo-payroll{--pw-ink:var(--ink,#182333);--pw-muted:var(--muted,#667487);--pw-line:var(--line,#e5e9ee);--pw-accent:var(--brand,#00896e);background:#fff;color:var(--pw-ink);border:1px solid var(--pw-line);border-radius:18px;padding:clamp(14px,2vw,24px);font-size:14px;box-shadow:var(--shadow);overflow-wrap:anywhere}
+#ryo-payroll,#ryo-payroll .pw-results,#ryo-payroll .pw-breakdown{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#ryo-payroll .pw-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#ryo-payroll .pw-actions h2{margin-right:auto}
+#ryo-payroll .pw-actions strong{margin-right:6px;font-size:13px}
+#ryo-payroll p,#ryo-payroll small,#ryo-payroll .pw-zone,#ryo-payroll #pw-msg,#ryo-payroll .pw-rates summary span{color:var(--pw-muted);font-size:12px;line-height:1.6;font-weight:400;margin:0}
+#ryo-payroll .pw-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#ryo-payroll label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:12px;font-weight:600}
+#ryo-payroll input,#ryo-payroll select{box-sizing:border-box;min-height:42px;padding:8px 11px;border:1px solid #dce3e8;border-radius:10px;background:#fff;color:var(--pw-ink);width:100%;max-width:100%;font-size:14px;font-weight:400}
+#ryo-payroll .pw-rates{padding:13px 16px;border-radius:13px;border:1px solid var(--pw-line)}
+#ryo-payroll summary{cursor:pointer;font-weight:600}
+#ryo-payroll .pw-rates summary{font-size:14px}
+#ryo-payroll .pw-rates summary::marker{color:var(--pw-accent)}
+#ryo-payroll .pw-rates summary span{margin-left:8px}
+#ryo-payroll .pw-rates>*+*{margin-top:12px}
+#ryo-payroll .pw-totals,#ryo-payroll .pw-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 16px;border-radius:12px;background:#f5f8fa}
+#ryo-payroll .pw-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#ryo-payroll .pw-totals{background:#e9f8f3}
+#ryo-payroll .pw-grid.pw-external{grid-template-columns:repeat(4,minmax(0,1fr));background:#f1f5ff}
+#ryo-payroll .pw-kv{display:flex;flex-direction:column;gap:4px;line-height:1.4;font-size:13px;font-variant-numeric:tabular-nums}
+#ryo-payroll .pw-kv span{font-size:11.5px;font-weight:500;color:#5b687a}
+#ryo-payroll .pw-kv.pw-value strong{color:#00775e}
+#ryo-payroll .pw-totals strong{font-size:clamp(15px,1.4vw,20px);letter-spacing:-.4px}
+#ryo-payroll .pw-note,#ryo-payroll .pw-warn{font-size:12px;line-height:1.5;color:#915303;background:#fff6e1;border-radius:10px;padding:10px 13px}
+#ryo-payroll .pw-warn{font-size:11px;display:inline-block;padding:3px 8px;justify-self:start}
+#ryo-payroll .pw-error{color:#b62d2d}
+#ryo-payroll .pw-people{border-bottom:1px solid var(--pw-line)}
+#ryo-payroll .pw-person{border-top:1px solid var(--pw-line)}
+#ryo-payroll .pw-person summary{display:grid;grid-template-columns:1.5fr 1fr .85fr 1fr 18px;align-items:center;gap:12px;padding:15px 4px;list-style:none}
+#ryo-payroll .pw-person summary::-webkit-details-marker{display:none}
+#ryo-payroll .pw-person summary:hover h3{color:var(--pw-accent)}
+#ryo-payroll .pw-person .pw-name{display:flex;align-items:flex-start;gap:5px;flex-direction:column}
+#ryo-payroll .pw-person h3{font-size:15px}
+#ryo-payroll .pw-person summary i{width:9px;height:9px;border-right:2px solid #667487;border-bottom:2px solid #667487;transform:rotate(45deg);margin-bottom:4px}
+#ryo-payroll .pw-person[open] summary i{transform:rotate(225deg);margin-top:9px}
+#ryo-payroll .pw-breakdown{padding-bottom:18px}
+#ryo-payroll h4{font-size:14px;margin:2px 0 -5px}
+#ryo-payroll .pw-table{max-width:100%;overflow:auto;max-height:375px;border:1px solid var(--pw-line);border-radius:12px}
+#ryo-payroll table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+#ryo-payroll th,#ryo-payroll td{white-space:nowrap;padding:10px 12px;border:none;color:var(--pw-ink);text-align:left}
+#ryo-payroll th{background:#f5f8fa;color:#576477;position:sticky;top:0;font-weight:600}
+#ryo-payroll tr+tr td{border-top:1px solid var(--pw-line)}
+#ryo-payroll td small{display:block;font-size:11px}
+@media(max-width:1000px){
+ #ryo-payroll .pw-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #ryo-payroll .pw-person summary{grid-template-columns:1.3fr 1fr .8fr 1fr 12px;gap:9px}
+}
+@media(max-width:700px){
+ #ryo-payroll .pw-controls,#ryo-payroll .pw-grid,#ryo-payroll .pw-grid.pw-external,#ryo-payroll .pw-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #ryo-payroll .pw-controls label:last-child,#ryo-payroll .pw-actions strong{grid-column:1/-1;width:100%}
+ #ryo-payroll .pw-controls input,#ryo-payroll .pw-controls select{font-size:16px;min-height:44px;padding:6px 8px}
+ #ryo-payroll .pw-rates summary span{display:block;margin:4px 0 0}
+ #ryo-payroll .pw-person summary{grid-template-columns:1fr 1fr 14px;gap:12px;padding:14px 0}
+ #ryo-payroll .pw-person summary i{grid-column:3;grid-row:1}
+ #ryo-payroll .pw-person summary .pw-value{grid-column:2;grid-row:1}
+ #ryo-payroll .pw-actions button{min-height:40px}
+ #ryo-payroll .pw-rates .pw-controls{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:425px){
+ #ryo-payroll .pw-controls{grid-template-columns:minmax(0,1fr)}
+ #ryo-payroll .pw-actions{gap:6px}
+ #ryo-payroll .pw-actions button{padding:7px 9px}
+}

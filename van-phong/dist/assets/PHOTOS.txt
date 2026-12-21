@@ -1,0 +1,8 @@
+Unsplash images used for illustrative examples only. The pictured individuals are not customers of Ryo.
+License: https://unsplash.com/license
+food.jpg https://images.unsplash.com/photo-1617093727343-374698b1b08d?auto=format&fit=crop&w=1100&q=80
+coffee.jpg https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=1100&q=80
+parcel.jpg https://images.unsplash.com/photo-1566576721346-d4a3b4eaeb55?auto=format&fit=crop&w=1100&q=80
+avatar1.jpg https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=160&q=80
+avatar3.jpg https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=160&q=80
+avatar2.jpg https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80
