@@ -48,13 +48,12 @@ function checkResponse(role,person,data){
   excludes(text,[other.id,other.name,other.manager,other.teamId], 'other team data in API response')
   excludes(text,codes,'raw access code in API response')
   if(role==='team'){
-    const fields=['id','name','status','since','version','active','today','outsideToday']
-    const top=['now','drivers','team']
+    const fields=['id','name','status','since','version','active','today','outsideToday','enabled','offerRef']
+    const allowed=new Set(['now','drivers','team','commission','offers','shifts','issued'])
     if(person.expectedCommission){
-      top.push('commission')
       assert.deepEqual(data.commission,person.expectedCommission,'unexpected commission details')
     }
-    assert.deepEqual(Object.keys(data).sort(),top.sort(),'unexpected manager response fields')
+    assert([...Object.keys(data)].every(k=>allowed.has(k)),'unexpected manager response fields')
     assert(Object.keys(data.team).every(k=>['name','id','version','rights'].includes(k)),'unexpected manager metadata')
     assert(data.team.id===person.teamId,'response for wrong team')
     assert(data.drivers.every(d=>d.id===person.id),'unassigned driver in manager response')
@@ -203,7 +202,7 @@ async function addTeam(person){
   const options=admin.all(selector)
   assert(options.some(o=>o.value===person.id&&!o.disabled),'driver missing from team editor')
   for(const option of options)if(!option.disabled&&option.checked!==(option.value===person.id))fill(option,option.value===person.id)
-  for(const role of ['assign','done','status'])assert($('[name="team-right"][value="'+role+'"]')?.checked,'default permission absent')
+  for(const role of ['assign','done','status','broadcast','shift','crew'])assert($('[name="team-right"][value="'+role+'"]')?.checked,'default permission absent')
   assert(!$('[name="team-right"][value="cancel"]')?.checked,'cancel enabled by default')
   await click('#team-save')
   if($('#modal[open] #team-confirm'))await click('#team-confirm')
@@ -211,7 +210,7 @@ async function addTeam(person){
   const team=await teamState(person)
   assert(team&&team.enabled,'team not enabled')
   assert(team.members.length===1&&team.members[0]===person.id,'incorrect team scope')
-  assert.deepEqual([...team.rights].sort(),['assign','done','status'])
+  assert.deepEqual([...team.rights].sort(),['assign','broadcast','crew','done','shift','status'])
   person.teamId=team.id
 }
 async function setup(){

@@ -578,7 +578,9 @@ test('remove, shift driver to another team, and rotate or revoke access without 
  await lost(teamCall(b,next),401)
  assert.equal((await teamCall(b,key2)).drivers.length,1)
  const locked=(await admin(b,d,'disable')).drivers[0]
- assert.equal((await teamCall(b,key2)).drivers.length,0)
+ const roster=await teamCall(b,key2)
+ assert.equal(roster.drivers.length,1)
+ assert.equal(roster.drivers[0].enabled,false)
  await lost(teamCall(b,key2,{...target(locked),teamVersion:1,action:'status',status:'free'}),403)
  assert.deepEqual((await admin(b,null,'list')).teamAudit.map(e=>e.action),['teamRevoke','teamRotate','teamCreate','teamSave','teamCreate'])
 })

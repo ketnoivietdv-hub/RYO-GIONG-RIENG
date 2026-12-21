@@ -6,9 +6,11 @@
     ['status', 'Đổi trạng thái', 'refresh-cw'],
     ['done', 'Hoàn tất đơn', 'circle-check'],
     ['cancel', 'Hủy đơn', 'x'],
-    ['broadcast', 'Tạo đơn', 'megaphone']
+    ['broadcast', 'Tạo đơn ngoài', 'megaphone'],
+    ['shift', 'Sắp ca', 'calendar-plus'],
+    ['crew', 'Thêm / khóa / xóa shipper', 'user-round']
   ]
-  const defaults = ['assign','status','done']
+  const defaults = ['assign','status','done','broadcast','shift','crew']
   const fold = s => String(s).trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d')
   const clock = new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Ho_Chi_Minh'})
   const date = new Intl.DateTimeFormat('vi-VN',{year:'numeric',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'})
@@ -184,7 +186,7 @@
         <section class="tm-scope">
           <div class="between wrap"><h3>Quyền của quản lý</h3><button type="button" class="link" id="team-view-only">Chỉ xem</button></div>
           <div class="tm-rights">${rights.map(([key,title])=>`<label class="tm-item"><input type="checkbox" name="team-right" value="${key}" ${draft.rights.includes(key)?'checked':''}><span>${title}</span></label>`).join('')}</div>
-          <p class="small">Quyền Tạo đơn cho phép đặt cước, chọn phí nộp Ryo bằng tiền hoặc phần trăm và gửi đơn trong nhóm. Muốn chốt hoặc hủy đơn đã có người nhận, quản lý cần thêm quyền tương ứng. Tắt quyền tạo đơn sẽ thu hồi các đơn quản lý đang chờ người nhận.</p>
+          <p class="small">Mặc định gồm Tạo đơn ngoài, Sắp ca và Thêm / khóa / xóa shipper trên điện thoại. Tắt Tạo đơn ngoài sẽ thu hồi các đơn quản lý đang chờ người nhận. Muốn chốt hoặc hủy đơn đã có người nhận, cần thêm quyền Hoàn tất hoặc Hủy.</p>
           <p class="small" id="team-mode" aria-live="polite"></p>
         </section>
         ${managers.length && team?.enabled!==false?`<section class="tm-scope">

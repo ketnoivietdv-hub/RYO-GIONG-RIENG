@@ -271,6 +271,28 @@ dialog p{color:var(--soft)}
   .totals>div span::before{margin-right:4px}
 }
 
+.heading-tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#crewAdd,#shiftNew{width:auto;min-height:44px;padding-inline:14px;font-size:.92rem}
+#shiftSchedule{padding:17px;margin-bottom:14px}
+#shiftStats{font-size:.86rem}
+#shiftRows .shift-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+#shiftRows .shift-actions .action{flex:1;min-height:42px;font-size:.88rem}
+#shiftRows>div{flex-wrap:wrap}
+#drivers .locked{opacity:.92;background:#f7f8f7}
+.shift-presets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.shift-presets button{min-height:42px;padding:6px 12px;border-radius:12px;background:#eff9f5;border:1px solid #c5e6da;color:var(--mint);font-size:.88rem;font-weight:650}
+#shiftPreview{margin-top:10px;padding:10px 12px;border-radius:12px;background:#e4f7ee;color:#085744;font-weight:600}
+#shiftPreview:empty,#shiftError:empty{display:none}
+#shiftError,#crewError{margin:10px 0 0;color:#92371e}
+#shiftFields,#crewAddFields,#crewSecret{padding:0;border:none;margin:0}
+#shiftFields label,#crewAddFields label,#crewSecret label{margin-top:12px}
+#shiftFields select,#shiftDate,#shiftStart,#shiftEnd,#crewName,#crewCode{width:100%;min-height:50px;border-radius:12px;padding:10px 12px;border:1px solid #b6ccc5;font:inherit;color:var(--dark);background:white}
+#crewCode{font-variant-numeric:tabular-nums;letter-spacing:.06em;font-weight:700}
+#shiftDialog .choices,#crewDialog .choices{margin-top:18px}
+@media(max-width:510px){
+  .heading-tools{align-items:stretch;width:100%}
+  #crewAdd,#shiftNew{width:100%}
+}
 #teamCommission{padding:16px 20px}
 #commissionTotals{margin:12px 0}
 #commissionTotals h3{font-size:.93rem;margin:14px 0 6px;color:var(--dark)}

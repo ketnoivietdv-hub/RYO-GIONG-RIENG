@@ -25,6 +25,10 @@
   <symbol id="handoff-icon" viewBox="0 0 24 24"><path d="M6 4h12a2 2 0 0 1 2 2v15H4V6a2 2 0 0 1 2-2Zm2 6h8m-8 4h8m-8 4h4M9 2v4m6-4v4"/></symbol>
   <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
   <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></symbol>
+  <symbol id="plus-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="trash-icon" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2m-8 0 1 14h8l1-14"/></symbol>
+  <symbol id="cal-icon" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 11h16"/></symbol>
 </defs>
 </svg>
 <div class="shell" id="shell">
@@ -94,11 +98,17 @@
         <div id="commissionTotals"></div>
         <small>Chỉ tính chuyến của bạn từ các tài xế đang hoạt động trong nhóm, theo ngày giao xong giờ Việt Nam. Tổng kỳ gồm cả khoản đã chốt. Chuyến chưa xác định phần chia hoặc chưa đủ điều kiện sẽ chưa được tính.</small>
       </details>
-      <details class="card" id="shiftSchedule" hidden>
-        <summary id="shiftTitle"></summary>
+      <section class="card" id="shiftSchedule" hidden>
+        <div class="offer-head">
+          <div>
+            <h2 id="shiftTitle">Lịch ca nhóm</h2>
+            <small id="shiftStats" aria-live="polite"></small>
+          </div>
+          <button id="shiftNew" type="button" class="action main" hidden><svg aria-hidden="true"><use href="#cal-icon"/></svg>Xếp ca</button>
+        </div>
         <div id="shiftRows"></div>
-        <small>Chỉ hiển thị ca đã duyệt. Giờ vào ca thực tế do tài xế hoặc điều phối viên cập nhật.</small>
-      </details>
+        <small id="shiftHint">Xếp ca được duyệt ngay. Shipper vẫn phải bấm vào ca trên trang chấm công. Giờ vào ca thực tế không đổi khi xếp lịch.</small>
+      </section>
       <section class="card" id="broadcast" hidden aria-labelledby="offerHeading">
         <div class="offer-head">
           <div>
@@ -132,7 +142,10 @@
       </div>
       <div class="list-heading">
         <div><h2 id="result" aria-live="polite">Tài xế</h2><small id="barCaption"></small></div>
-        <small id="rights"></small>
+        <div class="heading-tools">
+          <button id="crewAdd" type="button" class="action main" hidden><svg aria-hidden="true"><use href="#plus-icon"/></svg>Thêm shipper</button>
+          <small id="rights"></small>
+        </div>
       </div>
       <div id="drivers" aria-labelledby="result"></div>
       <details class="card">
@@ -143,6 +156,8 @@
         <p>Bàn giao ca tổng hợp số liệu của cả nhóm, kể cả khi bạn đang tìm hoặc lọc tài xế. Bạn có thể sao chép để tự gửi cho người phụ trách tiếp theo.</p>
         <p id="guideStatus" hidden>Với chuyến tài xế tự nhận bên ngoài, chọn Đổi trạng thái rồi chọn Đi đơn ngoài. Khi về, chọn Rảnh và xác nhận số đơn đã giao. Nhập 0 nếu hủy chuyến.</p>
         <p id="guideOffer" hidden>Chọn Tạo đơn để tài xế đang rảnh trong nhóm nhận đơn trên trang chấm công. Ai nhận thành công trước sẽ giữ đơn. Bạn có thể sao chép lời mời rồi tự dán vào Zalo. Mỗi đơn giao thành công tự cộng một đơn ngoài. Không cần nhập lại số đơn.</p>
+        <p id="guideShift" hidden>Chọn Xếp ca để sắp ca cho shipper trong nhóm. Ca do quản lý xếp được duyệt ngay. Duyệt hoặc từ chối đăng ký của shipper, hủy ca chưa bắt đầu. Shipper vẫn phải tự vào ca.</p>
+        <p id="guideCrew" hidden>Thêm shipper sẽ cấp mã đăng nhập một lần — gửi riêng cho đúng người. Khóa để ngừng đăng nhập. Xóa khỏi nhóm sẽ khóa tài khoản và gỡ khỏi danh sách điện thoại; sổ văn phòng vẫn giữ lịch sử.</p>
         <p id="guideAssign" hidden>Chọn Giao đơn Ryo cho tài xế đang rảnh rồi nhập mã đơn. Kiểm tra đúng người và mã trước khi giao.</p>
         <p id="guideActive" hidden>Khi có mã đơn đang giao, cần hoàn tất hoặc hủy đơn trước khi đổi trạng thái. Chỉ xác nhận hoàn tất sau khi tài xế đã giao xong.</p>
         <p>Chỉ những thao tác bạn có quyền thực hiện mới xuất hiện. Hãy kiểm tra lại thông tin nếu trạng thái vừa thay đổi.</p>
@@ -259,6 +274,60 @@
       <button type="button" class="action" id="offerBack">Quay lại</button>
       <button type="submit" class="action main" id="offerReview">Xem lại</button>
       <button type="submit" class="action main" id="offerConfirm" hidden></button>
+    </div>
+  </form>
+</dialog>
+<dialog id="shiftDialog" aria-labelledby="shiftDialogTitle">
+  <form id="shiftForm" autocomplete="off" method="post">
+    <h2 id="shiftDialogTitle">Xếp ca</h2>
+    <fieldset id="shiftFields">
+      <label for="shiftDriver">Shipper</label>
+      <select id="shiftDriver" required></select>
+      <label for="shiftDate">Ngày bắt đầu ca</label>
+      <input id="shiftDate" type="date" required>
+      <div class="offer-grid">
+        <div>
+          <label for="shiftStart">Giờ vào</label>
+          <input id="shiftStart" type="time" required value="06:00">
+        </div>
+        <div>
+          <label for="shiftEnd">Giờ ra</label>
+          <input id="shiftEnd" type="time" required value="14:00">
+        </div>
+      </div>
+      <div class="shift-presets">
+        <button type="button" data-shift-preset="06:00">Sáng · 06:00 – 14:00</button>
+        <button type="button" data-shift-preset="14:00">Chiều · 14:00 – 22:00</button>
+      </div>
+      <div id="shiftPreview" role="status" aria-live="polite"></div>
+      <small>Dùng giờ Việt Nam. Nếu giờ ra sớm hơn giờ vào, ca kết thúc ngày hôm sau. Ca xếp từ điện thoại được duyệt ngay.</small>
+    </fieldset>
+    <p id="shiftError" role="alert" hidden></p>
+    <div class="choices">
+      <button type="button" class="action" id="shiftBack">Đóng</button>
+      <button type="submit" class="action main" id="shiftConfirm">Xác nhận xếp ca</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="crewDialog" aria-labelledby="crewTitle">
+  <form id="crewForm" autocomplete="off" method="post">
+    <h2 id="crewTitle"></h2>
+    <p id="crewBody"></p>
+    <div id="crewAddFields" hidden>
+      <label for="crewName">Tên hiển thị</label>
+      <input id="crewName" maxlength="48" placeholder="Họ tên hoặc tên thường gọi">
+      <small>Sau khi thêm, mã đăng nhập chỉ hiện một lần. Gửi riêng cho đúng shipper.</small>
+    </div>
+    <div id="crewSecret" hidden>
+      <label for="crewCode">Mã đăng nhập shipper</label>
+      <input id="crewCode" readonly>
+      <small id="crewSecretHint">Mã này không hiện lại. Hãy sao chép rồi gửi riêng.</small>
+    </div>
+    <p id="crewError" role="alert" hidden></p>
+    <div class="choices">
+      <button type="button" class="action" id="crewBack">Đóng</button>
+      <button type="button" class="action" id="crewCopy" hidden><svg aria-hidden="true"><use href="#copy-icon"/></svg>Sao chép mã</button>
+      <button type="submit" class="action main" id="crewConfirm"></button>
     </div>
   </form>
 </dialog>
