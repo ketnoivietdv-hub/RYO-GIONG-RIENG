@@ -2,3 +2,6 @@
 .env
 .env.local
 node_modules/
+van-phong/dist/server/
+van-phong/dist/.openai/
+shipper/dist/

@@ -95,6 +95,11 @@ test('Chỉ nhận yêu cầu nội bộ đúng cổng, đúng nguồn và đún
   assert.equal((await driver('/api/manage',{action:'list'})).status,403)
   assert.equal((await office('/api/office',null,{headers:{'x-ryo-sync':null}})).status,403)
   assert.equal((await office('/api/office',null,{headers:{Origin:origins.driver}})).status,403)
+  assert.equal((await office('/api/dispatch',{action:'list'},{remoteAddress:'::ffff:127.0.0.1'})).status,200)
+  assert.equal((await office('/api/dispatch',{action:'list'},{
+    remoteAddress:'192.168.1.8',
+    headers:{host:'192.168.1.8:4310',origin:'http://192.168.1.8:4310'}
+  })).status,200)
 })
 
 test('ETag duy nhất, điều kiện ghi nguyên tử và lưu qua lần mở sau',async()=>{
@@ -124,6 +129,26 @@ test('Bản lưu văn phòng chỉ dùng danh tính thử và chống ghi đè',
   assert.equal(actual.revision,saved.revision)
   assert.deepEqual(actual.data,payload.data)
   await result(office(path,payload,{method:'PUT'}),409)
+})
+
+test('Bản lưu trữ trên máy chủ dùng danh tính đã xác minh',async()=>{
+  const hosted=await createDemo({...options,hosted:true})
+  const call=(content,headers={})=>{
+    const origin=origins.office
+    const method=content?'PUT':'GET'
+    const h=new Headers({Host:new URL(origin).host,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json','X-Ryo-Sync':'1'})
+    if(content)h.set('Origin',origin)
+    for(const [k,v] of Object.entries(headers))h.set(k,v)
+    return hosted('office',{headers:h,remoteAddress:'127.0.0.1',method,path:'/api/office',body:content?Buffer.from(JSON.stringify(content)):undefined})
+  }
+  const payload={revision:null,data:{format:'ryo-1',profile:{name:'Chu so huu'},demo:false,posts:[],threads:[],images:[],reports:[],accounts:[]}}
+  const saved=await result(call(payload))
+  const spoofed=await result(call(null,{'oai-authenticated-user-id':'demo-on-this-machine'}))
+  assert.equal(spoofed.revision,saved.revision)
+  assert.deepEqual(spoofed.data,payload.data)
+  const local=await result(office('/api/office'))
+  assert.notEqual(local.revision,saved.revision)
+  assert.equal(local.data.profile.name,'Văn phòng thử')
 })
 
 test('Chuyển việc trong tiến trình, tài xế chạy ngoài và không công bố mã riêng',async()=>{
