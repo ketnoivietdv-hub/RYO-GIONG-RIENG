@@ -47,7 +47,7 @@ Chạy `node check.mjs` để dựng lại từ nguồn rồi chạy các kiểm
 | local.mjs | Máy chủ mô phỏng R2 và hai trang chỉ trên máy này. |
 | build.mjs | Dựng cả hai ứng dụng, mỗi ứng dụng có tập tin dist/server/index.js được sinh tự động. |
 
-Tệp sinh tự động không đóng kèm để tránh trùng lặp. Chỉnh tệp nguồn rồi dựng lại. Giữ cả hai thư mục cạnh nhau. Khi chạy riêng tệp scripts/build.mjs, cần đứng ở đúng thư mục dự án. Các tệp .openai/hosting.json chứa mã định danh dự án gốc, không chứa khóa. Không ghi đè dự án thật khi thử ở môi trường khác.
+Tệp sinh tự động không đóng kèm để tránh trùng lặp. Chỉnh tệp nguồn rồi dựng lại. Giữ cả hai thư mục cạnh nhau. Khi chạy riêng tệp scripts/build.mjs, cần đứng ở đúng thư mục dự án. Các tệp .openai/hosting.json là dấu vết ChatGPT Sites cũ, không dùng khi chạy `node host.mjs`.
 
 ## Tạo đơn
 
@@ -68,7 +68,7 @@ Khi phát đơn, cả chủ và quản lý đều có thể bỏ chọn **Ưu ti
 
 Shipper nên lưu mã đăng nhập ở nơi riêng tư. Mở **Báo đơn mới** sau khi đăng nhập. Chọn **Bật chuông** và **Nghe thử**. Chuông phát trong thẻ đang mở, cần bật lại sau khi tải lại. Để nhận tin khi khóa máy, bật báo nền trên từng thiết bị.
 
-- Android dùng Chrome. Mở đường dẫn trang shipper trực tiếp trong trình duyệt, tránh mở bên trong Zalo.
+- Android dùng Chrome. Mở đúng URL HTTPS trang shipper (origin `RYO_SHIPPER_ORIGIN`), tránh mở bên trong Zalo.
 - Với iPhone hoặc iPad từ phiên bản 16.4, dùng Safari → Chia sẻ → Thêm vào Màn hình chính. Mở ứng dụng từ biểu tượng vừa thêm rồi đăng nhập.
 - Chọn **Bật báo nền**, cho phép thông báo và bấm **Gửi thử**. Mỗi tài xế có thể thử một lần mỗi 30 giây. Kiểm tra trung tâm thông báo. Nếu bị chặn, xem quyền thông báo của trang, mạng, chế độ tập trung và tiết kiệm pin.
 - Trong ca, để trạng thái **Rảnh** khi sẵn sàng. Tin trên màn hình khóa chỉ nhắc kiểm tra Ryo. Nhấn thông báo để mở trang, nhập lại mã nếu cần. Đơn có thể đã được nhận hoặc hết hạn. Đợi máy chủ xác nhận đã nhận đơn rồi mới đi giao.
@@ -76,7 +76,7 @@ Shipper nên lưu mã đăng nhập ở nơi riêng tư. Mở **Báo đơn mới
 
 ### Kỹ thuật thông báo
 
-Bản chạy thử HTTP nội bộ không gửi Web Push. Khi triển khai cần HTTPS, hỗ trợ Service Worker tại gốc trang shipper và cho phép kết nối đến dịch vụ thông báo của trình duyệt. Máy chủ tạo cặp khóa VAPID riêng khi có người dùng đăng ký lần đầu và giữ trong vùng lưu trữ riêng của ứng dụng shipper. Giữ nguyên vùng lưu trữ khi nâng cấp để tránh yêu cầu đăng ký lại. Không đưa khóa, địa chỉ nhận thông báo hoặc dữ liệu thật vào mã nguồn. Nếu đổi tên miền, cập nhật địa chỉ liên hệ VAPID trong `shipper/worker/webpush.mjs`.
+Bản chạy thử HTTP nội bộ không gửi Web Push. Khi triển khai cần HTTPS, hỗ trợ Service Worker tại gốc trang shipper và cho phép kết nối đến dịch vụ thông báo của trình duyệt. Máy chủ tạo cặp khóa VAPID riêng khi có người dùng đăng ký lần đầu và giữ trong vùng lưu trữ riêng của ứng dụng shipper. Giữ nguyên vùng lưu trữ khi nâng cấp để tránh yêu cầu đăng ký lại. Không đưa khóa, địa chỉ nhận thông báo hoặc dữ liệu thật vào mã nguồn. Subject VAPID lấy từ origin shipper (`RYO_SHIPPER_ORIGIN`) khi chạy `host.mjs`.
 
 Thông báo sử dụng Web Push có mã hóa, không cần API OpenAI. Tệp `worker/alerts.mjs` trên máy chủ shipper kiểm tra mã, thiết bị và quyền nhận đơn. Người đã chọn nhận báo được thông báo theo lượt trong phạm vi phát. Máy chủ kiểm tra lại đơn còn mở và tài xế còn rảnh trước lượt sau. Tác vụ thứ hai dùng `waitUntil` nếu môi trường hỗ trợ, và có thể được xử lý ở lần cập nhật tiếp theo trong 90 giây đầu. Độ trễ phụ thuộc thiết bị, trình duyệt, mạng và dịch vụ chuyển tin. Tin đã chuyển đi có thể đến sau khi trạng thái đơn thay đổi. Không có đảm bảo mọi máy đều nhận được. Máy chủ vẫn kiểm tra quyền và thời hạn khi nhấn nhận.
 
@@ -108,13 +108,23 @@ Mã giao diện chủ trong van-phong/dist/teams.js và mã trang quản lý tro
 
 ## Triển khai thật
 
-Bản gốc dùng hai Cloudflare Workers trên ChatGPT Sites, mỗi trang có kho R2 tên BUCKET. Mỗi thư mục có tệp cấu hình hosting, mã dựng và kiểm thử. Kết quả dựng mỗi bên là một mô-đun ES có hàm fetch.
+Hai app Node: văn phòng (`OFFICE_PORT`, mặc định 4310) và shipper (`SHIPPER_PORT`, mặc định 4311). Mỗi bên một kho tệp trong `RYO_DATA_DIR` (không dùng R2 của ChatGPT Sites). Cùng một `FLEET_BRIDGE`. Đăng nhập văn phòng bằng `OFFICE_LOGIN_KEY` tại `/dang-nhap` — không đăng nhập ChatGPT.
 
-1. Giữ trang Văn phòng ở chế độ riêng chỉ dành cho chủ sở hữu. Cổng đăng nhập tin cậy phải tự gắn oai-authenticated-user-id và chặn người dùng tự gửi tiêu đề này. Đường dẫn /ma-nguon.zip và các tài nguyên của Văn phòng được bảo vệ bởi cổng này. Không đưa Worker văn phòng trực tiếp ra Internet. Nếu chuyển nền tảng cần bổ sung xác thực, phân quyền và bảo vệ mọi đường dẫn của Văn phòng trước khi triển khai.
-2. Trang shipper có thể mở bằng đường dẫn chung. Mỗi người cần một mã riêng tạo từ bảng điều hành. Trang chỉ lưu bản băm của mã phía máy chủ. Khi mất mã, cấp lại cho đúng người. Người có mã hợp lệ có thể đổi trạng thái của người đó.
-3. Cấu hình một giá trị ngẫu nhiên đủ mạnh, giống nhau, cho biến bí mật FLEET_BRIDGE của hai Worker. Có thể tạo trên máy quản trị bằng lệnh `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`. Chỉ chép vào kho bí mật phía máy chủ. Không đưa vào Git, trang HTML hoặc nhóm Zalo.
-4. Nếu đổi địa chỉ, cập nhật địa chỉ văn phòng và shipper tại cả hai tệp worker/bridge.mjs, trong van-phong/dist/dispatch.js, van-phong/dist/app.js và các bài kiểm thử. Đồng bộ cấu hình nguồn cho phép truy cập, thay mã dự án và kiểm tra đăng nhập. Lệnh từ Văn phòng được ký theo nội dung và thời gian. Không công khai khóa liên kết.
-5. Dựng và kiểm tra trên bản riêng với dữ liệu giả. Tạo bản sao kho R2 đúng quyền trước khi di chuyển dữ liệu thật. Nhật ký điều phối nằm trong R2 phía shipper tại ryo/dispatch/v1/ledger.json. Đọc và ghi có điều kiện theo phiên bản. Các báo cáo CSV và gói mã nguồn không thay thế bản sao dữ liệu R2.
-6. Hướng dẫn OpenAI và Facebook tại van-phong/source/KET-NOI.md dành cho máy chủ nội dung tùy chọn. Mở mục Hướng dẫn trong Văn phòng, tải Gói nội dung và API để lấy đúng cấu trúc public/ mà máy chủ này sử dụng. Mẫu .env.example để trống các khóa. ChatGPT Plus không bao gồm phí API. Zalo cá nhân và thông báo Ryo hiện sử dụng thao tác sao chép, duyệt và đăng thủ công.
+Chủ **phải tự có** (agent không mua, không thuê):
+
+1. **Hai tên miền (hoặc hai subdomain)** — ví dụ `van-phong.chi-nhanh.vn` và `shipper.chi-nhanh.vn`. Web Push bắt buộc HTTPS.
+2. **Máy chủ** — VPS Linux với Node 22+, **hoặc** PC văn phòng (LAN `192.168.1.102`) nếu chỉ dùng trong mạng cửa hàng. Cổng 80/443 mở với VPS; với LAN thì máy chạy `host.mjs` phải bật và PC văn phòng mở được URL đó.
+3. **DNS** — A (hoặc AAAA) trỏ hai tên miền về IP máy chủ. Sau đó TLS: file `TLS_CERT` + `TLS_KEY`, hoặc Caddy/nginx làm HTTPS rồi để Node lắng nghe nội bộ.
+
+Các bước trên máy chủ, sau khi có miền + DNS + TLS:
+
+1. `git clone` kho này, `node build.mjs`. Sao chép `.env.host.example` thành `.env`. Tạo `FLEET_BRIDGE` bằng `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"` — cùng một giá trị cho cả hai app. Đặt `OFFICE_LOGIN_KEY` riêng, không trùng cầu. Không đưa `.env` vào Git, HTML, hay Zalo.
+2. Điền `RYO_OFFICE_ORIGIN` và `RYO_SHIPPER_ORIGIN` đúng URL HTTPS (không đường dẫn). `node --env-file=.env host.mjs` chạy cả hai cổng; hoặc hai tiến trình `RYO_APP=office` và `RYO_APP=shipper`.
+3. Văn phòng chỉ vào được sau `/dang-nhap`. Không tin header `oai-authenticated-user-id` do trình duyệt gửi. `/ma-nguon.zip` cùng nằm sau khóa chủ. Trang shipper mở công khai; mỗi người một mã cấp từ Điều phối.
+4. `host.mjs` thay origin giả `*.ryo.local` trong bản dựng bằng hai origin thật. Không sửa tay hostname Sites cũ. Lệnh văn phòng → shipper ký HMAC theo `FLEET_BRIDGE`.
+5. Thử với dữ liệu giả trước. Nhật ký điều phối nằm trong kho shipper, khóa `ryo/dispatch/v1/ledger.json`. Sao lưu cả `RYO_DATA_DIR`. CSV và gói mã nguồn không thay bản sao kho. Nếu còn sổ Sites cũ, kỹ thuật copy file ledger vào kho mới trước khi dùng thật. Cấp **mã shipper/quản lý mới**, không dùng mã bản thử.
+6. Web Push cần HTTPS đúng tên miền shipper (subject VAPID). HTTP LAN (`RYO_ALLOW_HTTP=1` trên `192.168.1.102`) chỉ để mở trình duyệt thử, không chuông nền.
+7. grok.bot / `server.mjs` / `npm start` là mẫu Grok Build, không phải sổ thật. `node local.mjs` vẫn là bản thử một máy.
+8. Hướng dẫn OpenAI và Facebook tại van-phong/source/KET-NOI.md dành cho máy chủ nội dung tùy chọn. ChatGPT Plus không bao gồm phí API. Zalo cá nhân và thông báo Ryo vẫn sao chép thủ công.
 
 Gói tải về dùng danh sách tệp trong van-phong/scripts/source-kit.mjs. Nếu bổ sung mô-đun mới, kiểm tra danh sách đó. Không thêm tệp môi trường thật, khóa, bản sao giao dịch hay thông tin khách vào gói.

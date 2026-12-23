@@ -148,7 +148,7 @@
         let result = await res.json().catch(()=>null)
         if(res.status===202 && typeof result?.bridge==='string'){
           direct=true
-          res=await fetch('https://shipper-ryo-giong-rieng.airysandpiper64.chatgpt.site/api/manage',{
+          res=await fetch('https://shipper.ryo.local/api/manage',{
             method:'POST',credentials:'omit',signal:controller.signal,redirect:'error',
             headers:{'Content-Type':'application/json','X-Ryo-Signature':result.bridge},body:JSON.stringify(body)
           })

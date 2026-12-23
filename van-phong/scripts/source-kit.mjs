@@ -10,6 +10,7 @@ export async function makeKit(files){
   // Explicit allowlists protect local .env, .ryo-demo, .git, caches and server data.
   const shipped=[
    '.gitignore','DOC-TRUOC.txt','HUONG-DAN.md','MO-THU.cmd','build.mjs','check.mjs','local.mjs','local.test.mjs',
+   'ryo-origins.mjs','host.mjs','host.test.mjs','.env.host.example','README.md',
    'ui-tests/package.json','ui-tests/operations.mjs','ui-tests/cashbook.mjs','ui-tests/commission.mjs','ui-tests/dispatch.mjs','ui-tests/team.mjs','ui-tests/offers.mjs','ui-tests/verify.cjs','ui-tests/alerts.mjs','ui-tests/release-race.mjs',
    ...['.openai/hosting.json','driver/index.html','driver/driver.js','driver/driver.css','driver/manager.html','driver/manager.js','driver/manager.css',
      'driver/alerts.js','driver/sw.js','driver/manifest.webmanifest','driver/driver-icon.svg','driver/icon-192.png','driver/icon-512.png',

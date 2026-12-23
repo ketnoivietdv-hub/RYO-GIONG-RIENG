@@ -6,4 +6,4 @@ for (const folder of ['shipper','van-phong']) {
  if(result.error)throw result.error
  if(result.status!==0)process.exit(1)
 }
-console.log('Đã chuẩn bị hai ứng dụng. Chạy node local.mjs để thử trên máy này.')
+console.log('Đã chuẩn bị hai ứng dụng. Chạy node local.mjs để thử; node host.mjs để host độc lập.')

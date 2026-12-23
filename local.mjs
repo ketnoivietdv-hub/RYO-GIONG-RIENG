@@ -231,7 +231,7 @@ function banner(which, sites, singlePort=false) {
 
 // Phạm vi riêng cho fetch của từng Worker. Không thay đổi fetch của Node.
 // Không dùng địa chỉ thật làm đích dự phòng khi có lỗi.
-async function localModule(filename,which,forward,sites,singlePort=false) {
+async function localModule(filename,which,forward,sites,{singlePort=false,demo=true}={}) {
   let code = readFileSync(filename,'utf8')
   const portal = singlePort ? sites.office : sites.driver
   for (const [label,replacement] of [['office',sites.office],['portal',portal]]) {
@@ -243,8 +243,11 @@ async function localModule(filename,which,forward,sites,singlePort=false) {
     let ryoLocalForward
     const fetch = (...args)=>ryoLocalForward(...args)
     const globalThis=Object.freeze({fetch}), self=globalThis
-    export function setupDemo(forward,notice) {
+    export function setupRuntime(forward) {
       ryoLocalForward=forward
+    }
+    export function setupDemo(forward,notice) {
+      setupRuntime(forward)
       files['index.html']=files['index.html'].replace('<body>','<body>'+notice)
         .replace(/href="tel:[^"]+"/g,'href="/local-only"')
       if(files['manager.html'])files['manager.html']=files['manager.html'].replace('<body>','<body>'+notice)
@@ -278,57 +281,77 @@ async function localModule(filename,which,forward,sites,singlePort=false) {
   let mod
   try { mod=await import(uri) }
   catch { throw Error('Không đọc được mô-đun '+which+'. Hãy dùng Node.js 22 trở lên và kiểm tra bản dựng.') }
-  mod.setupDemo(forward,banner(which,sites,singlePort))
+  if (demo) mod.setupDemo(forward,banner(which,sites,singlePort))
+  else mod.setupRuntime(forward)
   return mod.default
 }
 
 export async function createDemo({
   officeDir=join(here,'van-phong'), driverDir=join(here,'shipper'), dataDir=demoDataDir(),
-  sites=origins, hosted=false, singlePort=false
+  sites=origins, hosted=false, singlePort=false, demo=true, strictHost=false,
+  bridge=randomBytes(32).toString('hex'), apps=['office','driver'],
+  identifyOffice, beforeOffice, denyMessage='Chỉ dùng bản thử trên máy này.'
 }={}) {
-  const bridge=randomBytes(32).toString('hex')
+  if (typeof bridge!=='string' || bridge.length<32) throw Error('FLEET_BRIDGE cần ít nhất 32 ký tự.')
+  const loadOffice=apps.includes('office')
+  const loadDriver=apps.includes('driver')
   const driverEnv={BUCKET:localBucket(join(dataDir,'shipper')),FLEET_BRIDGE:bridge}
   const officeEnv={BUCKET:localBucket(join(dataDir,'van-phong')),FLEET_BRIDGE:bridge}
   const bundle=folder=>join(folder,'dist','server','index.js')
   const blocked=async()=>{throw Error('Bản thử không gửi yêu cầu ra mạng.')}
+  const realFetch=(...args)=>globalThis.fetch(...args)
   const driverHref = singlePort ? sites.office : sites.driver
-  const driver=await localModule(bundle(driverDir),'driver',blocked,sites,singlePort)
-  const office=await localModule(bundle(officeDir),'office',async (url,init)=>{
+  const moduleOpts={singlePort,demo}
+  const driver=loadDriver?await localModule(bundle(driverDir),'driver',demo?blocked:realFetch,sites,moduleOpts):null
+  const officeForward=async (url,init)=>{
     const target = typeof url==='string' ? url : url?.url
     let path=''
     try { path=new URL(target, sites.office).pathname } catch {}
-    if (init?.method!=='POST' || (target!==driverHref+'/api/manage' && path!=='/api/manage' && path!=='/shipper/api/manage')) return blocked()
-    return driver.fetch(new Request(url,init),driverEnv)
-  },sites,singlePort)
+    const toManage=init?.method==='POST' && (target===driverHref+'/api/manage' || path==='/api/manage' || path==='/shipper/api/manage')
+    if (toManage && driver) return driver.fetch(new Request(url,init),driverEnv)
+    if (demo) return blocked()
+    return realFetch(url,init)
+  }
+  const office=loadOffice?await localModule(bundle(officeDir),'office',officeForward,sites,moduleOpts):null
+  const forbid=()=>reject(403,denyMessage)
 
-  // Chỉ thêm danh tính thử sau khi kiểm tra địa chỉ máy gửi, Host, Origin và cách gọi API.
+  // Chỉ thêm danh tính sau khi kiểm tra địa chỉ máy gửi, Host, Origin và cách gọi API.
   return async function handle(which,{remoteAddress,method='GET',path='/',headers,body}) {
-    if (!Object.hasOwn(sites,which) || !allowedRemote(remoteAddress, hosted)) return deny()
+    if (!Object.hasOwn(sites,which) || (which==='office'&&!office) || (which==='driver'&&!driver) || !allowedRemote(remoteAddress, hosted)) return forbid()
     const incoming=new Headers(headers)
     const host=incoming.get('host')
-    if (!host || (!hosted && !hostAllowed(host,which,remoteAddress,sites)) || !/^\/(?![\/\\])/.test(path) || /[\x00-\x20\\#]/.test(path)) return deny()
+    const checkHost=strictHost || !hosted
+    if (!host || (checkHost && !hostAllowed(host,which,remoteAddress,sites)) || !/^\/(?![\/\\])/.test(path) || /[\x00-\x20\\#]/.test(path)) return forbid()
     const origin=requestOrigin(incoming,which,sites,hosted)
-    if (!origin) return deny()
+    if (!origin) return forbid()
     let url
-    try { url=new URL(path,origin) } catch { return deny() }
-    if (url.origin!==origin || !['GET','HEAD','POST','PUT'].includes(method)) return deny()
+    try { url=new URL(path,origin) } catch { return forbid() }
+    if (url.origin!==origin || !['GET','HEAD','POST','PUT'].includes(method)) return forbid()
     const site=incoming.get('sec-fetch-site')
     const from=incoming.get('origin')
     const api=url.pathname.startsWith('/api/') || url.pathname==='/files.json'
     const write=method==='POST'||method==='PUT'
     if ((from!==null && from!==origin) || (write && from!==origin) ||
         site==='cross-site' || (api && site!==null && site!=='same-origin') ||
-        (hosted && write && site!=='same-origin')) return deny()
-    if (url.pathname==='/api/manage' || (write && !api)) return deny()
-    if (url.pathname==='/api/office' && incoming.get('x-ryo-sync')!=='1') return deny()
+        (hosted && write && site!=='same-origin')) return forbid()
+    if (url.pathname==='/api/manage' || (write && !api && url.pathname!=='/dang-nhap' && url.pathname!=='/dang-xuat')) return forbid()
+    if (url.pathname==='/api/office' && incoming.get('x-ryo-sync')!=='1') return forbid()
     if (url.pathname==='/local-only') return new Response('Liên kết ngoài đã tắt trong bản chạy thử. Hãy quay lại trang trước.',{headers:{'Content-Type':'text/plain; charset=utf-8'}})
     if (body?.length>maxBody) return reject(413,'Dữ liệu quá lớn.')
+    if (which==='office' && beforeOffice) {
+      const early=await beforeOffice({path:url.pathname,method,incoming,url,origin,body})
+      if (early instanceof Response) return early
+    }
     const clean=new Headers()
     for (const key of ['content-type','x-ryo-dispatch','x-ryo-sync','x-ryo-share','origin','sec-fetch-site']) {
       if (incoming.has(key)) clean.set(key,incoming.get(key))
     }
     if (which==='office') {
-      if (hosted) {
+      if (identifyOffice) {
+        const id=await identifyOffice(incoming,{url,method,api})
+        if (id instanceof Response) return id
+        if (id) clean.set('oai-authenticated-user-id', id)
+      } else if (hosted) {
         const identity = await getIdentity(incoming)
         if (identity.verified) clean.set('oai-authenticated-user-id', identity.sub)
         else if (api) {
@@ -354,7 +377,7 @@ export async function createDemo({
     if (out.has('location')) {
       const redirect=new URL(out.get('location'),url)
       const allowed=new Set([...Object.values(sites).map(s=>new URL(s).origin), origin])
-      if (!allowed.has(redirect.origin)) return deny()
+      if (!allowed.has(redirect.origin)) return forbid()
     }
     if (out.get('content-type')?.startsWith('text/html')) {
       const connect = singlePort ? "'self'" : "'self' "+driverHref
@@ -364,7 +387,7 @@ export async function createDemo({
   }
 }
 
-function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
+export function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
   return async (req,res)=>{
     try {
       const h=req.headersDistinct || {

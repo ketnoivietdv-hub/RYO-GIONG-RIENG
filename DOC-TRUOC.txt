@@ -52,6 +52,12 @@ node --version
 node check.mjs
 node local.mjs
 
+HOST ĐỘC LẬP (sau khi có tên miền + máy chủ + DNS)
+Không dùng ChatGPT Sites. Sao chép .env.host.example thành .env, điền FLEET_BRIDGE,
+OFFICE_LOGIN_KEY và hai origin HTTPS, rồi node --env-file=.env host.mjs.
+PC văn phòng mở URL miền văn phòng, không phải 127.0.0.1. grok.bot chỉ là mẫu.
+Xem mục Triển khai thật trong HUONG-DAN.md. Agent không mua miền hay VPS hộ.
+
 BÀN GIAO CHO KỸ THUẬT
 Xem HUONG-DAN.md để biết cấu trúc, cách dựng và triển khai. Các tệp chính nằm trong
 van-phong/ và shipper/. Gói không có mật khẩu, khóa thật, mã đăng nhập, dữ liệu của

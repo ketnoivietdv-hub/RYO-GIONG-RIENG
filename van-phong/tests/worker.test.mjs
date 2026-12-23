@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import worker from '../dist/server/index.js'
 import {readFileSync as read} from 'node:fs'
 import {createHmac} from 'node:crypto'
-const host='https://van-phong-ryo-giong-rieng.airysandpiper64.chatgpt.site'
+const host='https://van-phong.ryo.local'
 const env={FLEET_BRIDGE:crypto.randomUUID()}
 const request=(path,options={})=>worker.fetch(new Request(host+path,options),env)
 const body=JSON.stringify({action:'list'})

@@ -1,5 +1,5 @@
-const office='https://van-phong-ryo-giong-rieng.airysandpiper64.chatgpt.site'
-const portal='https://shipper-ryo-giong-rieng.airysandpiper64.chatgpt.site'
+const office='https://van-phong.ryo.local'
+const portal='https://shipper.ryo.local'
 const bytes = new TextEncoder()
 const jsonHeaders={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'}
 const send=(data,status=200,headers={})=>Response.json(data,{status,headers:{...jsonHeaders,...headers}})
