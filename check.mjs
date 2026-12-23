@@ -7,7 +7,7 @@ function run(dir,...args){
  if(r.error)throw r.error
  if(r.status!==0)process.exit(1)
 }
-run('.','--test','local.test.mjs')
+run('.','--test','local.test.mjs','host.test.mjs')
 run('van-phong','--test','tests/sync.test.mjs','tests/worker.test.mjs','source/server.test.mjs')
 run('shipper','--test','worker/engine.test.mjs','worker/operations.test.mjs','worker/offers.test.mjs','worker/fees.test.mjs','worker/pricing.test.mjs','worker/priority.test.mjs','worker/webpush.test.mjs','tests/alerts.test.mjs','tests/access.test.mjs')
 run('van-phong','dist/commission-export.js')

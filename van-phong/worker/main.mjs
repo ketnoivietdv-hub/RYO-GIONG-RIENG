@@ -37,7 +37,7 @@ function sourceDownload(req){
   })
   return new Response(new Blob(parts,{type:'application/zip'}),{headers})
 }
-// The entire office, ZIP included, is behind the owner-only Sites gateway.
+// The entire office, ZIP included, is behind the owner-only login gateway.
 export default {async fetch(request,env) {
   const path=new URL(request.url).pathname
   if(path==='/ma-nguon.zip')return sourceDownload(request)

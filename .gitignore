@@ -1,4 +1,5 @@
 .ryo-demo/
+.ryo-data/
 .env
 .env.local
 node_modules/

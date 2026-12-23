@@ -601,7 +601,7 @@ async function act(action){
  case 'restoreConfirm':if(pendingRestore){await installOfficeCopy(pendingRestore);pendingRestore=null;clearCloudRevision();render();savedToast('Đã khôi phục bản sao.')}break
  }
 }
-const onlineFleet='<section class="card pad stack"><h2>Điều hành shipper</h2><p>Chấm công và giao đơn cần kết nối với văn phòng trực tuyến. Dữ liệu về shipper và tiền công không được chép vào gói tải về.</p><div><a class="btn primary" href="https://van-phong-ryo-giong-rieng.airysandpiper64.chatgpt.site/#fleet" target="_blank" rel="noopener noreferrer">Mở điều hành trực tuyến</a></div></section>'
+const onlineFleet='<section class="card pad stack"><h2>Điều hành shipper</h2><p>Chấm công và giao đơn cần kết nối với văn phòng trực tuyến. Dữ liệu về shipper và tiền công không được chép vào gói tải về.</p><div><a class="btn primary" href="https://van-phong.ryo.local/#fleet" target="_blank" rel="noopener noreferrer">Mở điều hành trực tuyến</a></div></section>'
 function render(){
  closeModal();document.body.classList.remove('menu')
  nav()

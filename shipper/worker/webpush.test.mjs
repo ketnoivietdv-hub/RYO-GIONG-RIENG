@@ -53,7 +53,7 @@ function checkAuthorization(header,endpoint,vapid) {
   const auth = JSON.parse(decode(claims))
   const now = Math.floor(Date.now()/1000)
   assert.equal(auth.aud,new URL(endpoint).origin)
-  assert.equal(auth.sub,'https://shipper-ryo-giong-rieng.airysandpiper64.chatgpt.site/')
+  assert.equal(auth.sub,'https://shipper.ryo.local/')
   assert.ok(auth.exp>now && auth.exp<=now+86400)
 }
 

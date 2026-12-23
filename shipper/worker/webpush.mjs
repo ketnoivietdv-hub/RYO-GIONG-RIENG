@@ -3,7 +3,7 @@
 const utf8 = new TextEncoder()
 const curve = {name:'ECDH', namedCurve:'P-256'}
 const signing = {name:'ECDSA', namedCurve:'P-256'}
-const subject = 'https://shipper-ryo-giong-rieng.airysandpiper64.chatgpt.site/'
+const subject = 'https://shipper.ryo.local/'
 const base64url = bytes => btoa(String.fromCharCode(...bytes))
   .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 function decodeKey(text, size) {

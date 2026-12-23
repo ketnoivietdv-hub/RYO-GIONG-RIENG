@@ -9,6 +9,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node local.mjs",
-    "test": "node --test local.test.mjs"
+    "host": "node host.mjs",
+    "test": "node --test local.test.mjs host.test.mjs"
   }
 }
