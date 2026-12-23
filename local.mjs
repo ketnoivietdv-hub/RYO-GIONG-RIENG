@@ -70,15 +70,20 @@ function acceptedOrigins(which, host, sites) {
   }
   return allowed
 }
+function headerOrigin(value) {
+  if (typeof value!=='string' || !value || value==='null') return null
+  try { return new URL(value).origin } catch { return null }
+}
 function requestOrigin(incoming, which, sites, hosted) {
   const from = incoming.get('origin')
   if (from && from!=='null') {
     try {
       const origin = new URL(from).origin
-      if (hosted && origin!==sites[which==='office'?'driver':'office']) return origin
+      const other = sites[which==='office'?'driver':'office']
       if (acceptedOrigins(which, incoming.get('host'), sites).has(origin)) return origin
+      if (hosted && origin===other) return origin
     } catch {}
-    return null
+    if (!hosted) return null
   }
   const host = incoming.get('host')
   if (hosted && host) {
@@ -328,12 +333,20 @@ export async function createDemo({
     try { url=new URL(path,origin) } catch { return forbid() }
     if (url.origin!==origin || !['GET','HEAD','POST','PUT'].includes(method)) return forbid()
     const site=incoming.get('sec-fetch-site')
-    const from=incoming.get('origin')
+    const from=headerOrigin(incoming.get('origin'))
     const api=url.pathname.startsWith('/api/') || url.pathname==='/files.json'
     const write=method==='POST'||method==='PUT'
-    if ((from!==null && from!==origin) || (write && from!==origin) ||
-        site==='cross-site' || (api && site!==null && site!=='same-origin') ||
-        (hosted && write && site!=='same-origin')) return forbid()
+    const loginForm=write && (url.pathname==='/dang-nhap' || url.pathname==='/dang-xuat')
+    // GET/HEAD document (Cốc Cốc mở từ Zalo/chat: sec-fetch-site=cross-site) được xem trang.
+    // Form POST /dang-nhap: Cốc Cốc có thể thiếu Origin hoặc Sec-Fetch-Site; Host đã khớp.
+    // CSRF Origin + Fetch Site vẫn chặn API và POST khác.
+    if (write || api) {
+      if (loginForm) {
+        if (from && from!==origin) return forbid()
+      } else if ((from!==null && from!==origin) || (write && from!==origin) ||
+          site==='cross-site' || (api && site!==null && site!=='same-origin') ||
+          (hosted && write && site!=='same-origin')) return forbid()
+    }
     if (url.pathname==='/api/manage' || (write && !api && url.pathname!=='/dang-nhap' && url.pathname!=='/dang-xuat')) return forbid()
     if (url.pathname==='/api/office' && incoming.get('x-ryo-sync')!=='1') return forbid()
     if (url.pathname==='/local-only') return new Response('Liên kết ngoài đã tắt trong bản chạy thử. Hãy quay lại trang trước.',{headers:{'Content-Type':'text/plain; charset=utf-8'}})
@@ -395,7 +408,8 @@ export function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
         origin:req.headers?.origin ? [req.headers.origin] : [],
         'sec-fetch-site':req.headers?.['sec-fetch-site'] ? [req.headers['sec-fetch-site']] : []
       }
-      if (h.host?.length!==1 || h.origin?.length>1 || h['sec-fetch-site']?.length>1) {
+      const same=(list)=>!list || list.length<=1 || list.every(v=>v===list[0])
+      if (h.host?.length!==1 || !same(h.origin) || !same(h['sec-fetch-site'])) {
         res.writeHead(403).end()
         return
       }
