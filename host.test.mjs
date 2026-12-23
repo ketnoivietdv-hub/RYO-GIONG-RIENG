@@ -141,6 +141,21 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
   const form = await request('office', '/dang-nhap')
   assert.equal(form.status, 200)
   assert.match(await form.text(), /Khóa chủ/)
+  for (const headers of [
+    {'sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','accept':'text/html'},
+    {origin:'null','sec-fetch-site':'cross-site','accept':'text/html'},
+    {origin:'https://chat.zalo.me','sec-fetch-site':'cross-site','accept':'text/html'}
+  ]) {
+    const opened = await request('office', '/dang-nhap', {headers})
+    assert.equal(opened.status, 200)
+    assert.match(await opened.text(), /Khóa chủ/)
+    assert.equal(opened.headers.get('content-type'), 'text/html; charset=utf-8')
+  }
+  assert.equal((await request('office', '/dang-nhap', {
+    method: 'POST',
+    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'cross-site'},
+    body: Buffer.from('mat_khau='+encodeURIComponent(loginKey))
+  })).status, 403)
   const wrong = await request('office', '/dang-nhap', {
     method: 'POST',
     headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},

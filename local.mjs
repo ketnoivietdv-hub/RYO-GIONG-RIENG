@@ -75,10 +75,11 @@ function requestOrigin(incoming, which, sites, hosted) {
   if (from && from!=='null') {
     try {
       const origin = new URL(from).origin
-      if (hosted && origin!==sites[which==='office'?'driver':'office']) return origin
+      const other = sites[which==='office'?'driver':'office']
       if (acceptedOrigins(which, incoming.get('host'), sites).has(origin)) return origin
+      if (hosted && origin===other) return origin
     } catch {}
-    return null
+    if (!hosted) return null
   }
   const host = incoming.get('host')
   if (hosted && host) {
@@ -331,9 +332,13 @@ export async function createDemo({
     const from=incoming.get('origin')
     const api=url.pathname.startsWith('/api/') || url.pathname==='/files.json'
     const write=method==='POST'||method==='PUT'
-    if ((from!==null && from!==origin) || (write && from!==origin) ||
-        site==='cross-site' || (api && site!==null && site!=='same-origin') ||
-        (hosted && write && site!=='same-origin')) return forbid()
+    // GET/HEAD document (Cốc Cốc mở từ Zalo/chat: sec-fetch-site=cross-site) được xem trang.
+    // CSRF Origin + Fetch Site chỉ áp cho ghi và API.
+    if (write || api) {
+      if ((from!==null && from!==origin) || (write && from!==origin) ||
+          site==='cross-site' || (api && site!==null && site!=='same-origin') ||
+          (hosted && write && site!=='same-origin')) return forbid()
+    }
     if (url.pathname==='/api/manage' || (write && !api && url.pathname!=='/dang-nhap' && url.pathname!=='/dang-xuat')) return forbid()
     if (url.pathname==='/api/office' && incoming.get('x-ryo-sync')!=='1') return forbid()
     if (url.pathname==='/local-only') return new Response('Liên kết ngoài đã tắt trong bản chạy thử. Hãy quay lại trang trước.',{headers:{'Content-Type':'text/plain; charset=utf-8'}})
