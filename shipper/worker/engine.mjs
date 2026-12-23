@@ -555,8 +555,8 @@ function availableFor(o,driver,ledger,now) {
     (!priorityDeadline(o,now) || o.priorityIds.includes(driver.id))
 }
 function offerCard(o,now) {
-  const {id,ref,from,to,fare,created,expires,state}=o
-  return {id,ref,from,to,fare,...feeFields(o),created,expires,state,priorityUntil:priorityDeadline(o,now)}
+  const {id,ref,from,to,contents='',fare,created,expires,state}=o
+  return {id,ref,from,to,contents,fare,...feeFields(o),created,expires,state,priorityUntil:priorityDeadline(o,now)}
 }
 function offerRecord(o,now) {
   const {teamId,teamName,createdBy,details,senderPhone='',receiverPhone='',driverId,driverName,taken,closed,closedBy}=o
@@ -608,6 +608,12 @@ function contactPhone(raw,label){
   if(!/^\d{8,15}$/.test(digits))fail(400,'Nhập '+label+' gồm 8 đến 15 chữ số.')
   return digits
 }
+function goodsText(raw){
+  const text=requiredText(raw,200,'Nội dung cần mua',true).normalize('NFC')
+  if(text && (text.replace(/[^0-9]/g,'').length>=8 || /https?:|www\.|@/i.test(text)))
+    fail(400,'Không ghi số điện thoại, email hoặc đường dẫn vào nội dung cần mua.')
+  return text
+}
 function chosenCourier(body){
   const id=body.driverId
   if(id==null||id==='')return null
@@ -640,12 +646,13 @@ function postOffer(ledger,body,now,manager){
   const from=routeArea(body.from,'Khu vực lấy hàng'), to=routeArea(body.to,'Khu vực giao hàng')
   const senderPhone=contactPhone(body.senderPhone,'SĐT người gửi')
   const receiverPhone=contactPhone(body.receiverPhone,'SĐT người nhận')
+  const contents=goodsText(body.contents)
   const details=requiredText(body.details,300,'Ghi chú riêng',true)
   const id=crypto.randomUUID()
   let ref
   do{ref='NG-'+freshCode().slice(0,8)}while(ledger.offers.some(o=>o.ref===ref))
   const o={id,ref,requestId:body.requestId,authorTeam,teamId,teamName:team?.name||null,
-    createdBy:manager?.name||'Văn phòng',from,to,senderPhone,receiverPhone,details,fare,...fee,created:now,expires:now+minutes*60000,
+    createdBy:manager?.name||'Văn phòng',from,to,contents,senderPhone,receiverPhone,details,fare,...fee,created:now,expires:now+minutes*60000,
     prioritySeconds:chosenId?0:prioritySeconds,priorityUntil:null,priorityIds:[],
     state:'open',driverId:null,driverName:null,taken:null,closed:null,closedBy:null}
   const eligible=ledger.drivers.filter(d=>inOfferScope(o,d,ledger))
@@ -675,7 +682,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   }
   if(manager||courier){
     const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),
-      ...(action==='offerPost'?['requestId','from','to','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds','driverId']:['offerId'])])
+      ...(action==='offerPost'?['requestId','from','to','contents','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds','driverId']:['offerId'])])
     if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu vượt quá phạm vi được cấp.')
   }
   if(courier&&courier.version!==body.version)conflict()

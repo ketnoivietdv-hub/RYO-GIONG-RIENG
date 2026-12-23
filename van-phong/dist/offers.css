@@ -38,6 +38,9 @@
 .of-route>div:first-child:after{content:"";position:absolute;left:6px;top:18px;bottom:-14px;border-left:1px dashed #9eaebd}
 .of-route strong{font-size:1rem;min-width:0}
 .of-route small{font-size:.83rem}
+.of-goods{display:grid;gap:3px;padding:10px 12px;background:#eef7f3;border-radius:12px;overflow-wrap:anywhere}
+.of-goods small{font-size:.8rem;color:#586879}
+.of-goods strong{font-size:.98rem;font-weight:650;white-space:pre-wrap}
 .of-phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:10px 12px;background:#f4f7fa;border-radius:12px}
 .of-phones>div{display:grid;gap:2px;min-width:0}
 .of-phones small{font-size:.8rem;color:#586879}
@@ -48,7 +51,8 @@
 .of-price>div+div{border-left:1px solid #dce6ec;padding-left:14px}
 .of-price small{font-size:.8rem;color:#586879}
 .of-price b{font-size:.95rem;color:#24394c}
-#of-form .field input,#of-form .field select{min-width:0;width:100%;max-width:100%}
+#of-form .field input,#of-form .field select,#of-form .field textarea{min-width:0;width:100%;max-width:100%}
+#of-form .field textarea{min-height:4.4em;resize:vertical}
 #of-form .of-entry{display:grid;gap:6px}
 #of-form .of-entry p{line-height:1.6}
 #of-form #offer-eligible{background:var(--mint);color:#006850;border-radius:10px;padding:10px 13px;font-size:.91rem;margin-top:-7px}
@@ -67,7 +71,7 @@
   #of-board .of-ready b{font-size:1.4rem}
   #of-board .of-ready span{line-height:1.4}
   #of-board .btn,#of-form .btn,#of-check .btn{font-size:.83rem;padding:8px 11px;min-height:39px}
-  #of-board .fl-search input,#of-form .field input,#of-form .field select{font-size:1rem}
+  #of-board .fl-search input,#of-form .field input,#of-form .field select,#of-form .field textarea{font-size:1rem}
   #of-form .fields{grid-template-columns:minmax(0,1fr)}
   #of-board .of-card{padding:16px;gap:13px}
   .of-price{gap:9px;padding:11px}

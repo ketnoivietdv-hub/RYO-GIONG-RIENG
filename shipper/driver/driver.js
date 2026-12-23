@@ -296,6 +296,7 @@
       ?'<div class="offer-priority"><b>Ưu tiên nhận đơn</b><span data-priority-until="'+o.priorityUntil+'"></span></div>':''
     return priority+'<div class="offer-meta"><b>'+escape(o.ref)+'</b>'+deadline+'</div>'+
       '<dl class="itinerary"><dt>Lấy</dt><dd>'+escape(o.from)+'</dd><dt>Giao</dt><dd>'+escape(o.to)+'</dd></dl>'+
+      (o.contents?'<div class="offer-contents"><small>Cần mua</small><p>'+escape(o.contents)+'</p></div>':'')+
       '<div class="offer-price"><div>Khách trả bạn<b>'+fare(o)+'</b></div><div>Phí nộp Ryo<b>'+rate(o)+'</b></div>'+netRow+'</div>'
   }
   function contactLinks(o){
@@ -378,7 +379,7 @@
       (net==null?'':'\nBạn thực nhận '+money(net)+'.')+(net<0?' Phí cao hơn cước. Hãy kiểm tra lại với điều phối.':'')
     if(action==='offerFinish')return ['Đã giao xong đơn '+o.ref+'?','Xác nhận để cộng 1 đơn ngoài hôm nay. '+fee,'Hoàn tất']
     const price=money(o.fare)?'Khách trả bạn '+fare(o)+'.':'Chưa có giá khách trả.'
-    return ['Nhận đơn '+o.ref+'?',o.from+' → '+o.to+'\n'+price+' '+fee+
+    return ['Nhận đơn '+o.ref+'?',o.from+' → '+o.to+(o.contents?'\nCần mua: '+o.contents:'')+'\n'+price+' '+fee+
       ($('ref').value.trim()?'\nMã đơn Ryo đang nhập sẽ được xóa nếu nhận thành công.':''),'Nhận đơn']
   }
   function offerAction(action,o){
