@@ -151,10 +151,22 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
     assert.match(await opened.text(), /Khóa chủ/)
     assert.equal(opened.headers.get('content-type'), 'text/html; charset=utf-8')
   }
+  const formBody = Buffer.from('mat_khau='+encodeURIComponent(loginKey))
+  const formType = {'content-type': 'application/x-www-form-urlencoded'}
+  for (const headers of [
+    formType,
+    {...formType, origin: sites.office+'/'},
+    {...formType, origin: sites.office, 'sec-fetch-site': 'none'},
+    {...formType, origin: sites.office, 'sec-fetch-site': 'cross-site'}
+  ]) {
+    const posted = await request('office', '/dang-nhap', {method: 'POST', headers, body: formBody})
+    assert.equal(posted.status, 302, JSON.stringify(headers))
+    assert.equal(new URL(posted.headers.get('location')).hash, '#fleet')
+  }
   assert.equal((await request('office', '/dang-nhap', {
     method: 'POST',
-    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'cross-site'},
-    body: Buffer.from('mat_khau='+encodeURIComponent(loginKey))
+    headers: {origin: 'https://chat.zalo.me', 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'cross-site'},
+    body: formBody
   })).status, 403)
   const wrong = await request('office', '/dang-nhap', {
     method: 'POST',

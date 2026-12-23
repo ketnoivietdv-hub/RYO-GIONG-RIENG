@@ -141,9 +141,9 @@ export function officeAuth({bridge, loginKey, origin}) {
         return html(200, loginPage())
       }
       if (method === 'POST') {
-        if (tooSoon(remote)) return html(429, loginPage('Thử lại sau một lát.'))
         const got = keyDigest(readPassword(body))
         if (got.length !== expected.length || !timingSafeEqual(got, expected)) {
+          if (tooSoon(remote)) return html(429, loginPage('Thử lại sau một lát.'))
           return html(401, loginPage('Khóa chưa đúng.'))
         }
         return html(302, '', {Location: origin+'/#fleet', 'Set-Cookie': cookieHeader(signSession(bridge), origin)})
@@ -212,7 +212,9 @@ function listen(server, port, bindHost) {
 
 function attachRemote(handler) {
   return (req, res) => {
-    req.headers = {...req.headers, 'x-ryo-remote': req.socket.remoteAddress || ''}
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
+    const real = String(req.headers['x-real-ip'] || '').trim()
+    req.headers = {...req.headers, 'x-ryo-remote': forwarded || real || req.socket.remoteAddress || ''}
     return handler(req, res)
   }
 }

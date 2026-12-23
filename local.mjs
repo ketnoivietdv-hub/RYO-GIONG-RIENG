@@ -70,6 +70,10 @@ function acceptedOrigins(which, host, sites) {
   }
   return allowed
 }
+function headerOrigin(value) {
+  if (typeof value!=='string' || !value || value==='null') return null
+  try { return new URL(value).origin } catch { return null }
+}
 function requestOrigin(incoming, which, sites, hosted) {
   const from = incoming.get('origin')
   if (from && from!=='null') {
@@ -329,13 +333,17 @@ export async function createDemo({
     try { url=new URL(path,origin) } catch { return forbid() }
     if (url.origin!==origin || !['GET','HEAD','POST','PUT'].includes(method)) return forbid()
     const site=incoming.get('sec-fetch-site')
-    const from=incoming.get('origin')
+    const from=headerOrigin(incoming.get('origin'))
     const api=url.pathname.startsWith('/api/') || url.pathname==='/files.json'
     const write=method==='POST'||method==='PUT'
+    const loginForm=write && (url.pathname==='/dang-nhap' || url.pathname==='/dang-xuat')
     // GET/HEAD document (Cốc Cốc mở từ Zalo/chat: sec-fetch-site=cross-site) được xem trang.
-    // CSRF Origin + Fetch Site chỉ áp cho ghi và API.
+    // Form POST /dang-nhap: Cốc Cốc có thể thiếu Origin hoặc Sec-Fetch-Site; Host đã khớp.
+    // CSRF Origin + Fetch Site vẫn chặn API và POST khác.
     if (write || api) {
-      if ((from!==null && from!==origin) || (write && from!==origin) ||
+      if (loginForm) {
+        if (from && from!==origin) return forbid()
+      } else if ((from!==null && from!==origin) || (write && from!==origin) ||
           site==='cross-site' || (api && site!==null && site!=='same-origin') ||
           (hosted && write && site!=='same-origin')) return forbid()
     }
@@ -400,7 +408,8 @@ export function httpHandler(which,handle,{hosted=false,singlePort=false}={}) {
         origin:req.headers?.origin ? [req.headers.origin] : [],
         'sec-fetch-site':req.headers?.['sec-fetch-site'] ? [req.headers['sec-fetch-site']] : []
       }
-      if (h.host?.length!==1 || h.origin?.length>1 || h['sec-fetch-site']?.length>1) {
+      const same=(list)=>!list || list.length<=1 || list.every(v=>v===list[0])
+      if (h.host?.length!==1 || !same(h.origin) || !same(h['sec-fetch-site'])) {
         res.writeHead(403).end()
         return
       }
