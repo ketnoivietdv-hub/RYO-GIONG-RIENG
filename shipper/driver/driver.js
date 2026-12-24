@@ -2,7 +2,7 @@
   'use strict'
   const $ = id => document.getElementById(id)
   const sessionKey = 'ryo-driver-session'
-  const labels = {off:'Đã kết thúc ca',free:'Rảnh · Sẵn sàng nhận đơn',ryo:'Đang giao Ryo',outside:'Đang đi đơn ngoài',break:'Đang nghỉ ngắn'}
+  const labels = {off:'Ngoài ca',free:'Rảnh',ryo:'Đang giao Ryo',outside:'Đi đơn ngoài',break:'Nghỉ'}
   const codes = /^[A-Z0-9]{26}$/
   const references = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/
   let me = null, token = '', pending = null, request = null, ask = null, unsure = false, timer
@@ -428,18 +428,10 @@
     $('synced').textContent='Cập nhật '+time(result.now)+' · giờ VN'
     $('activeOrder').hidden=!active
     $('activeRef').textContent=active?me.active.ref:''
-    $('actionTitle').textContent=active?'Đơn đang giao':off?'Bắt đầu ca':'Trong ca'
-    $('instruction').textContent=active?'Chỉ hoàn tất khi đã giao xong. Hủy thì gọi điều phối.':({
-      off:'Bấm Vào ca khi sẵn sàng nhận đơn.',
-      free:'Đơn tự tìm: bấm lúc đi. Về thì Rảnh và báo số đơn.',
-      ryo:'Đang bận không mã. Bấm Rảnh khi nhận được chuyến mới.',
-      outside:'Về thì bấm Rảnh và báo số đơn chuyến này.',
-      break:'Bấm Rảnh khi quay lại làm.'
-    })[s]
     $('done').hidden=!active
     $('job').hidden=active||s!=='free'
     $('free').hidden=active||s==='free'
-    $('free').querySelector('span').textContent=off?'Vào ca và nhận đơn':s==='outside'?'Rảnh · Xác nhận số đơn':'Rảnh · Sẵn sàng nhận đơn'
+    $('free').querySelector('span').textContent=off?'Vào ca':'Rảnh'
     for(const key of ['outside','break','off'])$(key).hidden=active||off||s===key
     const arrived=drawOffers(result)
     if(panel!=='work'&&result.book){

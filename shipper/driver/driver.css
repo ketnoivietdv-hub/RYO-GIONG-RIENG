@@ -38,8 +38,10 @@ input{width:100%;min-width:0;border-radius:12px;border:1px solid #b6ccc5;min-hei
 input:focus{border-color:var(--mint)}
 input::placeholder{color:#758883}
 #paste{padding:0 6px}
-#key-note,#ref-note{margin-top:8px}
+#key-note{margin-top:8px}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .action{display:flex;width:100%;min-height:52px;border-radius:14px;background:#f4faf8;border:1px solid var(--line);font-weight:650;padding:10px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+.controls>.action,.controls .modes .action,#take,#done,#free,#outside,#break,#off{min-height:62px;font-size:1.12rem;font-weight:750;padding:14px 12px}
 .action.main{background:#007a61;border:1px solid transparent;color:white;box-shadow:0 2px 4px #0a80601a}
 .action.main:hover{background:#036950}
 .action.end{color:#964231;background:#fff9f8;border-color:#f0deda}
@@ -67,8 +69,9 @@ footer p{justify-content:center;gap:6px;color:var(--soft);line-height:1.42;font-
 #instruction:empty{display:none}
 #activeOrder{padding:13px 16px;border-radius:14px;background:#ebf5f1;display:flex;gap:10px;justify-content:space-between}
 #activeRef{overflow-wrap:anywhere}
-.controls>.action,#job,.modes,#take{margin-top:13px}
+.controls>.action,#job,.modes,#take{margin-top:12px}
 .modes{display:flex;gap:10px}
+.modes .action{width:100%}
 .modes:not(:has(button:not([hidden]))){display:none}
 .warning p{color:#764416}
 dialog{width:min(430px,calc(100% - 32px));max-width:none;max-height:88vh;max-height:88dvh;border:0;border-radius:22px;padding:22px;color:var(--dark);box-shadow:0 12px 48px #0b322730}

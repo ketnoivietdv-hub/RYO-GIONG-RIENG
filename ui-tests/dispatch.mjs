@@ -45,7 +45,7 @@ function environment(admin){
  w.URL.revokeObjectURL=u=>urls.delete(u)
  w.HTMLAnchorElement.prototype.click=function(){if(this.download)downloads.push({name:this.download,blob:urls.get(this.href)});else w.HTMLElement.prototype.click.call(this)}
  for(const script of doc.scripts){
-  const src=script.getAttribute('src')
+  const src=script.getAttribute('src').split('?')[0]
   runInContext(readFileSync(base+src,'utf8'),ctx,{filename:src})
  }
  const find=s=>{const el=($('dialog[open]')||doc).querySelector(s);assert(el,'Missing control '+s);return el}
@@ -68,6 +68,12 @@ async function test(){
  a.fill('#fl-count',2);await f('saveStatus');assert.equal((await driverState()).outside[0].count,2);assert.equal((await driverState()).status,'free')
  console.log('Office add, code copy, ready → outside → 2 trips, count validation OK')
  await dc('paste');await dc('enter');assert.equal(d.$('#driverName').textContent,'Nam thử');assert.equal(d.$('#outsideCount').textContent,'2')
+ assert(!d.w.document.body.textContent.includes('Đổi trạng thái'))
+ assert(!d.w.document.body.textContent.includes('Đơn tự tìm'))
+ assert(!d.w.document.body.textContent.includes('Đơn ngoài chờ nhận'))
+ assert(d.$('#outside').textContent.includes('Đi đơn ngoài'))
+ assert(d.$('#break').textContent.includes('Nghỉ'))
+ assert(d.$('#off').textContent.includes('Kết thúc ca'))
  await dc('outside');assert.equal(d.$('#board').dataset.mode,'outside');await dc('free');assert(d.$('#review').open)
  d.fill('#tripCount','31');assert(d.$('#confirm').disabled);d.fill('#tripCount','1');await dc('plus');assert.equal(d.$('#tripCount').value,'2');await dc('confirm')
  assert.equal(d.$('#outsideCount').textContent,'4');assert.equal((await driverState()).outside[1].count,2)
