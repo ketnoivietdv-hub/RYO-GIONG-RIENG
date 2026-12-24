@@ -58,7 +58,7 @@ Tệp sinh tự động không đóng kèm để tránh trùng lặp. Chỉnh t�
 5. Chủ xem người nhận tại Tạo đơn. Đơn đã nhận tiếp tục giao ngay cả khi qua hạn chờ. Shipper bấm **Hoàn tất** để trở lại Rảnh. Một đơn được ghi vào Đơn ngoài, tính hoa hồng theo cấu hình tại thời điểm hoàn tất. Không cần nhập lại số đơn. Nếu chọn tính phí sau, chủ vào Đơn ngoài đặt mức phí. Sau khi nhận tiền mới ghi đã thu. CSV chứa mã đơn, người phát và cước khách trả.
 6. Hết hạn, thu hồi trước khi nhận hoặc hủy khi đang giao đều không tính phí. Trao đổi trước khi hủy để tránh giao trùng. Muốn phát lại, bấm **Soạn lại** trên đơn đã kết thúc do hủy hoặc quá hạn. Kiểm tra phạm vi và nhập lại ghi chú riêng nếu cần.
 7. Quản lý trên điện thoại (`/quan-ly`) mặc định được **Tạo đơn ngoài** trong nhóm mình: chọn shipper chạy đơn, đặt cước, phí và thu hồi đơn đang chờ. Muốn kết thúc đơn đã có người nhận cần thêm quyền **Hoàn tất đơn** hoặc **Hủy đơn**. Tắt quyền tạo đơn sẽ thu hồi các đơn quản lý đang chờ người nhận. Chủ và shipper vẫn có thể kết thúc đơn đã nhận.
-8. Đơn do shipper tự tìm khách vẫn dùng **Đi đơn ngoài tự nhận** và báo số đơn lúc quay lại. Các đơn phát hoạt động trong hai trang này, không tự tạo vận đơn ở hệ thống nhượng quyền.
+8. Đơn do shipper tự tìm khách vẫn dùng **Đi đơn ngoài** và báo số đơn lúc quay lại. Các đơn phát hoạt động trong hai trang này, không tự tạo vận đơn ở hệ thống nhượng quyền.
 
 Các tệp chính gồm `van-phong/dist/offers.js`, `shipper/driver/driver.js`, `shipper/driver/manager.js` và `shipper/worker/engine.mjs`. Kiểm thử tranh chấp khi nhận đơn và quyền truy cập tại `shipper/worker/offers.test.mjs`, luồng ba giao diện tại `ui-tests/offers.mjs`.
 
