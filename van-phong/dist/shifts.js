@@ -152,14 +152,15 @@
   function shiftRow(row){
     const {s,d,a}=row
     const vacant=a.kind==='open',pending=a.kind==='pending',upcoming=a.kind==='upcoming'
+    const unassigned=!s.driverId
     const actions=(vacant||(d&&(pending||upcoming)))?`<div class="wrap gap6 sr-actions">
       ${vacant?sh('fill','Gắn shipper','btn sm primary','user-plus'):''}
       ${pending&&d?.enabled?sh('approve','Duyệt','btn sm primary','check'):''}
       ${pending?sh('reject','Từ chối','btn sm'):(upcoming||vacant)?sh('cancel','Hủy ca','btn sm danger'):''}
     </div>`:''
     return `<article class="sr-row sh-row" data-shift-id="${esc(s.id)}">
-      <div class="sr-grow"><strong>${vacant?'Chưa gắn shipper':d?driverName(d):'Shipper không còn trong danh sách'}</strong>
-        <small>${vacant?'Ca trống · gắn shipper khi cần':s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'}</small></div>
+      <div class="sr-grow"><strong>${unassigned?'Chưa gắn shipper':d?driverName(d):'Shipper không còn trong danh sách'}</strong>
+        <small>${unassigned?vacant?'Ca trống · gắn shipper khi cần':'Ca trống':s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'}</small></div>
       <div><strong>${period(s.start,s.end)}</strong><small>${duration(s.end-s.start)}</small></div>
       <div class="sr-grow"><div class="wrap gap6">${pill(a.label,a.tone)}${a.late?pill('Trễ '+a.late+' phút','orange'):''}</div>
         ${a.detail?`<small>${esc(a.detail)}</small>`:''}</div>
@@ -318,7 +319,7 @@
       if(cmd==='reset')return show({person:'',from:'',to:'',stage:'all'})
       if(cmd==='more'){view.limit+=30;draw();return}
       if(cmd==='csv')return csv('Lich-ca-'+today,[['Shipper','Tài khoản','Ngày vào','Giờ vào','Ngày ra','Giờ ra','Nguồn','Duyệt ca','Ghi nhận','Vào thực tế','Ra trước khi hết ca','Phút có mặt trong ca','Phút vào trễ','Cập nhật lúc'],
-        ...selected.map(({d,s,a})=>[d?.name||(s.state==='open'?'Chưa gắn':''),d?d.enabled?'Hoạt động':'Đã khóa':s.state==='open'?'Ca trống':'',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),s.state==='open'?'Ca trống':s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
+        ...selected.map(({d,s,a})=>[d?.name||(!s.driverId?'Chưa gắn':''),d?d.enabled?'Hoạt động':'Đã khóa':!s.driverId?'Ca trống':'',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),!s.driverId?'Ca trống':s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
       if(cmd==='add')return shiftEditor(root,drivers,now,write,view,shifts)
       const row=byId.get(b.closest('[data-shift-id]')?.dataset.shiftId)
       if(!row)return notify('Hãy tải lại danh sách ca.')
