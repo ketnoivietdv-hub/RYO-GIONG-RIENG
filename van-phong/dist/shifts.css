@@ -23,7 +23,7 @@
 .sr-filters input[type=date],#sh-editor :is(input[type=date],input[type=time]){padding-inline:10px}
 .sr-filters input::-webkit-date-and-time-value,#sh-editor input::-webkit-date-and-time-value{text-align:left}
 .sr-board #rc-scope{font-variant-numeric:tabular-nums}
-.sr-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+.sr-metrics{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:stretch}
 .sr-metrics:empty,.sr-actions:empty{display:none}
 .sr-metrics button{display:flex;text-align:left;border-radius:13px}
 .sr-metric{flex:1;display:flex;gap:12px;align-items:center;padding:14px 15px;background:#f6f8fb;border:1px solid #edf1f6;border-radius:13px}

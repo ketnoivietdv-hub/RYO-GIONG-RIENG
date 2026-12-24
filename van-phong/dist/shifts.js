@@ -79,8 +79,8 @@
   }
 
   // Presence uses the same status timeline as payroll. It is not a wage calculation.
-  const stages={all:'Tất cả trạng thái',pending:'Chờ duyệt',approved:'Đã xếp ca',upcoming:'Sắp tới',on:'Đang trong ca',left:'Đã ra ca',late:'Vào trễ',missing:'Chưa vào ca',absent:'Vắng',finished:'Đã kết thúc',closed:'Đã hủy hoặc từ chối',expired:'Quá hạn duyệt'}
-  const stateText={pending:'Chờ duyệt',approved:'Đã xếp ca',rejected:'Đã từ chối',cancelled:'Đã hủy'}
+  const stages={all:'Tất cả trạng thái',open:'Chưa gắn shipper',pending:'Chờ duyệt',approved:'Đã xếp ca',upcoming:'Sắp tới',on:'Đang trong ca',left:'Đã ra ca',late:'Vào trễ',missing:'Chưa vào ca',absent:'Vắng',finished:'Đã kết thúc',closed:'Đã hủy hoặc từ chối',expired:'Quá hạn duyệt'}
+  const stateText={open:'Chưa gắn shipper',pending:'Chờ duyệt',approved:'Đã xếp ca',rejected:'Đã từ chối',cancelled:'Đã hủy'}
   function timeline(d){
     if(!d)return []
     const events=(d.events||[]).filter(e=>Number.isFinite(e.at)).sort((a,b)=>a.at-b.at)
@@ -98,6 +98,7 @@
   }
   function attendance(s,now,intervals){
     const {start,end}=s,ended=now>=end
+    if(s.state==='open')return {kind:'open',label:stages.open,tone:'blue'}
     if(s.state!=='approved'){
       const pending=s.state==='pending'
       const kind=pending?(start>now?'pending':'expired'):'closed'
@@ -126,12 +127,11 @@
   }
   function shiftRender(drivers,now,data={}){
     if(!Array.isArray(data.shifts))return `<div class="card pad stack">${line('Chưa tải được lịch ca.') }<div>${refresh}</div></div>`
-    const enabled=drivers.some(d=>d.enabled)
     return `<div id="sh-board" class="stack sr-board">
       <section class="card pad stack">
         <div class="between wrap">
           <div><h2>Lịch làm việc</h2><p class="small">Theo ngày bắt đầu ca · Giờ Việt Nam · Cập nhật lúc ${time(now)}</p></div>
-          <div class="wrap">${refresh}${sh('csv','Xuất CSV','btn sm','download')}${enabled?sh('add','Xếp ca','btn primary','calendar-plus'):tab('board','Quản lý shipper')}</div>
+          <div class="wrap">${refresh}${sh('csv','Xuất CSV','btn sm','download')}${sh('add','Tạo ca','btn primary','calendar-plus')}</div>
         </div>
         <div class="sr-filters">
           ${driverSelect('sh-person',drivers)}
@@ -142,7 +142,7 @@
         <div class="wrap gap6" id="sh-ranges">${sh('today','Hôm nay','chip')}${sh('next','7 ngày tới','chip')}${sh('past','7 ngày qua','chip')}${sh('all','Tất cả ngày','chip')}</div>
         <div id="sh-metrics" class="sr-metrics"></div>
         <div class="between wrap">
-          <span class="small">Xếp ca không tự chấm công. Giờ ghi nhận gồm cả tạm nghỉ và đi đơn ngoài.</span>
+          <span class="small">Tạo ca trống theo khung giờ, rồi gắn shipper khi cần. Ca không tự chấm công. Giờ ghi nhận gồm cả tạm nghỉ và đi đơn ngoài.</span>
           ${tab('payroll','Xem chấm công')}
         </div>
       </section>
@@ -151,14 +151,15 @@
   }
   function shiftRow(row){
     const {s,d,a}=row
-    const pending=a.kind==='pending',upcoming=a.kind==='upcoming'
-    const actions=d&&(pending||upcoming)?`<div class="wrap gap6 sr-actions">
-      ${pending&&d.enabled?sh('approve','Duyệt','btn sm primary','check'):''}
-      ${pending?sh('reject','Từ chối','btn sm'):sh('cancel','Hủy ca','btn sm danger')}
+    const vacant=a.kind==='open',pending=a.kind==='pending',upcoming=a.kind==='upcoming'
+    const actions=(vacant||(d&&(pending||upcoming)))?`<div class="wrap gap6 sr-actions">
+      ${vacant?sh('fill','Gắn shipper','btn sm primary','user-plus'):''}
+      ${pending&&d?.enabled?sh('approve','Duyệt','btn sm primary','check'):''}
+      ${pending?sh('reject','Từ chối','btn sm'):(upcoming||vacant)?sh('cancel','Hủy ca','btn sm danger'):''}
     </div>`:''
     return `<article class="sr-row sh-row" data-shift-id="${esc(s.id)}">
-      <div class="sr-grow"><strong>${d?driverName(d):'Shipper không còn trong danh sách'}</strong>
-        <small>${s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'}</small></div>
+      <div class="sr-grow"><strong>${vacant?'Chưa gắn shipper':d?driverName(d):'Shipper không còn trong danh sách'}</strong>
+        <small>${vacant?'Ca trống · gắn shipper khi cần':s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'}</small></div>
       <div><strong>${period(s.start,s.end)}</strong><small>${duration(s.end-s.start)}</small></div>
       <div class="sr-grow"><div class="wrap gap6">${pill(a.label,a.tone)}${a.late?pill('Trễ '+a.late+' phút','orange'):''}</div>
         ${a.detail?`<small>${esc(a.detail)}</small>`:''}</div>
@@ -167,11 +168,10 @@
   }
   function shiftEditor(root,drivers,now,write,view,shifts){
     const people=drivers.filter(d=>d.enabled)
-    if(!people.length)return notify('Cần ít nhất một shipper đang hoạt động.')
     const tomorrow=date(now+dayMs),max=date(now+90*dayMs)
     const preset=view.from&&view.from>=tomorrow&&view.from<=max?view.from:tomorrow
-    modal('Xếp ca làm việc',`<div class="stack" id="sh-editor">
-      ${driverSelect('sh-driver',people,false)}
+    modal('Tạo ca làm việc',`<div class="stack" id="sh-editor">
+      ${field('Shipper',`<select id="sh-driver">${option('','Chưa gắn · chọn sau')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}
       ${field('Ngày bắt đầu ca',`<input type="date" id="sh-date" min="${date(now)}" max="${max}" value="${preset}">`)}
       <div class="fields">${field('Giờ vào','<input type="time" id="sh-start" value="06:00">')}${field('Giờ ra','<input type="time" id="sh-end" value="14:00">')}</div>
       <div class="wrap gap6">
@@ -179,15 +179,14 @@
         <button type="button" class="chip" data-preset="14:00">Chiều · 14:00 – 22:00</button>
       </div>
       <div id="sh-preview" role="status" aria-live="polite"></div>
-      <p class="small">Dùng giờ Việt Nam. Nếu giờ ra sớm hơn giờ vào, ca sẽ kết thúc vào hôm sau. Ca do văn phòng xếp được duyệt ngay.</p>
-      <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-save">${icon('check',17)} Xác nhận xếp ca</button></div>
+      <p class="small">Dùng giờ Việt Nam. Có thể tạo ca trống rồi gắn shipper sau. Nếu giờ ra sớm hơn giờ vào, ca kết thúc hôm sau. Ca gắn shipper ngay được duyệt luôn.</p>
+      <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-save">${icon('check',17)} Tạo ca trống</button></div>
     </div>`)
     const form=$('#sh-editor'),save=$('#sh-save'),preview=$('#sh-preview')
     if(people.some(d=>d.id===view.person))$('#sh-driver').value=view.person
     const openedAt=Date.now()
     function read(){
       const d=people.find(d=>d.id===$('#sh-driver').value)
-      if(!d)throw Error('Hãy chọn shipper.')
       const dt=$('#sh-date').value,from=$('#sh-start').value,to=$('#sh-end').value
       if(!dt||!from||!to||from===to)throw Error('Điền ngày, giờ vào và giờ ra khác nhau.')
       const start=Date.parse(dt+'T'+from+'+07:00')
@@ -195,15 +194,21 @@
       const current=now+Math.max(0,Date.now()-openedAt)
       if(!Number.isFinite(start)||!Number.isFinite(end)||start<=current||start>current+90*dayMs)throw Error('Chọn giờ bắt đầu trong tương lai, tối đa 90 ngày tới.')
       if(end-start<30*minute||end-start>16*60*minute)throw Error('Một ca kéo dài từ 30 phút đến 16 giờ.')
-      const clash=shifts.find(s=>s.driverId===d.id&&(s.state==='approved'||(s.state==='pending'&&s.start>current))&&s.start<end&&s.end>start)
-      if(clash)throw Error('Trùng với ca '+period(clash.start,clash.end)+' ngày '+nice(date(clash.start))+'. Vui lòng chọn giờ khác.')
-      return {action:'shiftCreate',id:d.id,version:d.version,start,end}
+      if(d){
+        const clash=shifts.find(s=>s.driverId===d.id&&(s.state==='approved'||(s.state==='pending'&&s.start>current))&&s.start<end&&s.end>start)
+        if(clash)throw Error('Trùng với ca '+period(clash.start,clash.end)+' ngày '+nice(date(clash.start))+'. Vui lòng chọn giờ khác.')
+        return {action:'shiftCreate',id:d.id,version:d.version,start,end}
+      }
+      return {action:'shiftOpen',start,end}
     }
     function update(){
       try{
-        const {start,end}=read()
-        preview.innerHTML=line(`<b>${duration(end-start)}</b> · ${nice(date(start))} · ${period(start,end)}${date(start)!==date(end)?' · Ra ngày '+nice(date(end)):''}`,'calendar-check')
+        const body=read()
+        const {start,end}=body
+        const vacant=body.action==='shiftOpen'
+        preview.innerHTML=line(`<b>${duration(end-start)}</b> · ${nice(date(start))} · ${period(start,end)}${date(start)!==date(end)?' · Ra ngày '+nice(date(end)):''}${vacant?' · Chưa gắn shipper':''}`,'calendar-check')
         save.disabled=false
+        save.textContent=vacant?'Tạo ca trống':'Xác nhận xếp ca'
       }catch(e){
         preview.innerHTML=`<div class="fl-alert">${esc(e.message)}</div>`
         save.disabled=true
@@ -217,7 +222,38 @@
       update()
     }
     update()
-    commit(root,save,write,read,'Đã xếp ca cho shipper.',({start})=>remember(view,{stage:'all',from:date(start),to:date(start),person:'',limit:30}))
+    commit(root,save,write,read,'Đã lưu ca làm việc.',({start})=>remember(view,{stage:'all',from:date(start),to:date(start),person:'',limit:30}))
+  }
+  function shiftAssigner(root,drivers,now,write,s,shifts){
+    const people=drivers.filter(d=>d.enabled)
+    if(!people.length)return notify('Cần ít nhất một shipper đang hoạt động.')
+    modal('Gắn shipper vào ca',`<div class="stack" id="sh-assign">
+      ${driverSelect('sh-fill-driver',people,false)}
+      <p class="small">${nice(date(s.start))} · ${period(s.start,s.end)} · ${duration(s.end-s.start)}</p>
+      <div id="sh-fill-preview" role="status" aria-live="polite"></div>
+      <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-fill">${icon('check',17)} Gắn shipper</button></div>
+    </div>`)
+    const form=$('#sh-assign'),save=$('#sh-fill'),preview=$('#sh-fill-preview')
+    function read(){
+      const d=people.find(d=>d.id===$('#sh-fill-driver').value)
+      if(!d)throw Error('Hãy chọn shipper.')
+      const clash=shifts.find(row=>row.driverId===d.id&&(row.state==='approved'||(row.state==='pending'&&row.start>now))&&row.start<s.end&&row.end>s.start)
+      if(clash)throw Error('Shipper đã có ca trùng '+period(clash.start,clash.end)+'.')
+      return {action:'shiftAssign',id:d.id,version:d.version,shift:s.id}
+    }
+    function update(){
+      try{
+        read()
+        preview.innerHTML=line('Ca chuyển sang đã xếp cho shipper đã chọn. Shipper vẫn tự vào ca trên trang chấm công.','user-round')
+        save.disabled=false
+      }catch(e){
+        preview.innerHTML=`<div class="fl-alert">${esc(e.message)}</div>`
+        save.disabled=true
+      }
+    }
+    form.onchange=update
+    update()
+    commit(root,save,write,read,'Đã gắn shipper vào ca.')
   }
 
   function shiftInit(drivers,now,write,data={}){
@@ -246,7 +282,7 @@
       const group=rows.filter(r=>(!view.person||r.s.driverId===view.person)&&(!view.from||r.date>=view.from)&&(!view.to||r.date<=view.to))
       const include=(r,key)=>key==='all'||(key==='late'?r.a.late>0:key==='approved'?r.s.state==='approved':r.a.kind===key)
       const count=key=>group.filter(r=>include(r,key)).length
-      metrics.innerHTML=[['pending','calendar-clock','blue'],['approved','calendar-check','green'],['late','timer','orange'],['absent','user-round','purple']].map(([key,glyph,tone])=>
+      metrics.innerHTML=[['open','calendar-plus','blue'],['pending','calendar-clock','blue'],['approved','calendar-check','green'],['late','timer','orange'],['absent','user-round','purple']].map(([key,glyph,tone])=>
         `<button type="button" data-sh-count="${key}" aria-pressed="${view.stage===key}">${metric(stages[key],count(key),glyph,tone)}</button>`).join('')
       selected=group.filter(r=>include(r,view.stage))
       // Show today's and upcoming work first. Put the most recent past days next.
@@ -254,7 +290,7 @@
         a.date>=today&&b.date>=today?a.s.start-b.s.start:a.date<today&&b.date<today?b.s.start-a.s.start:a.date>=today?-1:1)
       if(!selected.length){
         list.innerHTML=`<div class="card empty">${icon('calendar-days',28)}<h3>${!shifts.length?'Chưa có ca làm việc':'Không có ca phù hợp'}</h3>
-          ${!shifts.length?'<p>Xếp ca cho shipper hoặc chờ shipper đăng ký trên trang chấm công.</p>':sh('reset','Xóa bộ lọc','link')}</div>`
+          ${!shifts.length?'<p>Tạo ca trống theo ngày và khung giờ, rồi gắn shipper khi cần. Shipper vẫn có thể tự đăng ký trên trang chấm công.</p>':sh('reset','Xóa bộ lọc','link')}</div>`
         return
       }
       const groups=new Map()
@@ -282,18 +318,24 @@
       if(cmd==='reset')return show({person:'',from:'',to:'',stage:'all'})
       if(cmd==='more'){view.limit+=30;draw();return}
       if(cmd==='csv')return csv('Lich-ca-'+today,[['Shipper','Tài khoản','Ngày vào','Giờ vào','Ngày ra','Giờ ra','Nguồn','Duyệt ca','Ghi nhận','Vào thực tế','Ra trước khi hết ca','Phút có mặt trong ca','Phút vào trễ','Cập nhật lúc'],
-        ...selected.map(({d,s,a})=>[d?.name,d?.enabled?'Hoạt động':'Đã khóa',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
+        ...selected.map(({d,s,a})=>[d?.name||(s.state==='open'?'Chưa gắn':''),d?d.enabled?'Hoạt động':'Đã khóa':s.state==='open'?'Ca trống':'',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),s.state==='open'?'Ca trống':s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
       if(cmd==='add')return shiftEditor(root,drivers,now,write,view,shifts)
       const row=byId.get(b.closest('[data-shift-id]')?.dataset.shiftId)
-      if(!row?.d)return notify('Hãy tải lại danh sách ca.')
+      if(!row)return notify('Hãy tải lại danh sách ca.')
       const {s,d}=row
+      if(cmd==='fill'){
+        if(s.state!=='open'||s.driverId)return notify('Ca này đã gắn shipper. Hãy làm mới lịch.')
+        return shiftAssigner(root,drivers,now,write,s,shifts)
+      }
+      if(!d && cmd!=='cancel')return notify('Hãy tải lại danh sách ca.')
+      const vacant=s.state==='open'&&!s.driverId
       const [action,label,message,help]={
         approve:['shiftApprove','Duyệt ca','Đã duyệt ca đăng ký.','Shipper vẫn cần tự vào ca và kết ca trên trang chấm công.'],
         reject:['shiftReject','Từ chối đăng ký','Đã từ chối đăng ký ca.','Shipper có thể đăng ký một khung giờ khác.'],
-        cancel:['shiftCancel','Hủy ca','Đã hủy ca làm việc.','Shipper sẽ thấy ca đã hủy khi tải lại lịch.']
+        cancel:['shiftCancel','Hủy ca','Đã hủy ca làm việc.',vacant?'Ca trống sẽ không còn trên lịch.':'Shipper sẽ thấy ca đã hủy khi tải lại lịch.']
       }[cmd]
-      confirmation(root,'sh-confirm',write,label+'?',`<div class="sr-check"><strong>${esc(d.name)}</strong><p>${nice(date(s.start))} · ${period(s.start,s.end)}</p></div><p class="muted">${help}</p>`,
-        {action,id:d.id,version:d.version,shift:s.id},label,message,cmd!=='approve')
+      confirmation(root,'sh-confirm',write,label+'?',`<div class="sr-check"><strong>${esc(d?d.name:'Chưa gắn shipper')}</strong><p>${nice(date(s.start))} · ${period(s.start,s.end)}</p></div><p class="muted">${help}</p>`,
+        vacant?{action,shift:s.id}:{action,id:d.id,version:d.version,shift:s.id},label,message,cmd!=='approve')
     }
     draw()
   }

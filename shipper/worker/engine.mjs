@@ -59,7 +59,7 @@ const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'rotate', 'as
 const COMMISSION_ACTIONS = new Set(['managerSave', 'pricingSave', 'shareAssign', 'shareSettle'])
 const PRICE_ACTIONS = new Set(['outsideRate', 'outsideAll', 'outsideCollect'])
 const DRIVER_ACTIONS = new Set(['me', 'status', 'done'])
-const OFFICE_OPERATIONS = new Set(['shiftCreate','shiftApprove','shiftReject','shiftCancel','rejectPayment'])
+const OFFICE_OPERATIONS = new Set(['shiftOpen','shiftAssign','shiftCreate','shiftApprove','shiftReject','shiftCancel','rejectPayment'])
 const COURIER_OPERATIONS = new Set(['myBook','shiftRequest','shiftCancel','reportPaid'])
 
 function parseRef(value) {
@@ -1119,23 +1119,48 @@ function paymentOperation(driver, body, now) {
   return payment
 }
 
+function shiftWindow(body, now) {
+  const {start,end} = body
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= now ||
+      start > now + 90*86400000 || !Number.isFinite(new Date(end).getTime()))
+    fail(400,'Chọn giờ bắt đầu trong tương lai, tối đa 90 ngày tới.')
+  if (end-start < 30*60000 || end-start > 16*3600000)
+    fail(400,'Thời lượng ca từ 30 phút đến 16 giờ.')
+  return {start,end}
+}
+
+function vacantShiftOperation(ledger, body, now) {
+  if (body.action === 'shiftOpen') {
+    const {start,end} = shiftWindow(body, now)
+    const shift = {id:crypto.randomUUID(),driverId:null,start,end,created:now,updated:now,by:'admin',state:'open'}
+    ledger.shifts.push(shift)
+    return {shift:shift.id,start,end}
+  }
+  const shift = ledger.shifts.find(s => s.id === body.shift && s.state === 'open' && !s.driverId)
+  if (!shift || shift.start <= now) fail(409,'Ca không còn trống hoặc đã bắt đầu.')
+  if (body.action !== 'shiftCancel') fail(400,'Thao tác không hợp lệ.')
+  shift.state = 'cancelled'
+  shift.updated = now
+  return {shift:shift.id,start:shift.start,end:shift.end}
+}
+
 // A scheduled shift is separate from attendance. It never changes the
 // courier's availability or creates worked minutes in payroll.
 function shiftOperation(ledger, driver, body, now, by) {
   const {action} = body
   const create = action === 'shiftCreate' || action === 'shiftRequest'
+  const assign = action === 'shiftAssign'
   if (!driver.enabled && !['shiftReject','shiftCancel'].includes(action))
     fail(409,'Không thể xếp ca cho shipper đã khóa.')
   let shift
   if (create) {
-    const {start,end} = body
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= now ||
-        start > now + 90*86400000 || !Number.isFinite(new Date(end).getTime()))
-      fail(400,'Chọn giờ bắt đầu trong tương lai, tối đa 90 ngày tới.')
-    if (end-start < 30*60000 || end-start > 16*3600000)
-      fail(400,'Thời lượng ca từ 30 phút đến 16 giờ.')
+    const {start,end} = shiftWindow(body, now)
     shift = {id:crypto.randomUUID(),driverId:driver.id,start,end,created:now,updated:now,by,
       state:action === 'shiftCreate' ? 'approved' : 'pending'}
+  } else if (assign) {
+    shift = ledger.shifts.find(s => s.id === body.shift && s.state === 'open' && !s.driverId)
+    if (!shift || shift.start <= now) fail(409,'Ca không còn trống hoặc đã bắt đầu.')
+    Object.assign(shift,{driverId:driver.id,state:'approved',updated:now,by})
   } else {
     shift = ledger.shifts.find(s => s.id === body.shift && s.driverId === driver.id)
     if (!shift || shift.start <= now) fail(409,'Ca không còn hợp lệ hoặc đã bắt đầu.')
@@ -1145,7 +1170,7 @@ function shiftOperation(ledger, driver, body, now, by) {
     shift.state = cancel ? 'cancelled' : action === 'shiftApprove' ? 'approved' : 'rejected'
     shift.updated = now
   }
-  if ((create || action === 'shiftApprove') && ledger.shifts.some(s =>
+  if ((create || assign || action === 'shiftApprove') && ledger.shifts.some(s =>
       s.id !== shift.id && s.driverId === driver.id &&
       (s.state === 'approved' || (s.state === 'pending' && s.start > now)) &&
       s.start < shift.end && shift.start < s.end))
@@ -1155,14 +1180,24 @@ function shiftOperation(ledger, driver, body, now, by) {
 }
 
 function operationFields(body, isAdmin) {
+  if (isAdmin && body.action === 'shiftOpen') {
+    if (Object.keys(body).some(k => !['action','start','end'].includes(k)))
+      fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
+    return
+  }
+  if (isAdmin && body.action === 'shiftCancel' && (body.id == null || body.id === '')) {
+    if (Object.keys(body).some(k => !['action','shift'].includes(k)))
+      fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
+    return
+  }
   const fields = ['id','version','action',...(isAdmin?['commissionVersion']:['code'])]
   switch(body.action) {
-    case 'myBook': break
-    case 'reportPaid': fields.push('amount','trip','ref'); break
-    case 'rejectPayment': fields.push('trip','ref'); break
-    case 'shiftCreate':
-    case 'shiftRequest': fields.push('start','end'); break
-    default: fields.push('shift')
+  case 'myBook': break
+  case 'reportPaid': fields.push('amount','trip','ref'); break
+  case 'rejectPayment': fields.push('trip','ref'); break
+  case 'shiftCreate':
+  case 'shiftRequest': fields.push('start','end'); break
+  default: fields.push('shift')
   }
   if (Object.keys(body).some(k => !fields.includes(k)))
     fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
@@ -1288,7 +1323,8 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
     const by=isAdmin?'admin':'driver'
     if (operation) {
       operationFields(body,isAdmin)
-      auditDetails=changeOperation(ledger,driver,body,now,by)
+      const vacant=isAdmin && (body.action==='shiftOpen' || (body.action==='shiftCancel' && (body.id==null || body.id==='')))
+      auditDetails=vacant?vacantShiftOperation(ledger,body,now):changeOperation(ledger,driver,body,now,by)
     } else if ((isAdmin?OWNER_OFFER:COURIER_OFFER).has(body.action)) {
       updateOffer(ledger,body,now,null,isAdmin?null:driver)
     } else if (isAdmin && TEAM_ADMIN.has(body.action)) {
