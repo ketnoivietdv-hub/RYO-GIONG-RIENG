@@ -6,6 +6,7 @@ import {dispatch} from './engine.mjs'
 const start = Date.parse('2026-10-01T09:00:00+07:00')
 const minute = 60_000
 const privateNote = 'Chỉ báo người nhận chuyến: gặp ở cổng màu tím.'
+const buyList = '2kg gạo, 1 lốc sữa'
 function fakeBucket() {
   let key, raw, etag, writes = 0, pending
   return {
@@ -53,7 +54,7 @@ const senderPhone = '0912000111'
 const receiverPhone = '0987000222'
 const job = (changes={}) => ({
   requestId:crypto.randomUUID(), from:'Khu chợ', to:'Khu trường học',
-  senderPhone, receiverPhone,
+  senderPhone, receiverPhone, contents:buyList,
   details:privateNote, fare:24000, rate:2000, minutes:10, ...changes
 })
 const post = (b,changes={},at=start) => admin(b,'offerPost',job({teamId:null,...changes}),at)
@@ -119,6 +120,7 @@ test('public route, duration, rate, fare and note are validated before committin
   for(const invalid of [
     {from:''},{to:'   '},{to:'a'.repeat(71)},{from:'b'.repeat(71)},
     {from:'Chợ 0900000000'},{to:'0900000000 gần trường'},{details:'c'.repeat(301)},
+    {contents:'c'.repeat(201)},{contents:'Gọi 0901234567 lấy gạo'},
     {senderPhone:''},{receiverPhone:'   '},{senderPhone:'12'},{receiverPhone:'abcdefghij'},
     {senderPhone:'0900 000 000 extra'},{fare:-1},{fare:0.5},{fare:'20000'},{rate:1500},{rate:-1},{minutes:7},{minutes:0}
   ])await rejected(post(b,invalid),400)
@@ -128,8 +130,27 @@ test('public route, duration, rate, fare and note are validated before committin
     senderPhone:'+84 912 000 111',receiverPhone:'0987.000.222'})
   assert.equal(created.offers[0].fare,0)
   assert.equal(created.offers[0].rate,null)
+  assert.equal(created.offers[0].contents,buyList)
   assert.equal(created.offers[0].senderPhone,senderPhone)
   assert.equal(created.offers[0].receiverPhone,receiverPhone)
+})
+
+test('buy contents stay on waiting cards for shippers and on office records',async()=>{
+  const {b,a}=await prepare()
+  const empty=(await post(b,{contents:''})).offers[0]
+  assert.equal(empty.contents,'')
+  const [o]=(await post(b)).offers
+  assert.equal(o.contents,buyList)
+  const waiting=await driver(b,a)
+  const card=byId(waiting.offers,o.id)
+  assert.equal(card.contents,buyList)
+  assert.equal(card.details,undefined)
+  noLeak(waiting,privateNote,senderPhone,receiverPhone)
+  const own=await driver(b,await take(b,a,o),'me',{},start+2000)
+  assert.equal(own.currentOffer.contents,buyList)
+  assert.equal(own.currentOffer.details,privateNote)
+  const office=await admin(b,'list',{},start+2000)
+  assert.equal(byId(office.offers,o.id).contents,buyList)
 })
 
 test('owner broadcast shows only open jobs to free drivers and keeps details private until claim',async()=>{
@@ -147,6 +168,7 @@ test('owner broadcast shows only open jobs to free drivers and keeps details pri
     const card=byId(view.offers,o.id)
     assert.equal(card.from,o.from)
     assert.equal(card.to,o.to)
+    assert.equal(card.contents,buyList)
     assert.equal(card.fare,o.fare)
     assert.equal(card.rate,o.rate)
     assert.equal(view.currentOffer,null)

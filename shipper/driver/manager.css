@@ -135,6 +135,10 @@ dialog p{color:var(--soft)}
 .offer-top b{font-size:.9rem;font-variant-numeric:tabular-nums}
 .offer-route{font-size:1.02rem;line-height:1.4;font-weight:660;color:var(--dark)}
 .offer-route span{color:var(--mint);padding:0 5px}
+.offer-contents{margin-top:6px;padding:8px 10px;border-radius:10px;background:#eef7f3;overflow-wrap:anywhere}
+.offer-contents small{display:block;font-size:.8rem;color:var(--soft);font-weight:500}
+.offer-contents p{margin:2px 0 0;font-weight:650;white-space:pre-wrap}
+#offerFields textarea{width:100%;min-width:0;min-height:4.2em;resize:vertical;border-radius:12px;padding:9px;border:1px solid #b6ccc5;font:inherit;color:var(--dark);background:white}
 .offer-phones{display:grid;gap:4px;margin-top:4px;font-size:.88rem;font-weight:500}
 .offer-phones a{color:var(--mint);text-decoration:none;font-weight:650}
 .offer-phones small{display:block;color:var(--soft);font-weight:500}

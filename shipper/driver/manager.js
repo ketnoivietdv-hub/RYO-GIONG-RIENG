@@ -454,6 +454,7 @@
   const route=o=>{
     const call=(label,n)=>n?'<div><small>'+label+'</small><a href="tel:'+safe(n)+'">'+safe(prettyPhone(n))+'</a></div>':''
     return '<div class="offer-route">'+safe(o.from)+' <span>→</span> '+safe(o.to)+'</div>'+
+      (o.contents?'<div class="offer-contents"><small>Cần mua</small><p>'+safe(o.contents)+'</p></div>':'')+
       (o.senderPhone||o.receiverPhone?'<div class="offer-phones">'+call('SĐT người gửi',o.senderPhone)+call('SĐT người nhận',o.receiverPhone)+'</div>':'')
   }
   let offerEdit=null,offset=0,priorityTimer
@@ -636,11 +637,14 @@
   $('offerKm').oninput=applyKmQuote
   $('offerDriver').onchange=()=>{if(offerEdit?.action==='offerPost')audience()}
   function reviewPost(){
-    const from=$('offerFrom').value.trim().normalize('NFKC'),to=$('offerTo').value.trim().normalize('NFKC'),details=$('offerDetails').value.trim()
+    const from=$('offerFrom').value.trim().normalize('NFKC'),to=$('offerTo').value.trim().normalize('NFKC')
+    const contents=$('offerContents').value.trim().normalize('NFC'),details=$('offerDetails').value.trim()
     for(const [area,id] of [[from,'offerFrom'],[to,'offerTo']]){
       if(!area||area.length>70)return offerWarning('Nhập khu vực từ 1 đến 70 ký tự.',id)
       if(area.replace(/\D/g,'').length>=8||/https?:|www\.|@/i.test(area))return offerWarning('Hãy dùng ô SĐT riêng, không ghi số điện thoại vào khu vực.',id)
     }
+    if(!contents||contents.length>200)return offerWarning('Nhập nội dung cần mua từ 1 đến 200 ký tự.','offerContents')
+    if(contents.replace(/\D/g,'').length>=8||/https?:|www\.|@/i.test(contents))return offerWarning('Không ghi số điện thoại, email hoặc đường dẫn vào nội dung cần mua.','offerContents')
     const senderPhone=parsePhone($('offerSenderPhone').value),receiverPhone=parsePhone($('offerReceiverPhone').value)
     if(!senderPhone)return offerWarning('Nhập SĐT người gửi gồm 8 đến 15 chữ số.','offerSenderPhone')
     if(!receiverPhone)return offerWarning('Nhập SĐT người nhận gồm 8 đến 15 chữ số.','offerReceiverPhone')
@@ -650,7 +654,7 @@
     if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Hãy thử lại khi có người rảnh.')
     const assigned=chosenDriver()
     if($('offerDriver').value&&!assigned)return offerWarning('Shipper đã chọn không còn rảnh. Hãy chọn lại.','offerDriver')
-    const payload={action:'offerPost',teamVersion:offerEdit.teamVersion,requestId:crypto.randomUUID(),from,to,senderPhone,receiverPhone,details,
+    const payload={action:'offerPost',teamVersion:offerEdit.teamVersion,requestId:crypto.randomUUID(),from,to,contents,senderPhone,receiverPhone,details,
       ...price,minutes,prioritySeconds:assigned?0:$('offerPriority').checked?20:0}
     if(assigned)payload.driverId=assigned.id
     offerEdit.payload=payload

@@ -111,6 +111,9 @@ dialog p{margin:12px 0 22px}
 .itinerary dt:first-child::after{content:"";position:absolute;top:18px;bottom:-10px;left:4px;border-left:2px dotted #bed2ca}
 .itinerary dt:last-of-type::before{background:#e27a39;border-radius:3px}
 .itinerary dd{margin:0;font-weight:650}
+.offer-contents{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:#eef7f3;overflow-wrap:anywhere}
+.offer-contents small{display:block;font-size:.8rem;color:var(--soft)}
+.offer-contents p{margin:3px 0 0;font-weight:650;white-space:pre-wrap}
 .offer-price{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px 14px;background:#f2f8f6;border-radius:13px;margin-bottom:14px;color:var(--soft);font-size:.84rem}
 .offer-price div:nth-child(2){padding-left:10px;border-left:1px solid var(--line)}
 .offer-price b{display:block;font-size:1rem;line-height:1.38;margin-top:3px;color:var(--dark)}

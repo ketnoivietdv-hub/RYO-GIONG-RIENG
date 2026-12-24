@@ -26,6 +26,7 @@ const pages=[],errors=[],actions=[],rejections=[]
 const admin=(action='list',fields={})=>dispatch({action,...fields},true,bucket,clock)
 const url='https://courier.example/'
 const note='Gặp khách tại cổng <A> & điểm hẹn riêng',note2='Ghi chú nội bộ chuyến thứ hai'
+const goods='2kg gạo, 1 lốc sữa'
 const senderPhone='0912000111',receiverPhone='0987000222'
 async function idle(){
   for(let i=0;i<100;i++){
@@ -113,7 +114,7 @@ async function add(name){
 }
 function checkCopy(o){
   assert(clipboard.includes(url)&&clipboard.includes(o.ref),'invitation must point to driver portal')
-  for(const value of [note,note2,o.from,o.to,o.id,o.senderPhone,o.receiverPhone,senderPhone,receiverPhone])assert(!clipboard.includes(value),'sensitive details in group invitation')
+  for(const value of [note,note2,goods,o.from,o.to,o.id,o.senderPhone,o.receiverPhone,senderPhone,receiverPhone])assert(!clipboard.includes(value),'sensitive details in group invitation')
   clipboard=''
 }
 async function run(){
@@ -130,17 +131,21 @@ async function run(){
   fill('#offer-to','Khu dân cư thử')
   fill('#offer-sender-phone',senderPhone)
   fill('#offer-receiver-phone',receiverPhone)
+  fill('#offer-contents',goods)
   fill('#offer-fare','24.000')
   fill('#offer-rate','2000')
   fill('#offer-details',note)
   await click('#offer-review')
+  assert($('#of-check').textContent.includes(goods))
   assert.equal((await admin()).offers.length,0,'posted before confirmation')
   await click('#offer-confirm')
   const o=(await admin()).offers[0]
   assert.equal(o.prioritySeconds,20)
   assert(o&&o.state==='open'&&o.teamId===null&&o.fare===24000&&o.rate===2000)
+  assert.equal(o.contents,goods)
   assert.equal(o.senderPhone,senderPhone)
   assert.equal(o.receiverPhone,receiverPhone)
+  assert($('[data-offer-state=open]').textContent.includes(goods))
   assert($('[data-offer-state=open] a[href="tel:'+senderPhone+'"]'))
   assert($('[data-offer-state=open] a[href="tel:'+receiverPhone+'"]'))
   await click('[data-offer=copy]')
@@ -148,12 +153,13 @@ async function run(){
   for(const p of [a,b]){
     await p.click('#refresh')
     const card=p.$('#offerList').textContent
-    assert(card.includes(o.from)&&card.includes(o.to)&&card.includes(o.ref))
+    assert(card.includes(o.from)&&card.includes(o.to)&&card.includes(o.ref)&&card.includes(goods))
     assert(!card.includes(note)&&!card.includes(senderPhone)&&!card.includes(receiverPhone))
     await p.click('[data-offer-take]')
   }
   await a.click('#confirm')
   assert.equal(a.$('#offerDetails').textContent,note)
+  assert(a.$('#deliveryInfo').textContent.includes(goods))
   assert(a.$('#offerContacts a[href="tel:'+senderPhone+'"]'))
   assert(a.$('#offerContacts a[href="tel:'+receiverPhone+'"]'))
   assert(!a.$('#offerDetails a'),'notes must be rendered as plain text')
@@ -201,12 +207,15 @@ async function run(){
   t.fill('#offerTo','Cổng khu thử')
   t.fill('#offerSenderPhone',senderPhone)
   t.fill('#offerReceiverPhone',receiverPhone)
+  t.fill('#offerContents',goods)
   await t.click('[data-fee-mode=later]')
   t.fill('#offerDetails',note2)
   await t.click('#offerReview')
+  assert(t.$('#offerPreview').textContent.includes(goods))
   assert.equal((await admin()).offers.length,1)
   await t.click('#offerConfirm')
   const next=(await admin()).offers.find(row=>row.state==='open')
+  assert.equal(next.contents,goods)
   assert.equal(next.prioritySeconds,0)
   assert(next?.teamId&&next.rate===null)
   await t.click('[data-offer=copy]')
@@ -218,6 +227,7 @@ async function run(){
   await a.click('#confirm')
   assert.equal(a.$('#offerDetails').textContent,note2)
   await t.click('#refresh')
+  assert(t.$('#offerLive').textContent.includes(goods))
   assert(!t.$('[data-action=status]'),'manual status cannot override an offer')
   await t.click('[data-offer=offerFinish]')
   await t.click('#offerConfirm')
@@ -243,6 +253,7 @@ async function run(){
   fill('#offer-to','Khu dân cư thử')
   fill('#offer-sender-phone',senderPhone)
   fill('#offer-receiver-phone',receiverPhone)
+  fill('#offer-contents',goods)
   await click('[data-fee-mode=percent]')
   fill('#offer-fare','25.000')
   fill('#offer-percent','10')
@@ -277,6 +288,7 @@ async function run(){
   fill('#offer-to','Khu giao thẳng')
   fill('#offer-sender-phone',senderPhone)
   fill('#offer-receiver-phone',receiverPhone)
+  fill('#offer-contents',goods)
   fill('#offer-driver',a.id)
   assert($('#offer-wait').hidden)
   fill('#offer-fare','18.000')
@@ -309,6 +321,7 @@ async function run(){
   t.fill('#offerTo','Cổng giao quản lý')
   t.fill('#offerSenderPhone',senderPhone)
   t.fill('#offerReceiverPhone',receiverPhone)
+  t.fill('#offerContents',goods)
   await t.click('[data-fee-mode=later]')
   await t.click('#offerReview')
   assert(t.$('#offerPreview').textContent.includes('Mai thử'))
