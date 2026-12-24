@@ -7,7 +7,7 @@
  const stamp=n=>niceDay(date(n))+' · '+clock(n)
  const role={admin:'Văn phòng',driver:'Shipper',team:'Quản lý'}
  const status={off:'Kết ca',free:'Rảnh',break:'Tạm nghỉ',outside:'Đi đơn ngoài',ryo:'Đi đơn Ryo'}
- const titles={add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở lại tài khoản',remove:'Xóa shipper khỏi nhóm',rotate:'Đổi mã shipper',assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất đơn',cancel:'Hủy đơn',edit:'Sửa đơn Ryo',settle:'Nhận COD',outsideRate:'Sửa phí ngoài',outsideAll:'Áp phí ngoài',outsideCollect:'Thu phí ngoài',offerPost:'Tạo đơn',offerTake:'Nhận đơn',offerWithdraw:'Thu hồi đơn',offerFinish:'Giao xong',offerCancel:'Hủy giao',teamCreate:'Cấp quyền nhóm',teamSave:'Sửa quyền nhóm',teamRevoke:'Thu hồi quyền',teamRotate:'Đổi mã nhóm',managerSave:'Cài hoa hồng',pricingSave:'Cài bảng giá',shareAssign:'Phân bổ hoa hồng',shareSettle:'Chốt hoa hồng',shiftRequest:'Đăng ký ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca',reportPaid:'Báo đã nộp',rejectPayment:'Trả về kiểm tra'}
+ const titles={add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở lại tài khoản',remove:'Xóa shipper khỏi nhóm',rotate:'Đổi mã shipper',assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất đơn',cancel:'Hủy đơn',edit:'Sửa đơn Ryo',settle:'Nhận COD',outsideRate:'Sửa phí ngoài',outsideAll:'Áp phí ngoài',outsideCollect:'Thu phí ngoài',offerPost:'Tạo đơn',offerTake:'Nhận đơn',offerWithdraw:'Thu hồi đơn',offerFinish:'Giao xong',offerCancel:'Hủy giao',teamCreate:'Cấp quyền nhóm',teamSave:'Sửa quyền nhóm',teamRevoke:'Thu hồi quyền',teamRotate:'Đổi mã nhóm',managerSave:'Cài hoa hồng',pricingSave:'Cài bảng giá',shareAssign:'Phân bổ hoa hồng',shareSettle:'Chốt hoa hồng',shiftRequest:'Đăng ký ca',shiftOpen:'Tạo ca trống',shiftAssign:'Gắn shipper vào ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca',reportPaid:'Báo đã nộp',rejectPayment:'Trả về kiểm tra'}
  const link=(key,label,glyph='chevron-right',css='link')=>`<button type="button" class="${css}" data-fleet="tab" data-id="${key}">${esc(label)} ${icon(glyph,16)}</button>`
  let snapshot=null
  function summarize(data){
@@ -59,7 +59,7 @@
  }
  function show(data){modal('Việc cần kiểm tra',tasks(data)+line('Mốc 45 phút chỉ để nhắc kiểm tra. Không tự đổi trạng thái hoặc tính thêm phí.'))}
  const bell=()=>snapshot&&route==='fleet'?tasks(snapshot.data):op('go:fleet','Xem cảnh báo điều phối','bell-ring','btn soft')
- const note=e=>[e.driverName&&e.driverName!==e.actor?e.driverName:'',e.ref,e.managerName,e.teamName,status[e.status],
+ const note=e=>[e.name||'',e.driverName&&e.driverName!==e.actor?e.driverName:'',e.ref,e.managerName,e.teamName,status[e.status],
   e.start&&e.end?stamp(e.start)+' – '+(date(e.start)===date(e.end)?clock(e.end):stamp(e.end)):'',
   e.amount!=null?(e.paymentKind==='cod'?'COD · ':e.paymentKind==='outside'?'Phí ngoài · ':'')+amount(e.amount):'',
   e.count!=null?'Số lượng '+e.count:''].filter(Boolean).join(' · ')

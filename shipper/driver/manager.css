@@ -294,7 +294,7 @@ dialog p{color:var(--soft)}
 #shiftError,#crewError{margin:10px 0 0;color:#92371e}
 #shiftFields,#crewAddFields,#crewSecret{padding:0;border:none;margin:0}
 #shiftFields label,#crewAddFields label,#crewSecret label{margin-top:12px}
-#shiftFields select,#shiftDate,#shiftStart,#shiftEnd,#crewName,#crewCode{width:100%;min-height:50px;border-radius:12px;padding:10px 12px;border:1px solid #b6ccc5;font:inherit;color:var(--dark);background:white}
+#shiftFields select,#shiftDate,#shiftStart,#shiftEnd,#shiftName,#crewName,#crewCode{width:100%;min-height:50px;border-radius:12px;padding:10px 12px;border:1px solid #b6ccc5;font:inherit;color:var(--dark);background:white}
 #crewCode{font-variant-numeric:tabular-nums;letter-spacing:.06em;font-weight:700}
 #shiftDialog .choices,#crewDialog .choices{margin-top:18px}
 @media(max-width:510px){

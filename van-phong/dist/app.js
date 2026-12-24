@@ -380,7 +380,7 @@ function help(){
  const sections=[
  ['Báo đơn mới','Shipper đăng nhập, mở Báo đơn mới, chọn Bật chuông để nghe khi trang mở. Để nhận thông báo khi khóa màn hình, chọn Bật báo nền, cho phép thông báo rồi bấm Gửi thử. Dùng Chrome trên Android hoặc thêm trang vào Màn hình chính từ Safari trên iPhone từ iOS 16.4. Thông báo có thể đến trễ, luôn mở trang để kiểm tra trước khi đi giao.'],
  ['Đối soát hai bên','Shipper chỉ báo đã nộp sau khi giao tiền. Mở Đối soát để kiểm tra khoản đang chờ. Xác nhận khi đã nhận đủ, hoặc trả về để hai bên kiểm tra. Hệ thống không chuyển tiền.','receipts','Xem đối soát'],
- ['Ca làm việc','Lên lịch trước hoặc duyệt ca do shipper đăng ký. Lịch dự kiến tách riêng với giờ thực tế vào và kết thúc ca.','shifts','Xem ca'],
+ ['Ca làm việc','Tạo ca trống theo khung giờ, đặt tên ca (Ca sáng, Ca tối), rồi gắn shipper khi cần, hoặc duyệt ca do shipper đăng ký. Lịch dự kiến tách riêng với giờ thực tế vào và kết thúc ca.','shifts','Xem ca'],
  ['Sổ thu chi','Nhập từng khoản thực thu, thực chi. COD là tiền thu hộ. Phần phân tích đơn và dự tính công được tính riêng để tránh cộng trùng.','cashbook','Thu chi và tổng kết'],
  ['Nhật ký điều phối','Tra lại 500 thao tác gần nhất theo người thực hiện và thời gian. Bản đối chiếu máy chủ không gồm mã đăng nhập hoặc ghi chú riêng của đơn.','history','Xem nhật ký'],
  ['Khách hàng','Chỉ lưu thông tin khách cho phép. Đặt lịch hẹn và kiểm tra trong Việc hôm nay. Danh bạ nằm trên trình duyệt và tệp sao lưu đầy đủ.','customers','Mở danh bạ'],

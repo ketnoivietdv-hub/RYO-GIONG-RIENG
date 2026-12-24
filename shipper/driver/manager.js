@@ -139,7 +139,7 @@
       const buttons=manage?(waiting?
         '<button type="button" data-shift="shiftApprove" class="action main">Duyệt</button><button type="button" data-shift="shiftReject" class="action">Từ chối</button>':
         (s.state==='approved'&&s.start>now?'<button type="button" data-shift="shiftCancel" class="action end">Hủy ca</button>':'')):''
-      return '<div data-shift-id="'+safe(s.id)+'" data-driver="'+safe(d.id)+'"><div><strong>'+safe(d.name)+'</strong><small>'+stamp(s.start)+' – '+stamp(s.end)+(waiting?' · Shipper đăng ký':s.by==='team'?' · Quản lý xếp':'')+'</small></div>'+
+      return '<div data-shift-id="'+safe(s.id)+'" data-driver="'+safe(d.id)+'"><div><strong>'+safe(s.name||d.name)+'</strong><small>'+(s.name?safe(d.name)+' · ':'')+stamp(s.start)+' – '+stamp(s.end)+(waiting?' · Shipper đăng ký':s.by==='team'?' · Quản lý xếp':'')+'</small></div>'+
         '<span class="badge '+(late||waiting?'outside':current?'free':'')+'">'+label+'</span>'+
         (buttons?'<div class="shift-actions">'+buttons+'</div>':'')+'</div>'
     }).join('')||(manage?'<p class="empty">Chưa có ca. Chọn Xếp ca để sắp lịch cho nhóm.</p>':'')
@@ -307,6 +307,8 @@
   function readShift(){
     const d=liveDrivers().find(x=>x.id===$('shiftDriver').value)
     if(!d)throw Error('Hãy chọn shipper đang hoạt động.')
+    const name=$('shiftName').value.trim().normalize('NFC').replace(/ +/g,' ')
+    if(!name||name.length>40)throw Error('Nhập tên ca, tối đa 40 ký tự. Ví dụ Ca sáng, Ca tối.')
     const dt=$('shiftDate').value,from=$('shiftStart').value,to=$('shiftEnd').value
     if(!dt||!from||!to||from===to)throw Error('Điền ngày, giờ vào và giờ ra khác nhau.')
     const start=Date.parse(dt+'T'+from+'+07:00')
@@ -316,14 +318,14 @@
     if(end-start<30*minuteMs||end-start>16*3600000)throw Error('Thời lượng ca từ 30 phút đến 16 giờ.')
     const clash=(data.shifts||[]).find(s=>s.driverId===d.id&&(s.state==='approved'||s.state==='pending')&&s.start<end&&s.end>start)
     if(clash)throw Error('Trùng ca '+time(clash.start,true)+' – '+time(clash.end,true)+'.')
-    return {action:'shiftCreate',id:d.id,version:d.version,teamVersion:data.team.version,start,end}
+    return {action:'shiftCreate',id:d.id,version:d.version,teamVersion:data.team.version,name,start,end}
   }
   function previewShift(){
     if(!data||!shiftEdit)return
     try{
-      const {start,end}=readShift()
+      const {start,end,name}=readShift()
       const overnight=vnDay(start)!==vnDay(end)
-      $('shiftPreview').textContent=(overnight?'Qua ngày · ':'')+time(start,true)+' – '+time(end,true)
+      $('shiftPreview').textContent=name+' · '+(overnight?'Qua ngày · ':'')+time(start,true)+' – '+time(end,true)
       $('shiftError').hidden=true
       $('shiftConfirm').disabled=false
     }catch(err){
@@ -344,6 +346,7 @@
     $('shiftDate').min=vnDay(data.now)
     $('shiftDate').max=vnDay(data.now+90*dayMs)
     $('shiftDate').value=tomorrow
+    $('shiftName').value='Ca sáng'
     $('shiftStart').value='06:00'
     $('shiftEnd').value='14:00'
     $('shiftError').hidden=true
@@ -809,6 +812,7 @@
     if(!preset)return
     $('shiftStart').value=preset
     $('shiftEnd').value=preset==='06:00'?'14:00':'22:00'
+    $('shiftName').value=preset==='06:00'?'Ca sáng':'Ca tối'
     previewShift()
   }
   $('shiftForm').onsubmit=e=>{

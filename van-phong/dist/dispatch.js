@@ -283,12 +283,13 @@
     }
     function auditPanel(events) {
       if(!events.length)return ''
-      const titles={offerPost:'Tạo đơn',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn',add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở khóa shipper',remove:'Xóa shipper khỏi nhóm',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca'}
+      const titles={offerPost:'Tạo đơn',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn',add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở khóa shipper',remove:'Xóa shipper khỏi nhóm',shiftOpen:'Tạo ca trống',shiftAssign:'Gắn shipper vào ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca'}
       const permissions={broadcast:'Tạo đơn ngoài',assign:'Giao đơn',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy',shift:'Sắp ca',crew:'Shipper'}
       const lineFor=a=>{
         if(a.driverName){
           const bits=[]
           if(states[a.before]&&states[a.after])bits.push(states[a.before]+' đến '+states[a.after])
+          if(a.name)bits.push(a.name)
           if(Number.isFinite(a.start)&&Number.isFinite(a.end))bits.push(dateTime(a.start)+' – '+(fmtDay.format(a.start)===fmtDay.format(a.end)?fmtTime.format(a.end):dateTime(a.end)))
           if(Number.isInteger(a.count))bits.push(a.count+' đơn ngoài')
           return `${esc(a.driverName)}${a.ref?' · '+esc(a.ref):''}${bits.length?'<small>'+esc(bits.join(' · '))+'</small>':''}`
