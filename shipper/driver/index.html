@@ -11,9 +11,9 @@
   <title>Tài xế Ryo · Giồng Riềng</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="./driver.css">
-  <script src="./alerts.js" defer></script>
-  <script src="./driver.js" defer></script>
+  <link rel="stylesheet" href="./driver.css?v=241224c">
+  <script src="./alerts.js?v=241224c" defer></script>
+  <script src="./driver.js?v=241224c" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -184,7 +184,6 @@
           <h2 id="offerTitle">Đơn chờ nhận</h2>
           <span id="offerCount"></span>
         </div>
-        <small>Bấm Nhận đơn khi đã dừng xe. Trang tự làm mới.</small>
         <div id="offerList"></div>
         <p id="offerEmpty">Chưa có đơn mới.</p>
       </section>
@@ -196,13 +195,12 @@
           <h3>Thông tin giao hàng</h3>
           <p id="offerDetails"></p>
         </div>
-        <small>Chỉ hoàn tất khi đã giao xong. Sẽ cộng 1 đơn ngoài.</small>
         <button type="button" id="offerFinish" class="action main" data-work><svg><use href="#ok"/></svg>Hoàn tất đơn ngoài</button>
         <button type="button" id="offerCancel" class="action end" data-work>Hủy đơn ngoài</button>
       </section>
       <div id="controls" class="card controls">
-        <h2 id="actionTitle">Trong ca</h2>
-        <p id="instruction"></p>
+        <h2 id="actionTitle" class="visually-hidden">Trạng thái ca</h2>
+        <p id="instruction" hidden></p>
         <div id="activeOrder" hidden>Mã đơn <b id="activeRef"></b></div>
         <button type="button" id="outside" class="action main" data-work hidden><svg><use href="#route"/></svg>Đi đơn ngoài</button>
         <form id="job" autocomplete="off" method="post" hidden>
@@ -212,12 +210,11 @@
           <button type="submit" class="action" id="take" data-work><svg><use href="#box"/></svg>Đang giao Ryo</button>
         </form>
         <button type="button" id="done" class="action main" data-work hidden><svg><use href="#ok"/></svg>Hoàn tất đơn</button>
-        <button type="button" id="free" class="action main" data-work hidden><svg><use href="#ok"/></svg><span>Sẵn sàng nhận đơn</span></button>
+        <button type="button" id="free" class="action main" data-work hidden><svg><use href="#ok"/></svg><span>Rảnh</span></button>
         <div class="modes">
-          <button type="button" id="break" class="action" data-work hidden><svg><use href="#coffee"/></svg>Nghỉ ngắn</button>
+          <button type="button" id="break" class="action" data-work hidden><svg><use href="#coffee"/></svg>Nghỉ</button>
         </div>
         <button type="button" id="off" class="action end" data-work hidden><svg><use href="#exit"/></svg>Kết thúc ca</button>
-        <p class="fee">Phí đơn tự nhận do văn phòng chốt. Đơn VP gửi: xem phí trước khi nhận.</p>
       </div>
       </div>
     </section>

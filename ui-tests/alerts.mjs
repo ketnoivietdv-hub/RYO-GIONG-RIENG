@@ -67,7 +67,7 @@ function setup({url='https://driver.example/',grant='default',linked=false,mobil
   async getNotifications(){return [{tag:'ryo-offer',close(){events.push('closeAlert')}}]}
  }
  const worker=new w.EventTarget()
- Object.assign(worker,{ready:Promise.resolve(registration),async register(path,options){assert.equal(path,'/sw.js');assert.equal(options.scope,'/');events.push('register');return registration},async getRegistration(){return sub?registration:null}})
+ Object.assign(worker,{ready:Promise.resolve(registration),async register(path,options){assert.equal(path.split('?')[0],'/sw.js');assert.equal(options.scope,'/');events.push('register');return registration},async getRegistration(){return sub?registration:null}})
  Object.defineProperty(w.navigator,'serviceWorker',{value:worker})
  Object.defineProperty(w.navigator,'userAgent',{value:ua})
  w.navigator.vibrate=n=>events.push('vibrate')

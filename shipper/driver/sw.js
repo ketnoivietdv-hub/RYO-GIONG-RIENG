@@ -1,5 +1,6 @@
 // Push-only worker. Never intercept page requests, cache data or handle login
 // credentials. Notification text and click targets are constants.
+const PWA_BUILD='241224c'
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))
 async function driverPages(){
