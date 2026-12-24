@@ -107,6 +107,20 @@ async function test(){
  await f('manage');await f('disable');await f('doDisable');await dc('refresh');assert(d.$('#board').hidden)
  await f('filter','locked');assert.equal(a.w.document.querySelectorAll('.fl-driver').length,1);await f('enable');await f('doEnable');assert(a.$('#fl-secret')?.value && a.$('#fl-secret').value!==clip);await f('close')
  console.log('Two-driver isolation, search, disabling, and restoring access OK')
+ await f('add');a.fill('#fl-name','Thử xóa');await f('create');await f('close')
+ a.fill('#fl-search','thu xoa');assert.equal(a.w.document.querySelectorAll('.fl-driver').length,1)
+ await f('manage');await f('disable');await f('doDisable')
+ await f('filter','locked');assert.equal(a.w.document.querySelectorAll('.fl-driver').length,1)
+ assert(a.$('.fl-driver').textContent.includes('Thử xóa'))
+ assert(a.$('.fl-driver').textContent.includes('Mở khóa'))
+ assert(a.$('.fl-driver').textContent.includes('Xóa hẳn'))
+ await f('purge');assert(a.$('#modal').textContent.includes('Không hoàn tác'))
+ await f('doPurge')
+ assert(![...a.w.document.querySelectorAll('.fl-driver')].some(el=>el.textContent.includes('Thử xóa')))
+ assert(a.$('#toast').textContent.includes('Đã xóa Thử xóa'))
+ const leftover=(await dispatch({action:'list'},true,bucket,clock)).drivers
+ assert.ok(!leftover.some(row=>row.name==='Thử xóa'))
+ console.log('Permanent delete of a locked shipper OK')
  console.log('Code rotation, revocation, login + logout, repeated mounting OK',calls.length,'local engine calls')
 }
 async function checkOutside(){

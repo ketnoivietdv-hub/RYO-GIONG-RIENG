@@ -52,7 +52,7 @@
     let actions
     if (d.offerRef) actions = button('tab','Xem đơn đang giao','package','btn sm soft','offers')
     else if (live) actions = buttonFor('done','Hoàn tất','check','btn sm primary')+buttonFor('edit','Sửa đơn','pen-line')+buttonFor('cancel','Hủy đơn','','link red')
-    else if (!d.enabled) actions = buttonFor('enable','Mở khóa','lock-keyhole','btn sm soft')
+    else if (!d.enabled) actions = buttonFor('enable','Mở khóa','lock-keyhole','btn sm soft')+buttonFor('purge','Xóa hẳn','trash','link red')
     else if (st==='off') actions = buttonFor('start','Vào ca','clock','btn sm soft')
     else actions = (st==='free' ? buttonFor('assign','Giao đơn','package','btn sm primary') : buttonFor('ready','Báo rảnh','check','btn sm soft'))+buttonFor('status','Đổi trạng thái','refresh-cw')
     const trips = (d.outside||[]).filter(t=>local(t.end).slice(0,10)===local(now).slice(0,10))
@@ -328,7 +328,7 @@
         const {issued,issuedTeam,...next} = result
         data=next
         if (body.action==='add') { scope='all'; search=''; person=''; limit=Math.max(30,data.drivers.length) }
-        if (body.action==='status'||body.action==='assign'||body.action==='enable'||body.action==='disable') scope='all'
+        if (body.action==='status'||body.action==='assign'||body.action==='enable'||body.action==='disable'||body.action==='purge') scope='all'
         paint()
         if (issuedTeam) teamKey(issuedTeam)
         else if (issued) issue(issued)
@@ -376,8 +376,8 @@
       modal('Quản lý · '+d.name,`
         <p class="small">Trạng thái hiện tại · ${states[getState(d)]}</p>
         ${button('history','Xem đơn và tiền thu hộ','package','btn',d.id)}
-        ${d.enabled?button('rotate','Cấp lại mã riêng','lock-keyhole','btn',d.id)+button('disable','Khóa shipper','user-round','btn danger',d.id):button('enable','Mở khóa và cấp mã mới','lock-keyhole','btn primary',d.id)}
-        ${line('Chỉ gửi mã cho đúng shipper. Nếu mất mã, hãy cấp lại để vô hiệu hóa mã cũ.')}`)
+        ${d.enabled?button('rotate','Cấp lại mã riêng','lock-keyhole','btn',d.id)+button('disable','Khóa shipper','user-round','btn danger',d.id):button('enable','Mở khóa và cấp mã mới','lock-keyhole','btn primary',d.id)+button('purge','Xóa hẳn','trash','btn danger',d.id)}
+        ${line(d.enabled?'Chỉ gửi mã cho đúng shipper. Nếu mất mã, hãy cấp lại để vô hiệu hóa mã cũ.':'Mở khóa nếu shipper quay lại. Xóa hẳn gỡ khỏi danh sách điều phối, không hoàn tác.')}`)
     }
     function selectTab(key) {
       readRequest?.abort()
@@ -440,6 +440,10 @@
         case 'doDisable': return change(d,'disable')
         case 'enable': return confirm(d,'doEnable','Mở khóa '+d.name+'?','Hệ thống cấp mã mới cho shipper này. Bạn cần gửi lại mã bằng tin nhắn riêng.','Mở khóa')
         case 'doEnable': return change(d,'enable')
+        case 'purge':
+          if (d.enabled) fail('Hãy khóa shipper trước khi xóa hẳn.')
+          return confirm(d,'doPurge','Xóa hẳn '+d.name+'?','Gỡ khỏi danh sách điều phối. Người này không đăng nhập được nữa. Không hoàn tác. Nếu họ quay lại, hãy thêm shipper mới.','Xóa hẳn',true)
+        case 'doPurge': return write({action:'purge',id:d.id,version:d.version},'Đã xóa '+d.name+' khỏi danh sách.')
         case 'start': return statusDialog(d,'free')
         case 'ready': return statusDialog(d,'free')
         case 'status': return statusDialog(d,'')
