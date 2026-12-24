@@ -55,7 +55,7 @@ function money(value) {
 }
 
 const STATES = new Set(['off', 'free', 'ryo', 'outside', 'break'])
-const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'rotate', 'assign', 'cancel', 'edit', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect'])
+const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'purge', 'rotate', 'assign', 'cancel', 'edit', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect'])
 const COMMISSION_ACTIONS = new Set(['managerSave', 'pricingSave', 'shareAssign', 'shareSettle'])
 const PRICE_ACTIONS = new Set(['outsideRate', 'outsideAll', 'outsideCollect'])
 const DRIVER_ACTIONS = new Set(['me', 'status', 'done'])
@@ -769,9 +769,29 @@ function crewBusy(driver){
 }
 function dueMoney(driver){
   if(driver.orders.some(o=>o.state==='done'&&o.settled==null&&Number.isSafeInteger(o.cod)&&o.cod>0))
-    fail(409,'Shipper còn COD chưa đối soát. Hãy xử lý ở văn phòng trước khi xóa khỏi nhóm.')
+    fail(409,'Shipper còn COD chưa đối soát. Hãy xử lý ở văn phòng trước khi xóa.')
   if(driver.outside.some(t=>t.count>0&&t.rate>0&&t.collected==null))
-    fail(409,'Shipper còn phí ngoài chưa thu. Hãy xử lý ở văn phòng trước khi xóa khỏi nhóm.')
+    fail(409,'Shipper còn phí ngoài chưa thu. Hãy xử lý ở văn phòng trước khi xóa.')
+}
+function purgeDriver(ledger,driver,body,now){
+  if(body.version!==driver.version)conflict()
+  if(driver.enabled)fail(409,'Hãy khóa shipper trước khi xóa hẳn.')
+  dueMoney(driver)
+  if(driver.outside.some(t=>t.count>0&&t.rate==null))
+    fail(409,'Shipper còn đơn ngoài chưa chốt phí. Hãy xử lý ở văn phòng trước khi xóa.')
+  cancelUpcomingShifts(ledger,driver.id,now)
+  for(const t of ledger.teams){
+    if(t.members.includes(driver.id)){
+      t.members=t.members.filter(id=>id!==driver.id)
+      t.updatedAt=now
+      t.version++
+    }
+  }
+  for(const m of ledger.managers){
+    if(m.members.includes(driver.id))m.members=m.members.filter(id=>id!==driver.id)
+  }
+  const i=ledger.drivers.findIndex(d=>d.id===driver.id)
+  if(i!==-1)ledger.drivers.splice(i,1)
 }
 function cancelUpcomingShifts(ledger,driverId,now){
   for(const s of ledger.shifts){
@@ -1337,6 +1357,9 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
       updateOffer(ledger,body,now,null,isAdmin?null:driver)
     } else if (isAdmin && TEAM_ADMIN.has(body.action)) {
       issuedTeam=await updateTeam(ledger,body,now)
+    } else if (isAdmin && body.action === 'purge') {
+      if (!driver) fail(404, 'Không tìm thấy tài xế.')
+      purgeDriver(ledger, driver, body, now)
     } else if (isAdmin && COMMISSION_ACTIONS.has(body.action)) {
       if (body.commissionVersion !== commissionVersion) conflict()
       changeCommission(ledger, body, now)
