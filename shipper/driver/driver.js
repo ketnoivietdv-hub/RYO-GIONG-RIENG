@@ -9,7 +9,10 @@
   let offers=[], currentOffer=null, reviewing=null, serverOffset=0, lastList='', expiryTimer
   const seenOffers=new Map()
   const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN')+' đ':''
-  const prettyPhone=v=>String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  const prettyPhone=v=>{
+    const d=String(v||'').replace(/\D/g,'')
+    return d==='0944896959'||d==='84944896959'?'0944.89.69.59':String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  }
   const fare=o=>money(o.fare)||'Chưa báo giá'
   const percent=o=>o.rateMode==='percent'&&Number.isInteger(o.rateBps)?' ('+(o.rateBps/100).toLocaleString('vi-VN')+'%)':''
   const rate=o=>money(o.rate)?money(o.rate)+percent(o):'Chốt sau'

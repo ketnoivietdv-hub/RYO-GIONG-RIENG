@@ -291,7 +291,8 @@
     const subtitle = tidy(options.subtitle);
     const area = tidy(profile.area);
     const name = tidy(profile.name) || 'Ryo';
-    const phone = tidy(profile.phone).replace(/^(0\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
+    const digits = tidy(profile.phone).replace(/\D/g,'')
+    const phone = digits==='0944896959'||digits==='84944896959'?'0944.89.69.59':tidy(profile.phone).replace(/^(0\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
     const hours = tidy(profile.hours);
     const data = [['phone','LIÊN HỆ',phone],['hours','GIỜ HOẠT ĐỘNG',hours]].filter(row => row[2]);
 

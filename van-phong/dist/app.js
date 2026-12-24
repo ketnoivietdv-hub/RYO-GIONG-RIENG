@@ -13,7 +13,10 @@ function local(ms=Date.now()){return new Date(+ms+25200000).toISOString().slice(
 const day=(add=0)=>local(Date.now()+add*864e5).slice(0,10)
 const dateLabel=v=>{let d=v?.slice(0,10);return !d?'Chưa hẹn':d===day()?'Hôm nay':d===day(1)?'Ngày mai':d.split('-').reverse().join('/')}
 const longdate=()=>new Date().toLocaleDateString('vi-VN',{timeZone:zone,weekday:'long',day:'numeric',month:'long',year:'numeric'})
-const prettyPhone=v=>String(v).replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+const prettyPhone=v=>{
+ const d=String(v||'').replace(/\D/g,'')
+ return d==='0944896959'||d==='84944896959'?'0944.89.69.59':String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+}
 const profileDefault={name:'Ryo',area:'Giồng Riềng',hours:'06:00 – 22:00',phone:'0944896959',services:'Giao hàng',pricing:'',notes:''}
 const emptyPost=()=>({id:uid(),title:'',prompt:'',text:'',image:'',tone:'Thân thiện',channel:'Facebook',state:'draft',variant:0,at:''})
 const tones=['Thân thiện','Chuyên nghiệp','Vui vẻ']
@@ -25,7 +28,7 @@ const samples=()=>{
  const names=['Cà phê sáng, để Ryo giao!','Bữa trưa ngon, giao tận nơi','Gửi hàng chiều nay cùng Ryo']
  const prompts=['Mời khách đặt cà phê sáng','Giao bữa trưa cho dân văn phòng','Giao hàng cho shop']
  return times.map(({i,at})=>({...emptyPost(),demo:true,title:names[i],prompt:prompts[i],at,channel:i===1?'Zalo':'Facebook',image:photos[i],state:i===1?'remind':'review',
- text:[`☕ Sáng nay bạn thích cà phê sữa hay cà phê đen?\n\nChọn món quen, rồi mở ứng dụng Ryo để đặt giao tại Giồng Riềng nhé!\n\nRyo Giồng Riềng • 06:00 – 22:00\nLiên hệ 0944 896 959`,`Cả nhóm hôm nay ăn trưa món gì? Chốt món rồi cùng mở Ryo để đặt giao đến văn phòng nhé!\n\n📍 Giồng Riềng\n☎ 0944 896 959`,`Có đơn cần gửi cho khách chiều nay? 📦\n\nBạn chuẩn bị gói hàng, mở ứng dụng Ryo và nhập điểm nhận, điểm giao. Cần hỗ trợ, hãy nhắn Ryo Giồng Riềng hoặc gọi 0944 896 959.\n\n🕕 Giờ hoạt động 06:00 – 22:00`][i]}))
+ text:[`☕ Sáng nay bạn thích cà phê sữa hay cà phê đen?\n\nChọn món quen, rồi mở ứng dụng Ryo để đặt giao tại Giồng Riềng nhé!\n\nRyo Giồng Riềng • 06:00 – 22:00\nLiên hệ 0944.89.69.59`,`Cả nhóm hôm nay ăn trưa món gì? Chốt món rồi cùng mở Ryo để đặt giao đến văn phòng nhé!\n\n📍 Giồng Riềng\n☎ 0944.89.69.59`,`Có đơn cần gửi cho khách chiều nay? 📦\n\nBạn chuẩn bị gói hàng, mở ứng dụng Ryo và nhập điểm nhận, điểm giao. Cần hỗ trợ, hãy nhắn Ryo Giồng Riềng hoặc gọi 0944.89.69.59.\n\n🕕 Giờ hoạt động 06:00 – 22:00`][i]}))
 }
 const sampleQuestions=['Cho mình hỏi phí giao hàng ở Giồng Riềng là bao nhiêu ạ?','Bên mình mấy giờ đóng cửa vậy em?','Mình muốn gửi một đơn hàng, đặt bằng cách nào vậy?']
 const sampleMessages=()=>sampleQuestions.map((q,i)=>({id:'demo'+i,channel:i===1?'Zalo':'Facebook',name:['Ngọc Anh','Minh Tuấn','Thảo Vy'][i],at:Date.now()-[2,8,15][i]*60000,question:q,demo:true,photo:'./assets/avatar'+(i+1)+'.jpg'}))
