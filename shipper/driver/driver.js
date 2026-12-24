@@ -2,7 +2,7 @@
   'use strict'
   const $ = id => document.getElementById(id)
   const sessionKey = 'ryo-driver-session'
-  const labels = {off:'Kết thúc ca',free:'Rảnh',ryo:'Đang giao Ryo',outside:'Đi đơn ngoài',break:'Nghỉ'}
+  const labels = {off:'Ngoài ca',free:'Rảnh',ryo:'Đang giao Ryo',outside:'Đi đơn ngoài',break:'Nghỉ'}
   const codes = /^[A-Z0-9]{26}$/
   const references = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/
   let me = null, token = '', pending = null, request = null, ask = null, unsure = false, timer

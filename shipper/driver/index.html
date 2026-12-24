@@ -11,9 +11,9 @@
   <title>Tài xế Ryo · Giồng Riềng</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="./driver.css?v=241224c">
-  <script src="./alerts.js?v=241224c" defer></script>
-  <script src="./driver.js?v=241224c" defer></script>
+  <link rel="stylesheet" href="./driver.css?v=241224d">
+  <script src="./alerts.js?v=241224d" defer></script>
+  <script src="./driver.js?v=241224d" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -205,8 +205,7 @@
         <button type="button" id="outside" class="action main" data-work hidden><svg><use href="#route"/></svg>Đi đơn ngoài</button>
         <form id="job" autocomplete="off" method="post" hidden>
           <label for="ref">Mã đơn Ryo <small>(nếu có)</small></label>
-          <input id="ref" maxlength="40" type="text" placeholder="Nhập mã đơn" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="ref-note">
-          <small id="ref-note">Bỏ trống để báo bận. Chỉ đơn có mã đã hoàn tất mới được tính.</small>
+          <input id="ref" maxlength="40" type="text" placeholder="Nhập mã đơn" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
           <button type="submit" class="action" id="take" data-work><svg><use href="#box"/></svg>Đang giao Ryo</button>
         </form>
         <button type="button" id="done" class="action main" data-work hidden><svg><use href="#ok"/></svg>Hoàn tất đơn</button>

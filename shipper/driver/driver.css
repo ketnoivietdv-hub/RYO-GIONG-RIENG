@@ -38,7 +38,7 @@ input{width:100%;min-width:0;border-radius:12px;border:1px solid #b6ccc5;min-hei
 input:focus{border-color:var(--mint)}
 input::placeholder{color:#758883}
 #paste{padding:0 6px}
-#key-note,#ref-note{margin-top:8px}
+#key-note{margin-top:8px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .action{display:flex;width:100%;min-height:52px;border-radius:14px;background:#f4faf8;border:1px solid var(--line);font-weight:650;padding:10px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
 .controls>.action,.controls .modes .action,#take,#done,#free,#outside,#break,#off{min-height:62px;font-size:1.12rem;font-weight:750;padding:14px 12px}
