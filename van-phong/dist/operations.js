@@ -59,7 +59,7 @@
  }
  function show(data){modal('Việc cần kiểm tra',tasks(data)+line('Mốc 45 phút chỉ để nhắc kiểm tra. Không tự đổi trạng thái hoặc tính thêm phí.'))}
  const bell=()=>snapshot&&route==='fleet'?tasks(snapshot.data):op('go:fleet','Xem cảnh báo điều phối','bell-ring','btn soft')
- const note=e=>[e.driverName&&e.driverName!==e.actor?e.driverName:'',e.ref,e.managerName,e.teamName,status[e.status],
+ const note=e=>[e.name||'',e.driverName&&e.driverName!==e.actor?e.driverName:'',e.ref,e.managerName,e.teamName,status[e.status],
   e.start&&e.end?stamp(e.start)+' – '+(date(e.start)===date(e.end)?clock(e.end):stamp(e.end)):'',
   e.amount!=null?(e.paymentKind==='cod'?'COD · ':e.paymentKind==='outside'?'Phí ngoài · ':'')+amount(e.amount):'',
   e.count!=null?'Số lượng '+e.count:''].filter(Boolean).join(' · ')

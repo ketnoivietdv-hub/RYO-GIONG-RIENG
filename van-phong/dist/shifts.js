@@ -158,9 +158,11 @@
       ${pending&&d?.enabled?sh('approve','Duyệt','btn sm primary','check'):''}
       ${pending?sh('reject','Từ chối','btn sm'):(upcoming||vacant)?sh('cancel','Hủy ca','btn sm danger'):''}
     </div>`:''
+    const who=unassigned?'Chưa gắn shipper':d?driverName(d):'Shipper không còn trong danh sách'
+    const source=unassigned?vacant?'Ca trống · gắn shipper khi cần':'Ca trống':s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'
     return `<article class="sr-row sh-row" data-shift-id="${esc(s.id)}">
-      <div class="sr-grow"><strong>${unassigned?'Chưa gắn shipper':d?driverName(d):'Shipper không còn trong danh sách'}</strong>
-        <small>${unassigned?vacant?'Ca trống · gắn shipper khi cần':'Ca trống':s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'}</small></div>
+      <div class="sr-grow"><strong>${s.name?esc(s.name):who}</strong>
+        <small>${s.name?who+' · ':''}${source}</small></div>
       <div><strong>${period(s.start,s.end)}</strong><small>${duration(s.end-s.start)}</small></div>
       <div class="sr-grow"><div class="wrap gap6">${pill(a.label,a.tone)}${a.late?pill('Trễ '+a.late+' phút','orange'):''}</div>
         ${a.detail?`<small>${esc(a.detail)}</small>`:''}</div>
@@ -172,15 +174,16 @@
     const tomorrow=date(now+dayMs),max=date(now+90*dayMs)
     const preset=view.from&&view.from>=tomorrow&&view.from<=max?view.from:tomorrow
     modal('Tạo ca làm việc',`<div class="stack" id="sh-editor">
+      ${field('Tên ca',`<input type="text" id="sh-name" list="sh-names" maxlength="40" value="Ca sáng" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
       ${field('Shipper',`<select id="sh-driver">${option('','Chưa gắn · chọn sau')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}
       ${field('Ngày bắt đầu ca',`<input type="date" id="sh-date" min="${date(now)}" max="${max}" value="${preset}">`)}
       <div class="fields">${field('Giờ vào','<input type="time" id="sh-start" value="06:00">')}${field('Giờ ra','<input type="time" id="sh-end" value="14:00">')}</div>
       <div class="wrap gap6">
-        <button type="button" class="chip" data-preset="06:00">Sáng · 06:00 – 14:00</button>
-        <button type="button" class="chip" data-preset="14:00">Chiều · 14:00 – 22:00</button>
+        <button type="button" class="chip" data-preset="06:00" data-name="Ca sáng">Sáng · 06:00 – 14:00</button>
+        <button type="button" class="chip" data-preset="14:00" data-name="Ca tối">Chiều · 14:00 – 22:00</button>
       </div>
       <div id="sh-preview" role="status" aria-live="polite"></div>
-      <p class="small">Dùng giờ Việt Nam. Có thể tạo ca trống rồi gắn shipper sau. Nếu giờ ra sớm hơn giờ vào, ca kết thúc hôm sau. Ca gắn shipper ngay được duyệt luôn.</p>
+      <p class="small">Đặt tên ca (Ca sáng, Ca tối). Có thể tạo ca trống rồi gắn shipper sau. Giờ Việt Nam. Nếu giờ ra sớm hơn giờ vào, ca kết thúc hôm sau. Ca gắn shipper ngay được duyệt luôn.</p>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-save">${icon('check',17)} Tạo ca trống</button></div>
     </div>`)
     const form=$('#sh-editor'),save=$('#sh-save'),preview=$('#sh-preview')
@@ -188,6 +191,8 @@
     const openedAt=Date.now()
     function read(){
       const d=people.find(d=>d.id===$('#sh-driver').value)
+      const name=$('#sh-name').value.trim().normalize('NFC').replace(/ +/g,' ')
+      if(!name||name.length>40)throw Error('Nhập tên ca, tối đa 40 ký tự. Ví dụ Ca sáng, Ca tối.')
       const dt=$('#sh-date').value,from=$('#sh-start').value,to=$('#sh-end').value
       if(!dt||!from||!to||from===to)throw Error('Điền ngày, giờ vào và giờ ra khác nhau.')
       const start=Date.parse(dt+'T'+from+'+07:00')
@@ -198,16 +203,16 @@
       if(d){
         const clash=shifts.find(s=>s.driverId===d.id&&(s.state==='approved'||(s.state==='pending'&&s.start>current))&&s.start<end&&s.end>start)
         if(clash)throw Error('Trùng với ca '+period(clash.start,clash.end)+' ngày '+nice(date(clash.start))+'. Vui lòng chọn giờ khác.')
-        return {action:'shiftCreate',id:d.id,version:d.version,start,end}
+        return {action:'shiftCreate',id:d.id,version:d.version,name,start,end}
       }
-      return {action:'shiftOpen',start,end}
+      return {action:'shiftOpen',name,start,end}
     }
     function update(){
       try{
         const body=read()
-        const {start,end}=body
+        const {start,end,name}=body
         const vacant=body.action==='shiftOpen'
-        preview.innerHTML=line(`<b>${duration(end-start)}</b> · ${nice(date(start))} · ${period(start,end)}${date(start)!==date(end)?' · Ra ngày '+nice(date(end)):''}${vacant?' · Chưa gắn shipper':''}`,'calendar-check')
+        preview.innerHTML=line(`<b>${esc(name)}</b> · ${duration(end-start)} · ${nice(date(start))} · ${period(start,end)}${date(start)!==date(end)?' · Ra ngày '+nice(date(end)):''}${vacant?' · Chưa gắn shipper':''}`,'calendar-check')
         save.disabled=false
         save.textContent=vacant?'Tạo ca trống':'Xác nhận xếp ca'
       }catch(e){
@@ -217,9 +222,11 @@
     }
     form.oninput=form.onchange=update
     form.onclick=e=>{
-      const preset=e.target.closest('[data-preset]')?.dataset.preset
-      if(!preset)return
+      const chip=e.target.closest('[data-preset]')
+      if(!chip)return
+      const preset=chip.dataset.preset
       $('#sh-start').value=preset;$('#sh-end').value=preset==='06:00'?'14:00':'22:00'
+      if(chip.dataset.name)$('#sh-name').value=chip.dataset.name
       update()
     }
     update()
@@ -229,30 +236,33 @@
     const people=drivers.filter(d=>d.enabled)
     if(!people.length)return notify('Cần ít nhất một shipper đang hoạt động.')
     modal('Gắn shipper vào ca',`<div class="stack" id="sh-assign">
+      ${field('Tên ca',`<input type="text" id="sh-fill-name" list="sh-fill-names" maxlength="40" value="${esc(s.name||'')}" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-fill-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
       ${field('Shipper',`<select id="sh-fill-driver">${option('','Hãy chọn shipper')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}
-      <p class="small">${nice(date(s.start))} · ${period(s.start,s.end)} · ${duration(s.end-s.start)}</p>
+      <p class="small">${s.name?esc(s.name)+' · ':''}${nice(date(s.start))} · ${period(s.start,s.end)} · ${duration(s.end-s.start)}</p>
       <div id="sh-fill-preview" role="status" aria-live="polite"></div>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-fill">${icon('check',17)} Gắn shipper</button></div>
     </div>`)
     const form=$('#sh-assign'),save=$('#sh-fill'),preview=$('#sh-fill-preview')
     function read(){
       const d=people.find(d=>d.id===$('#sh-fill-driver').value)
+      const name=$('#sh-fill-name').value.trim().normalize('NFC').replace(/ +/g,' ')
+      if(!name||name.length>40)throw Error('Nhập tên ca, tối đa 40 ký tự. Ví dụ Ca sáng, Ca tối.')
       if(!d)throw Error('Hãy chọn shipper.')
       const clash=shifts.find(row=>row.driverId===d.id&&(row.state==='approved'||(row.state==='pending'&&row.start>now))&&row.start<s.end&&row.end>s.start)
       if(clash)throw Error('Shipper đã có ca trùng '+period(clash.start,clash.end)+'.')
-      return {action:'shiftAssign',id:d.id,version:d.version,shift:s.id}
+      return {action:'shiftAssign',id:d.id,version:d.version,shift:s.id,name}
     }
     function update(){
       try{
-        read()
-        preview.innerHTML=line('Ca chuyển sang đã xếp cho shipper đã chọn. Shipper vẫn tự vào ca trên trang chấm công.','user-round')
+        const {name}=read()
+        preview.innerHTML=line(`<b>${esc(name)}</b> chuyển sang đã xếp cho shipper đã chọn. Shipper vẫn tự vào ca trên trang chấm công.`,'user-round')
         save.disabled=false
       }catch(e){
         preview.innerHTML=`<div class="fl-alert">${esc(e.message)}</div>`
         save.disabled=true
       }
     }
-    form.onchange=update
+    form.oninput=form.onchange=update
     update()
     commit(root,save,write,read,'Đã gắn shipper vào ca.')
   }
@@ -318,8 +328,8 @@
       if(Object.hasOwn(ranges,cmd))return show({from:ranges[cmd][0],to:ranges[cmd][1]})
       if(cmd==='reset')return show({person:'',from:'',to:'',stage:'all'})
       if(cmd==='more'){view.limit+=30;draw();return}
-      if(cmd==='csv')return csv('Lich-ca-'+today,[['Shipper','Tài khoản','Ngày vào','Giờ vào','Ngày ra','Giờ ra','Nguồn','Duyệt ca','Ghi nhận','Vào thực tế','Ra trước khi hết ca','Phút có mặt trong ca','Phút vào trễ','Cập nhật lúc'],
-        ...selected.map(({d,s,a})=>[d?.name||(!s.driverId?'Chưa gắn':''),d?d.enabled?'Hoạt động':'Đã khóa':!s.driverId?'Ca trống':'',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),!s.driverId?'Ca trống':s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
+      if(cmd==='csv')return csv('Lich-ca-'+today,[['Tên ca','Shipper','Tài khoản','Ngày vào','Giờ vào','Ngày ra','Giờ ra','Nguồn','Duyệt ca','Ghi nhận','Vào thực tế','Ra trước khi hết ca','Phút có mặt trong ca','Phút vào trễ','Cập nhật lúc'],
+        ...selected.map(({d,s,a})=>[s.name||'',d?.name||(!s.driverId?'Chưa gắn':''),d?d.enabled?'Hoạt động':'Đã khóa':!s.driverId?'Ca trống':'',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),!s.driverId?'Ca trống':s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])
       if(cmd==='add')return shiftEditor(root,drivers,now,write,view,shifts)
       const row=byId.get(b.closest('[data-shift-id]')?.dataset.shiftId)
       if(!row)return notify('Hãy tải lại danh sách ca.')
@@ -335,7 +345,7 @@
         reject:['shiftReject','Từ chối đăng ký','Đã từ chối đăng ký ca.','Shipper có thể đăng ký một khung giờ khác.'],
         cancel:['shiftCancel','Hủy ca','Đã hủy ca làm việc.',vacant?'Ca trống sẽ không còn trên lịch.':'Shipper sẽ thấy ca đã hủy khi tải lại lịch.']
       }[cmd]
-      confirmation(root,'sh-confirm',write,label+'?',`<div class="sr-check"><strong>${esc(d?d.name:'Chưa gắn shipper')}</strong><p>${nice(date(s.start))} · ${period(s.start,s.end)}</p></div><p class="muted">${help}</p>`,
+      confirmation(root,'sh-confirm',write,label+'?',`<div class="sr-check"><strong>${esc(s.name||(d?d.name:'Chưa gắn shipper'))}</strong><p>${s.name?(d?d.name+' · ':'Chưa gắn shipper · '):''}${nice(date(s.start))} · ${period(s.start,s.end)}</p></div><p class="muted">${help}</p>`,
         vacant?{action,shift:s.id}:{action,id:d.id,version:d.version,shift:s.id},label,message,cmd!=='approve')
     }
     draw()

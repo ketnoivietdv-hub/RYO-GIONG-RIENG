@@ -820,7 +820,7 @@ function teamRoster(ledger,team,now,issued) {
   const live=new Set(ledger.drivers.filter(d=>d.enabled&&ids.has(d.id)).map(d=>d.id))
   const shiftStates=rights.includes('shift')?new Set(['pending','approved']):new Set(['approved'])
   const roster=ledger.shifts.filter(s=>live.has(s.driverId)&&shiftStates.has(s.state)&&s.end>now)
-    .map(({id,driverId,start,end,state,by})=>({id,driverId,start,end,state,by})).sort((a,b)=>a.start-b.start)
+    .map(({id,driverId,start,end,state,by,name})=>({id,driverId,start,end,state,by,...(name?{name}:{})})).sort((a,b)=>a.start-b.start)
   if(roster.length)view.shifts=roster
   if(team.commissionId && ledger.managers.some(m=>m.id===team.commissionId))
     view.commission=commissionSummary(ledger,team.commissionId,live,now)
@@ -935,12 +935,12 @@ async function applyTeamCrew(ledger,team,body,now,rights){
 function applyTeamShift(ledger,team,body,now,rights){
   if(!rights.includes('shift'))fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
   const create=body.action==='shiftCreate'
-  const fields=new Set(['action','code','id','version','teamVersion',...(create?['start','end']:['shift'])])
+  const fields=new Set(['action','code','id','version','teamVersion',...(create?['start','end','name']:['shift'])])
   assertTeamFields(body,fields)
   const driver=teamMember(ledger,team,body.id,!['shiftReject','shiftCancel'].includes(body.action))
   if(team.version!==body.teamVersion||driver.version!==body.version)conflict()
   const details=changeOperation(ledger,driver,{action:body.action,id:body.id,version:body.version,
-    ...(create?{start:body.start,end:body.end}:{shift:body.shift})},now,'team')
+    ...(create?{start:body.start,end:body.end,name:body.name}:{shift:body.shift})},now,'team')
   teamLog(ledger,team,now,body.action,{driverId:driver.id,driverName:driver.name,...details})
   return {driver,details}
 }
@@ -1080,8 +1080,8 @@ function bookView(ledger, driver, now) {
   const events = driver.events.filter((e,i) => e.at >= from || i === prior)
     .map(({at,status}) => ({at,status}))
   const shifts = ledger.shifts.filter(s => s.driverId === driver.id && s.end >= from)
-    .map(({id,driverId,start,end,state,created,updated,by}) =>
-      ({id,driverId,start,end,state,created,updated,by})).sort((a,b) => a.start-b.start)
+    .map(({id,driverId,start,end,state,created,updated,by,name}) =>
+      ({id,driverId,start,end,state,created,updated,by,...(name?{name}:{})})).sort((a,b) => a.start-b.start)
   return {...ownView(driver,now), book:{from,orders,outside,events,shifts}}
 }
 
@@ -1129,19 +1129,24 @@ function shiftWindow(body, now) {
   return {start,end}
 }
 
+function shiftLabel(body) {
+  return requiredText(body.name, 40, 'Tên ca').normalize('NFC').replace(/ +/g, ' ')
+}
+
 function vacantShiftOperation(ledger, body, now) {
   if (body.action === 'shiftOpen') {
     const {start,end} = shiftWindow(body, now)
-    const shift = {id:crypto.randomUUID(),driverId:null,start,end,created:now,updated:now,by:'admin',state:'open'}
+    const name = shiftLabel(body)
+    const shift = {id:crypto.randomUUID(),driverId:null,start,end,name,created:now,updated:now,by:'admin',state:'open'}
     ledger.shifts.push(shift)
-    return {shift:shift.id,start,end}
+    return {shift:shift.id,start,end,name}
   }
   const shift = ledger.shifts.find(s => s.id === body.shift && s.state === 'open' && !s.driverId)
   if (!shift || shift.start <= now) fail(409,'Ca không còn trống hoặc đã bắt đầu.')
   if (body.action !== 'shiftCancel') fail(400,'Thao tác không hợp lệ.')
   shift.state = 'cancelled'
   shift.updated = now
-  return {shift:shift.id,start:shift.start,end:shift.end}
+  return {shift:shift.id,start:shift.start,end:shift.end,...(shift.name?{name:shift.name}:{})}
 }
 
 // A scheduled shift is separate from attendance. It never changes the
@@ -1157,10 +1162,11 @@ function shiftOperation(ledger, driver, body, now, by) {
     const {start,end} = shiftWindow(body, now)
     shift = {id:crypto.randomUUID(),driverId:driver.id,start,end,created:now,updated:now,by,
       state:action === 'shiftCreate' ? 'approved' : 'pending'}
+    if (action === 'shiftCreate') shift.name = shiftLabel(body)
   } else if (assign) {
     shift = ledger.shifts.find(s => s.id === body.shift && s.state === 'open' && !s.driverId)
     if (!shift || shift.start <= now) fail(409,'Ca không còn trống hoặc đã bắt đầu.')
-    Object.assign(shift,{driverId:driver.id,state:'approved',updated:now,by})
+    Object.assign(shift,{driverId:driver.id,state:'approved',updated:now,by,name:shiftLabel(body)})
   } else {
     shift = ledger.shifts.find(s => s.id === body.shift && s.driverId === driver.id)
     if (!shift || shift.start <= now) fail(409,'Ca không còn hợp lệ hoặc đã bắt đầu.')
@@ -1176,12 +1182,12 @@ function shiftOperation(ledger, driver, body, now, by) {
       s.start < shift.end && shift.start < s.end))
     fail(409,'Shipper đã có ca trùng giờ đang chờ duyệt hoặc đã duyệt.')
   if (create) ledger.shifts.push(shift)
-  return {shift:shift.id,start:shift.start,end:shift.end}
+  return {shift:shift.id,start:shift.start,end:shift.end,...(shift.name?{name:shift.name}:{})}
 }
 
 function operationFields(body, isAdmin) {
   if (isAdmin && body.action === 'shiftOpen') {
-    if (Object.keys(body).some(k => !['action','start','end'].includes(k)))
+    if (Object.keys(body).some(k => !['action','start','end','name'].includes(k)))
       fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
     return
   }
@@ -1195,9 +1201,11 @@ function operationFields(body, isAdmin) {
   case 'myBook': break
   case 'reportPaid': fields.push('amount','trip','ref'); break
   case 'rejectPayment': fields.push('trip','ref'); break
-  case 'shiftCreate':
+  case 'shiftCreate': fields.push('start','end','name'); break
   case 'shiftRequest': fields.push('start','end'); break
-  default: fields.push('shift')
+  default:
+    fields.push('shift')
+    if (body.action === 'shiftAssign') fields.push('name')
   }
   if (Object.keys(body).some(k => !fields.includes(k)))
     fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')

@@ -299,6 +299,12 @@
   <form id="shiftForm" autocomplete="off" method="post">
     <h2 id="shiftDialogTitle">Xếp ca</h2>
     <fieldset id="shiftFields">
+      <label for="shiftName">Tên ca</label>
+      <input id="shiftName" type="text" list="shiftNames" maxlength="40" required value="Ca sáng" placeholder="Ca sáng, Ca tối" autocomplete="off">
+      <datalist id="shiftNames">
+        <option value="Ca sáng"></option>
+        <option value="Ca tối"></option>
+      </datalist>
       <label for="shiftDriver">Shipper</label>
       <select id="shiftDriver" required></select>
       <label for="shiftDate">Ngày bắt đầu ca</label>

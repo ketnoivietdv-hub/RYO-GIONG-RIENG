@@ -91,7 +91,7 @@
     const past=book.shifts.filter(s=>!future.includes(s)).sort((a,b)=>b.updated-a.updated)
     const names={pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Không duyệt',cancelled:'Đã hủy'}
     const row=s=>'<div class="book-row"><div class="book-title"><b>'+localDate(s.start)+'</b>'+tag(s.state==='pending'&&!awaitingApproval(s)?'Quá hạn duyệt':names[s.state],awaitingApproval(s)?'amber':s.state==='approved'?'green':'')+'</div>'+
-      '<p>'+clockSpan(s.start,s.end)+'</p>'+
+      '<p>'+(s.name?escape(s.name)+' · ':'')+clockSpan(s.start,s.end)+'</p>'+
       (awaitingApproval(s)?'<button type="button" data-work class="drop-shift" data-cancel-shift="'+escape(s.id)+'">Rút đăng ký</button>':'')+'</div>'
     setHTML('shiftList',(future.map(row).join('')||'<p class="blank">Chưa có ca sắp tới.</p>')+
       (past.length?'<button id="pastShifts" aria-expanded="'+recentShifts+'" type="button">'+(recentShifts?'Thu gọn lịch sử':'Lịch sử đăng ký')+' ('+past.length+')</button>'+(recentShifts?past.map(row).join(''):''):''))

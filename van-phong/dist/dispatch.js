@@ -289,6 +289,7 @@
         if(a.driverName){
           const bits=[]
           if(states[a.before]&&states[a.after])bits.push(states[a.before]+' đến '+states[a.after])
+          if(a.name)bits.push(a.name)
           if(Number.isFinite(a.start)&&Number.isFinite(a.end))bits.push(dateTime(a.start)+' – '+(fmtDay.format(a.start)===fmtDay.format(a.end)?fmtTime.format(a.end):dateTime(a.end)))
           if(Number.isInteger(a.count))bits.push(a.count+' đơn ngoài')
           return `${esc(a.driverName)}${a.ref?' · '+esc(a.ref):''}${bits.length?'<small>'+esc(bits.join(' · '))+'</small>':''}`
