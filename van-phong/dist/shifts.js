@@ -228,7 +228,7 @@
     const people=drivers.filter(d=>d.enabled)
     if(!people.length)return notify('Cần ít nhất một shipper đang hoạt động.')
     modal('Gắn shipper vào ca',`<div class="stack" id="sh-assign">
-      ${driverSelect('sh-fill-driver',people,false)}
+      ${field('Shipper',`<select id="sh-fill-driver">${option('','Hãy chọn shipper')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}
       <p class="small">${nice(date(s.start))} · ${period(s.start,s.end)} · ${duration(s.end-s.start)}</p>
       <div id="sh-fill-preview" role="status" aria-live="polite"></div>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-fill">${icon('check',17)} Gắn shipper</button></div>

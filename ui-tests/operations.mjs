@@ -129,6 +129,8 @@ async function test(){
   assert.equal(vacant.driverId,null)
   assert.match(a.text('#sh-list'),/Chưa gắn shipper/)
   await a.click('[data-shift=fill]')
+  assert.equal(a.$('#sh-fill-driver').value,'')
+  assert.equal(a.$('#sh-fill').disabled,true)
   a.fill('#sh-fill-driver',issued.id)
   await a.click('#sh-fill')
   assert.equal((await state()).shifts.find(s=>s.id===vacant.id).driverId,issued.id)
