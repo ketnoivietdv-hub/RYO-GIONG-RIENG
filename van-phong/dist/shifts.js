@@ -174,8 +174,8 @@
     const tomorrow=date(now+dayMs),max=date(now+90*dayMs)
     const preset=view.from&&view.from>=tomorrow&&view.from<=max?view.from:tomorrow
     modal('Tạo ca làm việc',`<div class="stack" id="sh-editor">
-      ${field('Tên ca',`<input type="text" id="sh-name" list="sh-names" maxlength="40" value="Ca sáng" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
-      ${field('Shipper',`<select id="sh-driver">${option('','Chưa gắn · chọn sau')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}
+      <div class="fields">${field('Tên ca',`<input type="text" id="sh-name" list="sh-names" maxlength="40" value="Ca sáng" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
+      ${field('Shipper',`<select id="sh-driver">${option('','Chưa gắn · chọn sau')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}</div>
       ${field('Ngày bắt đầu ca',`<input type="date" id="sh-date" min="${date(now)}" max="${max}" value="${preset}">`)}
       <div class="fields">${field('Giờ vào','<input type="time" id="sh-start" value="06:00">')}${field('Giờ ra','<input type="time" id="sh-end" value="14:00">')}</div>
       <div class="wrap gap6">
@@ -183,7 +183,7 @@
         <button type="button" class="chip" data-preset="14:00" data-name="Ca tối">Chiều · 14:00 – 22:00</button>
       </div>
       <div id="sh-preview" role="status" aria-live="polite"></div>
-      <p class="small">Đặt tên ca (Ca sáng, Ca tối). Có thể tạo ca trống rồi gắn shipper sau. Giờ Việt Nam. Nếu giờ ra sớm hơn giờ vào, ca kết thúc hôm sau. Ca gắn shipper ngay được duyệt luôn.</p>
+      <p class="small">Tên ca hiện trên lịch. Để trống shipper nếu gắn sau. Giờ ra sớm hơn giờ vào thì ca kết thúc hôm sau.</p>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-save">${icon('check',17)} Tạo ca trống</button></div>
     </div>`)
     const form=$('#sh-editor'),save=$('#sh-save'),preview=$('#sh-preview')
@@ -236,8 +236,8 @@
     const people=drivers.filter(d=>d.enabled)
     if(!people.length)return notify('Cần ít nhất một shipper đang hoạt động.')
     modal('Gắn shipper vào ca',`<div class="stack" id="sh-assign">
-      ${field('Tên ca',`<input type="text" id="sh-fill-name" list="sh-fill-names" maxlength="40" value="${esc(s.name||'')}" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-fill-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
-      ${field('Shipper',`<select id="sh-fill-driver">${option('','Hãy chọn shipper')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}
+      <div class="fields">${field('Tên ca',`<input type="text" id="sh-fill-name" list="sh-fill-names" maxlength="40" value="${esc(s.name||'')}" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-fill-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
+      ${field('Shipper',`<select id="sh-fill-driver">${option('','Hãy chọn shipper')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}</div>
       <p class="small">${s.name?esc(s.name)+' · ':''}${nice(date(s.start))} · ${period(s.start,s.end)} · ${duration(s.end-s.start)}</p>
       <div id="sh-fill-preview" role="status" aria-live="polite"></div>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-fill">${icon('check',17)} Gắn shipper</button></div>
