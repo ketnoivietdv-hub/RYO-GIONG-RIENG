@@ -8,7 +8,10 @@
   const options={free:'Rảnh',outside:'Đi đơn ngoài',break:'Nghỉ ngắn',off:'Kết thúc ca'}
   const names={assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy đơn',broadcast:'Tạo đơn ngoài',shift:'Sắp ca',crew:'Shipper'}
   const time=(ms,day=false)=>new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false,...(day?{day:'2-digit',month:'2-digit'}:{})})
-  const prettyPhone=v=>String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  const prettyPhone=v=>{
+    const d=String(v||'').replace(/\D/g,'')
+    return d==='0944896959'||d==='84944896959'?'0944.89.69.59':String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  }
   const parsePhone=s=>{
     const value=String(s||'').trim()
     if(!value||value.length>24||/[^\d .()+-]/.test(value))return ''

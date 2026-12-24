@@ -181,10 +181,10 @@
       </details>
       <section id="offers" aria-labelledby="offerTitle" hidden>
         <div class="offer-heading" aria-live="polite" aria-atomic="true">
-          <h2 id="offerTitle">Đơn ngoài chờ nhận</h2>
+          <h2 id="offerTitle">Đơn chờ nhận</h2>
           <span id="offerCount"></span>
         </div>
-        <small>Trang tự cập nhật mỗi 8 giây khi đang mở. Bấm “Nhận đơn” rồi chờ hệ thống xác nhận.</small>
+        <small>Bấm Nhận đơn khi đã dừng xe. Trang tự làm mới.</small>
         <div id="offerList"></div>
         <p id="offerEmpty">Chưa có đơn mới.</p>
       </section>
@@ -196,15 +196,15 @@
           <h3>Thông tin giao hàng</h3>
           <p id="offerDetails"></p>
         </div>
-        <small>Chỉ bấm hoàn tất khi đã giao xong. Hệ thống sẽ tự cộng 1 đơn ngoài.</small>
+        <small>Chỉ hoàn tất khi đã giao xong. Sẽ cộng 1 đơn ngoài.</small>
         <button type="button" id="offerFinish" class="action main" data-work><svg><use href="#ok"/></svg>Hoàn tất đơn ngoài</button>
         <button type="button" id="offerCancel" class="action end" data-work>Hủy đơn ngoài</button>
       </section>
       <div id="controls" class="card controls">
-        <h2 id="actionTitle">Đổi trạng thái</h2>
+        <h2 id="actionTitle">Trong ca</h2>
         <p id="instruction"></p>
         <div id="activeOrder" hidden>Mã đơn <b id="activeRef"></b></div>
-        <button type="button" id="outside" class="action main" data-work hidden><svg><use href="#route"/></svg>Đi đơn ngoài tự nhận</button>
+        <button type="button" id="outside" class="action main" data-work hidden><svg><use href="#route"/></svg>Đi đơn ngoài</button>
         <form id="job" autocomplete="off" method="post" hidden>
           <label for="ref">Mã đơn Ryo <small>(nếu có)</small></label>
           <input id="ref" maxlength="40" type="text" placeholder="Nhập mã đơn" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="ref-note">
@@ -217,13 +217,13 @@
           <button type="button" id="break" class="action" data-work hidden><svg><use href="#coffee"/></svg>Nghỉ ngắn</button>
         </div>
         <button type="button" id="off" class="action end" data-work hidden><svg><use href="#exit"/></svg>Kết thúc ca</button>
-        <p class="fee">Với đơn ngoài tự nhận trong ca, điều phối xác nhận phí theo hai mức đã cài ở Bảng giá. Với đơn do văn phòng hoặc quản lý tạo, hãy kiểm tra phí trước khi nhận.</p>
+        <p class="fee">Phí đơn tự nhận do văn phòng chốt. Đơn VP gửi: xem phí trước khi nhận.</p>
       </div>
       </div>
     </section>
     <footer>
       <p><svg><use href="#alert"/></svg>Hãy dừng xe ở nơi an toàn trước khi thao tác.</p>
-      <a href="tel:0944896959"><svg><use href="#phone"/></svg>Hỗ trợ · 0944 896 959</a>
+      <a href="tel:0944896959"><svg><use href="#phone"/></svg>Hỗ trợ · 0944.89.69.59</a>
     </footer>
   </main>
 </div>

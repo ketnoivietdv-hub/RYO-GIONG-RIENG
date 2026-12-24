@@ -9,7 +9,10 @@
   let offers=[], currentOffer=null, reviewing=null, serverOffset=0, lastList='', expiryTimer
   const seenOffers=new Map()
   const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN')+' đ':''
-  const prettyPhone=v=>String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  const prettyPhone=v=>{
+    const d=String(v||'').replace(/\D/g,'')
+    return d==='0944896959'||d==='84944896959'?'0944.89.69.59':String(v||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3')
+  }
   const fare=o=>money(o.fare)||'Chưa báo giá'
   const percent=o=>o.rateMode==='percent'&&Number.isInteger(o.rateBps)?' ('+(o.rateBps/100).toLocaleString('vi-VN')+'%)':''
   const rate=o=>money(o.rate)?money(o.rate)+percent(o):'Chốt sau'
@@ -425,13 +428,13 @@
     $('synced').textContent='Cập nhật '+time(result.now)+' · giờ VN'
     $('activeOrder').hidden=!active
     $('activeRef').textContent=active?me.active.ref:''
-    $('actionTitle').textContent=active?'Đơn đang giao':off?'Bắt đầu ca giao hàng':'Đổi trạng thái'
-    $('instruction').textContent=active?'Chỉ xác nhận hoàn tất khi đã giao xong. Nếu cần hủy đơn, hãy gọi điều phối viên.':({
-      off:'Vào ca khi bạn có thể nhận đơn mới.',
-      free:'Nếu tự tìm được khách, bấm “Đi đơn ngoài tự nhận” khi khởi hành. Khi về, bấm “Rảnh” và xác nhận số đơn đã giao.',
-      ryo:'Bạn đang báo bận không kèm mã đơn. Chọn sẵn sàng khi có thể nhận chuyến mới.',
-      outside:'Khi về, bấm “Rảnh” và xác nhận số đơn ngoài đã giao trong chuyến này.',
-      break:'Chọn sẵn sàng khi bạn quay lại làm việc.'
+    $('actionTitle').textContent=active?'Đơn đang giao':off?'Bắt đầu ca':'Trong ca'
+    $('instruction').textContent=active?'Chỉ hoàn tất khi đã giao xong. Hủy thì gọi điều phối.':({
+      off:'Bấm Vào ca khi sẵn sàng nhận đơn.',
+      free:'Đơn tự tìm: bấm lúc đi. Về thì Rảnh và báo số đơn.',
+      ryo:'Đang bận không mã. Bấm Rảnh khi nhận được chuyến mới.',
+      outside:'Về thì bấm Rảnh và báo số đơn chuyến này.',
+      break:'Bấm Rảnh khi quay lại làm.'
     })[s]
     $('done').hidden=!active
     $('job').hidden=active||s!=='free'
@@ -601,7 +604,7 @@
     const submit=()=>send('status',payload)
     if(status==='off')return confirmChange('Kết thúc ca?','Bạn sẽ ngừng nhận đơn cho đến khi vào ca trở lại.','Kết thúc ca',submit)
     if(status==='ryo'&&!ref)return confirmChange('Báo bận không kèm mã đơn?','Chuyến này sẽ không được tính vào số đơn hoàn tất.','Báo bận',submit)
-    if(status!=='ryo'&&$('ref').value.trim())return confirmChange('Bỏ mã đơn đang nhập?','Mã chưa nhận sẽ được xóa khi đổi trạng thái.','Đổi trạng thái',submit)
+    if(status!=='ryo'&&$('ref').value.trim())return confirmChange('Bỏ mã đơn đang nhập?','Mã chưa nhận sẽ bị xóa.','Tiếp tục',submit)
     submit()
   }
   $('signin').addEventListener('submit',e=>{
