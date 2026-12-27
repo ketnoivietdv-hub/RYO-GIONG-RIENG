@@ -89,7 +89,7 @@ async function test(){
  console.log('Payroll calculation 5,000 + 10% × 17,000 and 3 CSV downloads OK')
  await checkOutside()
  await tab('board');await f('manage');await f('rotate');await f('doRotate');assert(a.$('#fl-secret')?.value!==code)
- await f('copyCode');await f('close');await dc('refresh');assert(d.$('#board').hidden);assert.equal(d.w.sessionStorage.length,0)
+  await f('copyCode');await f('close');await dc('refresh');assert(d.$('#board').hidden);assert.equal(d.w.localStorage.length,0)
  await dc('paste');await dc('enter');assert(!d.$('#board').hidden);await dc('off');await dc('confirm');assert.equal((await driverState()).status,'off')
  await dc('free');assert.equal((await driverState()).status,'free')
  await f('refresh');await f('assign');a.fill('#fl-ref','GR-RACE');a.fill('#fl-fee','18.000');a.fill('#fl-cod','0');await f('saveOrder')
@@ -103,7 +103,7 @@ async function test(){
  assert.equal(d.$('#outsideCount').textContent,'4');assert.equal((await driverState()).outside.at(-1).count,0)
  await tab('board');await f('refresh');await f('status');a.fill('#fl-status','outside');await dc('break');await f('saveStatus');assert(a.$('#fl-reload'));await f('reload');assert(a.$('.fl-break'));await dc('free')
  console.log('Stale actions on both devices, cancel, shipper-entered order, missing fee edit, zero trip OK')
- await dc('logout');await dc('confirm');assert(d.$('#board').hidden);assert.equal(d.w.sessionStorage.length,0)
+  await dc('logout');await dc('confirm');assert(d.$('#board').hidden);assert.equal(d.w.localStorage.length,0)
  await f('refresh');await a.click('a[href="#home"]');await a.click('a[href="#fleet"]');assert(a.$('#fleet .fl-driver'));assert.equal(errors.length,0)
  // A second driver should see a clean account and no history from another driver.
  await f('add');a.fill('#fl-name','Ngọc thử');await f('create');assert(a.$('#fl-secret')?.value && a.$('#fl-secret').value!==code)
