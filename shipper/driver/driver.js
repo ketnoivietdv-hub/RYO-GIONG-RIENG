@@ -541,7 +541,7 @@
       })
       const result=await response.json().catch(()=>null)
       if(request!==ctrl)return
-      if(response.status===401){reset('Mật khẩu hoặc tên chưa đúng. Kiểm tra lại hoặc liên hệ điều phối viên.');return}
+      if(response.status===401){reset('Mật khẩu hoặc tên đăng nhập chưa đúng. Kiểm tra lại hoặc liên hệ điều phối viên.');return}
       if(!response.ok||!result?.driver||!Object.hasOwn(labels,result.driver.status)||(forBook&&!result.book)){
         if(forBook&&!book)$('bookLoading').textContent='Chưa tải được dữ liệu cá nhân. Vui lòng làm mới.'
         const msg=typeof result?.error==='string'?result.error:'Chưa nhận được dữ liệu hợp lệ từ máy chủ.'
@@ -635,7 +635,7 @@
     e.preventDefault()
     loginName=validLogin($('who').value)
     const value=validSecret($('code').value)
-    if(!loginName){tell('Nhập đúng tên trên danh sách văn phòng.');$('who').focus();return}
+    if(!loginName){tell('Nhập tên đăng nhập.');$('who').focus();return}
     if(!value){tell('Mật khẩu 8–80 ký tự.');$('code').focus();return}
     tell();send('me',{},value)
   })

@@ -124,7 +124,7 @@
       const needsPassword=creating||action==='teamRotate'
       const title=creating?'Xác nhận cấp quyền':saving?'Xác nhận thay đổi':revoke?'Thu hồi quyền truy cập?':team.enabled?'Đổi mật khẩu quản lý?':'Mở lại quyền truy cập?'
       const submit=creating?'Tạo và đặt mật khẩu':saving?'Lưu thay đổi':revoke?'Thu hồi quyền':team.enabled?'Đổi mật khẩu':'Mở lại và đặt mật khẩu'
-      const notice=creating?'Quản lý đăng nhập /quan-ly bằng đúng tên nhóm và mật khẩu này.':
+      const notice=creating?'Quản lý đăng nhập /quan-ly bằng tên đăng nhập ngắn và mật khẩu này.':
         revoke?'Mật khẩu hiện tại hết hiệu lực. Shipper vẫn thuộc nhóm đến khi bạn bỏ chọn họ trong phần Chỉnh sửa.':
         !saving?'Mật khẩu trước hết hiệu lực. Gửi mật khẩu mới cho đúng người quản lý.':
         !team.enabled?'Thay đổi sẽ được lưu. Nhóm vẫn bị thu hồi quyền đến khi bạn mở lại và đặt mật khẩu mới.':
@@ -137,7 +137,8 @@
         ${removed.length?`<div class="tm-scope"><b>Gỡ khỏi nhóm</b><div class="wrap gap6 tm-tags">${memberTags(removed,map)}</div></div>`:''}
         ${!revoke && next.commissionId?line('<b>'+(team?.commissionId===next.commissionId?'Tiếp tục cho xem':'Cấp quyền xem')+' tổng hoa hồng của '+esc(managers.find(m=>m.id===next.commissionId)?.name||'')+'</b><br>Người giữ mã xem được hoa hồng hôm nay, tháng này và số chưa đối soát mọi kỳ. Chỉ tính chuyến của quản lý đã chọn từ shipper đang hoạt động trong nhóm trên, kể cả chuyến trước khi vào nhóm. Hãy kiểm tra đúng người trước khi lưu.','lock-keyhole'):team?.commissionId?line('Ngừng chia sẻ tổng hoa hồng. Số tiền và quy tắc chia phí giữ nguyên.','lock-keyhole'):''}
         ${line(notice,'lock-keyhole')}
-        ${needsPassword?`<label class="field"><span>Mật khẩu đăng nhập</span><input id="tm-password" type="password" minlength="8" maxlength="80" autocomplete="new-password" placeholder="Ít nhất 8 ký tự"></label>`:''}
+        ${needsPassword?`<label class="field"><span>Tên đăng nhập</span><input id="tm-username" maxlength="24" value="${esc(next.username||'')}" placeholder="Ví dụ loc" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+        <label class="field"><span>Mật khẩu đăng nhập</span><input id="tm-password" type="password" minlength="8" maxlength="80" autocomplete="new-password" placeholder="Ít nhất 8 ký tự"></label>`:''}
         <div class="wrap end"><button type="button" class="btn" id="team-back">Quay lại</button>
           <button type="button" class="btn ${revoke?'danger':'primary'}" id="team-confirm">${submit}</button>
         </div></div>`)
@@ -146,8 +147,11 @@
       button.onclick=async()=>{
         if(button.disabled)return
         if(needsPassword){
+          const username=$('#tm-username')?.value.trim().toLowerCase()
+          if(username&&!/^[a-z][a-z0-9]{1,23}$/.test(username)){notify('Tên đăng nhập 2–24 ký tự: chữ thường không dấu và số, ví dụ loc.');return}
           const password=$('#tm-password').value.trim()
           if(password.length<8||password.length>80){notify('Mật khẩu 8–80 ký tự.');return}
+          if(username)body.username=username
           body.password=password
         }
         button.disabled=true

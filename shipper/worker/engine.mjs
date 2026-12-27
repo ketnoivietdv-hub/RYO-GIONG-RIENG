@@ -14,7 +14,7 @@ function conflict() {
 }
 
 function denyDriver() {
-  fail(401, 'Mật khẩu hoặc tên chưa đúng, hoặc tài khoản đã bị khóa.')
+  fail(401, 'Mật khẩu hoặc tên đăng nhập chưa đúng, hoặc tài khoản đã bị khóa.')
 }
 
 // The alphabet has exactly 32 symbols. Each character contains 5 random bits.
@@ -59,16 +59,43 @@ function normName(value) {
     .toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
 }
 
+function readUsername(value, required = false) {
+  if (value == null || String(value).trim() === '') {
+    if (required) fail(400, 'Tên đăng nhập 2–24 ký tự: chữ thường không dấu và số, bắt đầu bằng chữ. Ví dụ shipper1.')
+    return ''
+  }
+  const username = String(value).trim().toLowerCase()
+  if (!/^[a-z][a-z0-9]{1,23}$/.test(username))
+    fail(400, 'Tên đăng nhập 2–24 ký tự: chữ thường không dấu và số, bắt đầu bằng chữ. Ví dụ shipper1.')
+  return username
+}
+
+function usernameTaken(username, drivers, teams, exceptId) {
+  if (!username) return false
+  return drivers.some(d => d.username === username && d.id !== exceptId) ||
+    (teams || []).some(t => t.username === username && t.id !== exceptId)
+}
+
+function applyUsername(row, body, drivers, teams) {
+  if (body.username == null || String(body.username).trim() === '') return
+  const username = readUsername(body.username, true)
+  if (usernameTaken(username, drivers, teams, row.id))
+    fail(409, 'Tên đăng nhập đã có người dùng.')
+  row.username = username
+}
+
 function pickBySecret(rows, digest, login, deny) {
   const hits = rows.filter(row => row.enabled && matches(row.digest, digest))
   if (login != null && String(login).trim()) {
-    const n = normName(login)
-    const hit = hits.find(row => normName(row.name) === n)
+    const raw = String(login).trim()
+    const user = raw.toLowerCase()
+    const folded = normName(raw)
+    const hit = hits.find(row => row.username ? row.username === user : normName(row.name) === folded)
     if (!hit) deny()
     return hit
   }
   if (hits.length === 1) return hits[0]
-  if (hits.length > 1) fail(400, 'Hãy nhập đúng tên trên danh sách văn phòng.')
+  if (hits.length > 1) fail(400, 'Hãy nhập tên đăng nhập.')
   deny()
 }
 
@@ -128,7 +155,9 @@ function vnDay(at) {
 // previously issued code or another driver's data must never be returned.
 function publicDriver(driver) {
   const { id, name, enabled, version, status, since, events, orders, outside } = driver
-  return { id, name, enabled, version, status, since, events, orders, outside, ...(driver.offerRef?{offerRef:driver.offerRef}:{}) }
+  return { id, name, enabled, version, status, since, events, orders, outside,
+    ...(driver.username ? {username: driver.username} : {}),
+    ...(driver.offerRef?{offerRef:driver.offerRef}:{}) }
 }
 
 function completedToday(driver, now) {
@@ -514,7 +543,7 @@ function updateOrder(driver, body, now, by) {
   mark(driver, 'free', now, by)
 }
 
-async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES) {
+async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES, teams=[]) {
   if (body.action === 'add') {
     const name = requiredText(body.name, 48, 'Tên tài xế').normalize('NFC').replace(/ +/g, ' ')
     if (drivers.some(d => d.name.toLowerCase() === name.toLowerCase()))
@@ -523,6 +552,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
       id: crypto.randomUUID(), name, enabled: true, version: 1, status: 'off', since: now,
       events: [{ at: now, status: 'off', by }], orders: [], outside: []
     }
+    applyUsername(added, body, drivers, teams)
     drivers.push(added)
     return issue(added, body.password)
   }
@@ -533,6 +563,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
   driver.version++
   switch (body.action) {
     case 'rotate':
+      applyUsername(driver, body, drivers, teams)
       return issue(driver, body.password)
     case 'disable':
       if (active(driver)) fail(409, 'Hãy hoàn thành hoặc hủy đơn đang giao trước khi khóa tài xế.')
@@ -545,6 +576,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
     case 'enable':
       if (driver.enabled) fail(409, 'Tài khoản tài xế đang hoạt động.')
       driver.enabled = true
+      applyUsername(driver, body, drivers, teams)
       return issue(driver, body.password)
     case 'status':
     case 'assign':
@@ -864,7 +896,7 @@ function effectiveRights(team) {
   return rights
 }
 function teamDenied(){
-  fail(401,'Mật khẩu hoặc tên quản lý chưa đúng, hoặc quyền đã bị thu hồi.')
+  fail(401,'Mật khẩu hoặc tên đăng nhập chưa đúng, hoặc quyền đã bị thu hồi.')
 }
 async function teamDigest(raw) {
   try {
@@ -876,7 +908,9 @@ async function teamDigest(raw) {
 function describeTeam(t){
   const {id,name,members,version,enabled,issuedAt,updatedAt}=t
   const rights=effectiveRights(t)
-  return {id,name,members,rights,version,enabled,issuedAt,updatedAt,...(t.commissionId?{commissionId:t.commissionId}:{})}
+  return {id,name,members,rights,version,enabled,issuedAt,updatedAt,
+    ...(t.username?{username:t.username}:{}),
+    ...(t.commissionId?{commissionId:t.commissionId}:{})}
 }
 function teamMember(ledger,team,id,requireEnabled=true){
   const driver=ledger.drivers.find(d=>d.id===id&&team.members.includes(d.id))
@@ -1003,6 +1037,7 @@ async function updateTeam(ledger,body,now){
       team.commissionId=body.commissionId
     }else delete team.commissionId
     Object.assign(team,{name,members:[...body.members],rights:[...body.rights]})
+    applyUsername(team,body,ledger.drivers,ledger.teams)
     if(creating)ledger.teams.push(team)
   }
   if(body.action==='teamRevoke'){
@@ -1012,11 +1047,12 @@ async function updateTeam(ledger,body,now){
     team.digest=null
   }
   if(creating||body.action==='teamRotate'){
+    applyUsername(team,body,ledger.drivers,ledger.teams)
     const code=secretOrFresh(body.password)
     team.digest=await teamDigest(code)
     team.enabled=true
     team.issuedAt=now
-    issued={id:team.id,code}
+    issued={id:team.id,code,...(team.username?{username:team.username}:{})}
   }
   // A revoked grant must never revive an earlier open broadcast.
   for(const offer of ledger.offers){
@@ -1041,8 +1077,8 @@ async function applyTeamCrew(ledger,team,body,now,rights){
   if(team.version!==body.teamVersion)conflict()
   let issued,driver
   if(body.action==='add'){
-    assertTeamFields(body,new Set(['action','code','teamVersion','name','password']))
-    issued=await mutate(ledger.drivers,null,{action:'add',name:body.name,password:body.password},now,'team',ledger.managers)
+    assertTeamFields(body,new Set(['action','code','teamVersion','name','password','username']))
+    issued=await mutate(ledger.drivers,null,{action:'add',name:body.name,password:body.password,username:body.username},now,'team',ledger.managers,DEFAULT_OUTSIDE_RATES,ledger.teams)
     team.members.push(issued.id)
     team.updatedAt=now
     team.version++
@@ -1050,14 +1086,14 @@ async function applyTeamCrew(ledger,team,body,now,rights){
     teamLog(ledger,team,now,'add',{driverId:driver.id,driverName:driver.name})
     return {issued,driver}
   }
-  assertTeamFields(body,new Set(['action','code','id','version','teamVersion','password']))
+  assertTeamFields(body,new Set(['action','code','id','version','teamVersion','password','username']))
   driver=teamMember(ledger,team,body.id,body.action==='disable')
   if(driver.version!==body.version)conflict()
   if(body.action==='disable'){
     crewBusy(driver)
     await mutate(ledger.drivers,driver,{action:'disable',version:driver.version},now,'team',ledger.managers)
   }else if(body.action==='enable'){
-    issued=await mutate(ledger.drivers,driver,{action:'enable',version:driver.version,password:body.password},now,'team',ledger.managers)
+    issued=await mutate(ledger.drivers,driver,{action:'enable',version:driver.version,password:body.password,username:body.username},now,'team',ledger.managers,DEFAULT_OUTSIDE_RATES,ledger.teams)
     driver=ledger.drivers.find(d=>d.id===issued.id)
   }else{
     crewBusy(driver)
@@ -1493,7 +1529,7 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
     } else {
       if (PRICE_ACTIONS.has(body.action) && body.commissionVersion !== undefined &&
           body.commissionVersion !== commissionVersion) conflict()
-      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers, officeRates(ledger))
+      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers, officeRates(ledger), ledger.teams)
       if (PRICE_ACTIONS.has(body.action)){
         ledger.commissionVersion++
         if(body.action!=='outsideCollect'){

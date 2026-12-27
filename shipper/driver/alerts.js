@@ -139,7 +139,7 @@
     if(result!=='granted'){pushNote(unavailable()||'Chưa cho phép thông báo. Bạn có thể bật lại bất cứ lúc nào.',true);return}
     const key=keyBytes((await api(s,'key')).publicKey)
     if(s!==current)return
-    await navigator.serviceWorker.register('/sw.js?v=241227b',{scope:'/',updateViaCache:'none'})
+    await navigator.serviceWorker.register('/sw.js?v=241227c',{scope:'/',updateViaCache:'none'})
     let timeout
     try{
       s.reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{

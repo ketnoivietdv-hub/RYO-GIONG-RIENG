@@ -40,11 +40,12 @@ export function loginPage(error='') {
   .hint{font-size:.9rem;color:#567}
 </style></head><body><main>
 <h1>Văn phòng Ryo Giồng Riềng</h1>
-<p>Đăng nhập bằng khóa chủ. Trang shipper không dùng khóa này.</p>
+<p>Đăng nhập bằng tên admin và mật khẩu chủ. Trang shipper không dùng khóa này.</p>
 ${note}
 <form method="post" action="/dang-nhap" autocomplete="on">
-<input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="van-phong" autocomplete="username" readonly hidden>
-<label for="mat_khau">Khóa chủ</label>
+<label for="ten_dang_nhap">Tên đăng nhập</label>
+<input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="admin" required minlength="4" maxlength="24" autocomplete="username" spellcheck="false" autocapitalize="off">
+<label for="mat_khau">Mật khẩu</label>
 <input id="mat_khau" name="mat_khau" type="password" required minlength="8" autocomplete="current-password" autofocus>
 <button type="submit">Vào văn phòng</button>
 </form>
@@ -109,6 +110,15 @@ function readPassword(body) {
   try { return new URLSearchParams(raw).get('mat_khau') || '' } catch { return '' }
 }
 
+function readOfficeUser(body) {
+  const raw = Buffer.isBuffer(body) ? body.toString('utf8') : String(body||'')
+  try { return (new URLSearchParams(raw).get('ten_dang_nhap') || '').trim().toLowerCase() } catch { return '' }
+}
+
+function officeUserOk(value) {
+  return value === '' || value === 'admin' || value === 'van-phong'
+}
+
 function keyDigest(value) {
   return createHash('sha256').update(value).digest()
 }
@@ -145,6 +155,10 @@ export function officeAuth({bridge, loginKey, origin}) {
         return html(200, loginPage())
       }
       if (method === 'POST') {
+        if (!officeUserOk(readOfficeUser(body))) {
+          if (tooSoon(remote)) return html(429, loginPage('Thử lại sau một lát.'))
+          return html(401, loginPage('Tên đăng nhập chưa đúng.'))
+        }
         const got = keyDigest(readPassword(body))
         if (got.length !== expected.length || !timingSafeEqual(got, expected)) {
           if (tooSoon(remote)) return html(429, loginPage('Thử lại sau một lát.'))

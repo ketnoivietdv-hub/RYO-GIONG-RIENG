@@ -327,7 +327,7 @@
     if($('crewDialog').open)$('crewDialog').close()
     $('crewError').hidden=true
     $('crewBody').textContent=''
-    $('crewName').value=$('crewPassword').value=$('crewCode').value=''
+    $('crewName').value=$('crewUsername').value=$('crewPassword').value=$('crewCode').value=''
     $('crewAddFields').hidden=$('crewSecret').hidden=$('crewCopy').hidden=true
     $('crewConfirm').hidden=false
   }
@@ -391,7 +391,7 @@
     const titles={add:'Thêm shipper',disable:'Khóa '+d?.name,enable:'Mở khóa '+d?.name,remove:'Xóa '+d?.name+' khỏi nhóm'}
     $('crewTitle').textContent=titles[action]
     $('crewBody').textContent=({
-      add:'Nhập tên hiển thị và mật khẩu. Shipper gõ đúng tên này khi đăng nhập.',
+      add:'Nhập tên hiển thị, tên đăng nhập ngắn và mật khẩu. Shipper gõ tên đăng nhập, không gõ họ tên.',
       disable:'Shipper sẽ mất quyền đăng nhập. Lịch sử đơn vẫn được giữ ở văn phòng.',
       enable:'Đặt mật khẩu mới. Gửi riêng cho đúng người.',
       remove:'Khóa tài khoản nếu đang mở, gỡ khỏi nhóm này. Sổ văn phòng vẫn giữ lịch sử. Không xóa được nếu còn COD hoặc phí ngoài chưa đối soát.'
@@ -415,7 +415,7 @@
     if(!issued?.code)return
     crewEdit={action:'issued'}
     $('crewTitle').textContent='Mật khẩu của '+(issued.name||'shipper')
-    $('crewBody').textContent='Gửi mật khẩu riêng cho đúng người. Họ đăng nhập bằng tên trên danh sách. Không đăng vào nhóm Zalo.'
+    $('crewBody').textContent='Gửi tên đăng nhập và mật khẩu riêng cho đúng người. Không đăng vào nhóm Zalo.'
     $('crewAddFields').hidden=true
     $('crewSecret').hidden=false
     $('crewCode').value=issued.code
@@ -815,7 +815,7 @@
       const res=await fetch('/api/team',{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin',signal:controller.signal,headers:{'Content-Type':'application/json','X-Ryo-Dispatch':'1'},body:JSON.stringify({...params,code,...(loginName?{login:loginName}:{})})})
       const result=await res.json().catch(()=>null)
       if(request!==controller)return
-      if(res.status===401||res.status===403)return reset('Mật khẩu hoặc tên quản lý chưa đúng, hoặc quyền đã bị thu hồi.')
+      if(res.status===401||res.status===403)return reset('Mật khẩu hoặc tên đăng nhập chưa đúng, hoặc quyền đã bị thu hồi.')
       if(!res.ok||!result?.team||!Array.isArray(result.team.rights)||!Array.isArray(result.drivers)){
         const msg=typeof result?.error==='string'?result.error:''
         if(res.status===409&&write&&msg.includes('Dữ liệu đã thay đổi'))reconcile=true
@@ -943,7 +943,14 @@
           $('crewName').focus()
           return
         }
-        closeCrew();send({action:'add',teamVersion:data.team.version,name,password})
+        const username=$('crewUsername').value.trim().toLowerCase()
+        if(username&&!/^[a-z][a-z0-9]{1,23}$/.test(username)){
+          $('crewError').textContent='Tên đăng nhập 2–24 ký tự: chữ thường không dấu và số, ví dụ shipper1.'
+          $('crewError').hidden=false
+          $('crewUsername').focus()
+          return
+        }
+        closeCrew();send({action:'add',teamVersion:data.team.version,name,password,...(username?{username}:{})})
         return
       }
       const {id,version,teamVersion}=crewEdit
@@ -980,7 +987,7 @@
     e.preventDefault()
     loginName=validLogin($('who').value)
     const code=validSecret($('code').value)
-    if(!loginName)return notice('Nhập đúng tên nhóm quản lý.')
+    if(!loginName)return notice('Nhập tên đăng nhập.')
     if(!code)return notice('Mật khẩu 8–80 ký tự.')
     send({action:'list'},code)
   }

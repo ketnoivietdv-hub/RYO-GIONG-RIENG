@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Quản lý nhóm Ryo · Giồng Riềng</title>
-  <link rel="stylesheet" href="/manager.css?v=241227b">
-  <script src="/manager.js?v=241227b" defer></script>
+  <link rel="stylesheet" href="/manager.css?v=241227c">
+  <script src="/manager.js?v=241227c" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -61,14 +61,14 @@
       </div>
       <form id="signin" autocomplete="username" method="post">
         <h2>Đăng nhập quản lý</h2>
-        <label for="who">Tên nhóm quản lý</label>
-        <input id="who" type="text" required maxlength="48" autocomplete="username" spellcheck="false" placeholder="Đúng tên nhóm văn phòng cấp" aria-describedby="key-note">
+        <label for="who">Tên đăng nhập</label>
+        <input id="who" type="text" required maxlength="24" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="Ví dụ loc" aria-describedby="key-note">
         <label for="code">Mật khẩu</label>
         <div class="input-wrap">
           <input id="code" type="password" required autocomplete="current-password" spellcheck="false" autocorrect="off" maxlength="80" placeholder="Mật khẩu được cấp" aria-describedby="key-note">
           <button id="paste" type="button"><svg><use href="#pencil"/></svg>Dán</button>
         </div>
-        <small id="key-note">Gõ đúng tên nhóm và mật khẩu. Phiên giữ trên thiết bị này sau khi tải lại. Đăng xuất nếu dùng máy chung.</small>
+        <small id="key-note">Gõ tên đăng nhập ngắn (không phải tên hiển thị nhóm) và mật khẩu. Phiên giữ trên thiết bị này sau khi tải lại. Đăng xuất nếu dùng máy chung.</small>
         <button class="action main" id="enter" type="submit">Đăng nhập</button>
       </form>
     </section>
@@ -159,7 +159,7 @@
         <p id="guideStatus" hidden>Đơn tự nhận: chọn Đi đơn ngoài lúc đi, Rảnh lúc về và báo số đơn. Nhập 0 nếu hủy.</p>
         <p id="guideOffer" hidden>Chọn Tạo đơn. Có thể giao thẳng cho một tài xế rảnh, hoặc để ai nhận trước trên trang chấm công sẽ giữ đơn. Bạn có thể sao chép lời mời rồi tự dán vào Zalo. Mỗi đơn giao thành công tự cộng một đơn ngoài. Không cần nhập lại số đơn.</p>
         <p id="guideShift" hidden>Chọn Xếp ca để sắp ca cho shipper trong nhóm. Ca do quản lý xếp được duyệt ngay. Duyệt hoặc từ chối đăng ký của shipper, hủy ca chưa bắt đầu. Shipper vẫn phải tự vào ca.</p>
-        <p id="guideCrew" hidden>Thêm shipper thì đặt mật khẩu. Shipper gõ đúng tên và mật khẩu đó. Khóa để ngừng đăng nhập. Xóa khỏi nhóm sẽ khóa tài khoản và gỡ khỏi danh sách điện thoại; sổ văn phòng vẫn giữ lịch sử.</p>
+        <p id="guideCrew" hidden>Thêm shipper thì đặt tên đăng nhập ngắn và mật khẩu. Shipper gõ tên đăng nhập, không gõ họ tên. Khóa để ngừng đăng nhập. Xóa khỏi nhóm sẽ khóa tài khoản và gỡ khỏi danh sách điện thoại; sổ văn phòng vẫn giữ lịch sử.</p>
         <p id="guideAssign" hidden>Chọn Giao đơn Ryo cho tài xế đang rảnh rồi nhập mã đơn. Kiểm tra đúng người và mã trước khi giao.</p>
         <p id="guideActive" hidden>Khi có mã đơn đang giao, cần hoàn tất hoặc hủy đơn trước khi đổi trạng thái. Chỉ xác nhận hoàn tất sau khi tài xế đã giao xong.</p>
         <p>Chỉ những thao tác bạn có quyền thực hiện mới xuất hiện. Hãy kiểm tra lại thông tin nếu trạng thái vừa thay đổi.</p>
@@ -343,15 +343,17 @@
       <div id="crewNameWrap">
         <label for="crewName">Tên hiển thị</label>
         <input id="crewName" maxlength="48" placeholder="Họ tên hoặc tên thường gọi">
+        <label for="crewUsername">Tên đăng nhập</label>
+        <input id="crewUsername" maxlength="24" placeholder="Ví dụ shipper1" autocomplete="off" spellcheck="false" autocapitalize="off">
       </div>
       <label for="crewPassword">Mật khẩu đăng nhập</label>
       <input id="crewPassword" type="password" minlength="8" maxlength="80" autocomplete="new-password" placeholder="Ít nhất 8 ký tự">
-      <small>Shipper gõ đúng tên trên danh sách và mật khẩu này.</small>
+      <small>Shipper gõ tên đăng nhập ngắn và mật khẩu này, không gõ họ tên.</small>
     </div>
     <div id="crewSecret" hidden>
       <label for="crewCode">Mật khẩu shipper</label>
       <input id="crewCode" readonly>
-      <small id="crewSecretHint">Gửi mật khẩu riêng cho đúng người. Họ đăng nhập bằng tên trên danh sách.</small>
+      <small id="crewSecretHint">Gửi tên đăng nhập và mật khẩu riêng cho đúng người.</small>
     </div>
     <p id="crewError" role="alert" hidden></p>
     <div class="choices">
