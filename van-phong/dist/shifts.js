@@ -225,7 +225,12 @@
       update()
     }
     update()
-    commit(root,save,write,read,'Đã lưu ca làm việc.',({start})=>remember(view,{stage:'live',from:date(start),to:date(start),person:'',limit:30}))
+    commit(root,save,write,read,'Đã lưu ca làm việc.',({start})=>{
+      const day=date(start)
+      const from=!view.from||view.from>day?day:view.from
+      const to=!view.to||view.to<day?day:view.to
+      return remember(view,{stage:'live',from,to,person:'',limit:30})
+    })
   }
   function shiftAssigner(root,drivers,now,write,s,shifts){
     const people=drivers.filter(d=>d.enabled)
