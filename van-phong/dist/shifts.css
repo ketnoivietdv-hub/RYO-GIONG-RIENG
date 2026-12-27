@@ -17,7 +17,9 @@
 .sr-board .empty .wrap{justify-content:center}
 .sr-filters,.sr-metrics,.sr-row{display:grid;align-items:center;gap:14px}
 .sr-filters{grid-template-columns:1.3fr 1fr 1fr 1.16fr;align-items:end}
+.sr-filters.sh-scan{grid-template-columns:minmax(0,1.5fr) minmax(0,.95fr)}
 .sr-filters.rc-filters{grid-template-columns:1.3fr 1fr 1.12fr 1fr 1fr}
+#sh-tally{margin:0}
 .sr-filters :is(select,input),#sh-editor :is(select,input){min-height:45px;min-width:0;width:100%;max-width:100%;background-color:#fff}
 .sr-filters select,#sh-editor select{white-space:nowrap;text-overflow:ellipsis;padding-right:32px}
 .sr-filters input[type=date],#sh-editor :is(input[type=date],input[type=time]){padding-inline:10px}
@@ -42,7 +44,11 @@
 .rc-subtotals b{margin-left:4px;color:var(--ink)}
 .sr-row{padding:17px var(--sr-gap);font-size:.94rem;line-height:1.55}
 .sr-row+.sr-row{border-top:1px solid var(--sr-rule)}
-.sh-row{grid-template-columns:1fr .94fr 1.35fr minmax(165px,.87fr)}
+.sh-row{grid-template-columns:9.1rem minmax(9rem,1.35fr) minmax(7.5rem,1fr) auto;align-items:center}
+.sh-row time{font-weight:700;font-size:1.02rem;letter-spacing:-.02em;color:#17324d;white-space:nowrap}
+.sr-who,.sr-flag{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sr-who strong{font-size:1.02rem;line-height:1.35}
+.sr-who small,.sr-flag small{margin:0}
 .rc-row{grid-template-columns:1.5fr 1.05fr minmax(132px,.68fr) minmax(245px,1.12fr)}
 .sr-actions{justify-content:flex-end;align-content:center}
 .sr-actions .btn{flex-shrink:1}
@@ -70,7 +76,7 @@
 @container sr (max-width:795px){
  .sr-filters:not(.rc-filters),.sr-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
  .sr-metric{padding:13px 15px}
- .sh-row{grid-template-columns:1fr 1fr 1.3fr}
+ .sh-row{grid-template-columns:8.4rem minmax(0,1fr) minmax(0,.9fr)}
  .sh-row .sr-actions{grid-column:1/-1}
  .sr-row{gap:11px}
  .sr-section{--sr-gap:17px}
@@ -84,6 +90,10 @@
  .sr-row{grid-template-columns:1.12fr 1fr;align-items:start;gap:12px 10px}
  .sr-row>div:nth-child(2){text-align:right}
  .sr-row>div:nth-child(3),.sr-row>.sr-actions{grid-column:1/-1}
+ .sh-row{grid-template-columns:auto minmax(0,1fr)}
+ .sh-row time{grid-row:1}
+ .sh-row .sr-who{grid-column:2;text-align:left}
+ .sh-row .sr-flag,.sh-row .sr-actions{grid-column:1/-1}
  .sr-actions{justify-content:flex-start}
  .sr-actions .btn{flex:1 0 auto;min-height:43px}
  .sr-board .btn.sm,.sr-board .chip,.sr-board .link{min-height:41px}
