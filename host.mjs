@@ -45,7 +45,7 @@ ${note}
 <form method="post" action="/dang-nhap" autocomplete="on">
 <input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="van-phong" autocomplete="username" readonly hidden>
 <label for="mat_khau">Khóa chủ</label>
-<input id="mat_khau" name="mat_khau" type="password" required minlength="12" autocomplete="current-password" autofocus>
+<input id="mat_khau" name="mat_khau" type="password" required minlength="8" autocomplete="current-password" autofocus>
 <button type="submit">Vào văn phòng</button>
 </form>
 <p class="hint">Máy này nhớ đăng nhập 30 ngày. F5 hoặc đóng tab rồi mở lại không cần gõ khóa. Bấm Đăng xuất khi dùng máy chung.</p>

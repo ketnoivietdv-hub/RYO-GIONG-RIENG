@@ -107,7 +107,9 @@ test('Không còn hostname ChatGPT Sites trong mã nguồn', () => {
 test('Biến môi trường host từ chối HTTP trừ khi chủ cho phép LAN', () => {
   assert.equal(requireBridge(bridge), bridge)
   assert.equal(requireLoginKey(loginKey, bridge), loginKey)
+  assert.equal(requireLoginKey('admin123', bridge), 'admin123')
   assert.throws(() => requireBridge('short'), /32/)
+  assert.throws(() => requireLoginKey('admin12', bridge), /8/)
   assert.throws(() => requireLoginKey(bridge, bridge), /khác FLEET_BRIDGE/)
   assert.throws(() => hostOrigins({
     RYO_OFFICE_ORIGIN: 'https://van-phong.example',
@@ -129,6 +131,7 @@ test('Phiên văn phòng ký HMAC, không tin header giả', () => {
   assert.equal(readSession(bridge, 'ryo_vp='+token, Date.now()+ 31*24*60*60*1000), null)
   assert.match(loginPage('Sai'), /Khóa chủ/)
   assert.match(loginPage(), /autocomplete="on"/)
+  assert.match(loginPage(), /minlength="8"/)
 })
 
 test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () => {
