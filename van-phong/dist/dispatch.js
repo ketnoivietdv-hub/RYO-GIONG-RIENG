@@ -113,6 +113,25 @@
     let direct=false, data,tab=Object.hasOwn(labels,location.hash.slice(1))?location.hash.slice(1):'board',scope='all',search='',person='',limit=30,tick,reading=false,writing=false,stale='',readRequest
     const canPoll = () => ['offers','shifts','receipts'].includes(tab) || !usesModule()
     const usesModule=()=>!['board','orders'].includes(tab)
+    const waitFor = () => tab==='board'||tab==='orders'?3000:tab==='offers'?4000:8000
+    let held=false
+    const digest = d => !d ? '' : [
+      d.commissionVersion,
+      ...(d.drivers||[]).flatMap(x=>[x.id,x.version,x.status,x.enabled,x.offerRef||'',x.since,
+        ...(x.orders||[]).flatMap(o=>[o.ref,o.state,o.fee,o.cod,o.settled,o.closed,o.paidAt]),
+        ...(x.outside||[]).flatMap(t=>[t.end,t.count,t.rate,t.collected])]),
+      ...(d.shifts||[]).flatMap(s=>[s.id,s.state,s.driverId||'',s.name||'']),
+      ...(d.offers||[]).flatMap(o=>[o.id,o.state,o.driverId||'',o.expires])
+    ].join('\x1f')
+    const stampTime = () => {
+      const el = root.querySelector('.fl-updated .small')
+      if (el && data) el.textContent = `Cập nhật lúc ${fmtTime.format(data.now)} · Tự cập nhật`
+    }
+    const release = () => {
+      if (!held || !mounted() || writing || inputActive() || openDialog()) return
+      held=false
+      if (data) paint()
+    }
     const mounted = () => root.isConnected && !lifecycle.signal.aborted
     const openDialog = () => $('#modal')?.open
     const inputActive = () => root.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')
@@ -133,10 +152,10 @@
     }
     endSession = stop
     watcher.observe($('#content'),{childList:true})
-    $('#modal').addEventListener('close',()=>{if (!openDialog()) clearSecret()},opts)
+    $('#modal').addEventListener('close',()=>{if (!openDialog()) { clearSecret(); release() }},opts)
     function poll() {
       clearTimeout(tick)
-      if (mounted() && canPoll()) tick = setTimeout(()=>load(false),tab==='offers'?12000:20000)
+      if (mounted() && canPoll()) tick = setTimeout(()=>load(false),waitFor())
     }
     async function request(body,isRead=false) {
       const controller = new AbortController()
@@ -178,13 +197,26 @@
     }
     async function load(force) {
       if (!mounted() || reading || writing) return
-      if ((!canPoll() && !force) || openDialog() || (!force && (document.hidden || inputActive()))) return poll()
+      if ((!canPoll() && !force) || (!force && document.hidden)) return poll()
       reading=true
       try {
         const result = await request({action:'list'},true)
-        if (!mounted() || (!canPoll()&&!force) || writing || openDialog() || inputActive() || readRequest.signal.aborted) return
+        if (!mounted() || writing || readRequest.signal.aborted || (!canPoll()&&!force)) return
+        const changed = force || digest(data) !== digest(result)
         data=result
         stale=''
+        if (!changed) { stampTime(); warning(); return }
+        const field = document.activeElement
+        const typing = field && root.contains(field) && field.matches('input,select,textarea')
+        if (!force && typing && (tab==='board'||tab==='orders') && field.id==='fl-search') {
+          drawList()
+          stampTime()
+          warning()
+          window.ryoOps.watch(data)
+          return
+        }
+        if (!force && (typing || openDialog())) { held=true; stampTime(); warning(); return }
+        held=false
         paint()
       } catch(e) {
         if (!mounted() || readRequest.signal.aborted || (!canPoll()&&!force)) return
@@ -207,7 +239,7 @@
       </div>
       <div id="fl-warning" class="fl-alert between wrap" role="status" hidden></div>
       ${usesModule()?'':`<div class="between wrap fl-updated">
-        <span class="small">Cập nhật lúc ${fmtTime.format(data.now)} · Tự làm mới mỗi 20 giây</span>${button('refresh','Làm mới','refresh-cw','link')}
+        <span class="small">Cập nhật lúc ${fmtTime.format(data.now)} · Tự cập nhật</span>${button('refresh','Làm mới','refresh-cw','link')}
       </div>`}
       ${tab==='board'&&!link?`<div class="notice fl-private">${icon('lock-keyhole',17)}<span>Trang shipper đang riêng tư. Bạn có thể chấm công và điều phối tại đây.</span><a href="/shipper/" target="_blank" rel="noopener noreferrer" class="link">Thử trang shipper ${icon('external-link',15)}</a></div>`:''}`
     }
@@ -216,7 +248,6 @@
       const drivers=data.drivers
       window.ryoOps.watch(data)
       if (usesModule()) {
-        clearTimeout(tick)
         const current=tab
         const module={offers:window.ryoOffers,teams:window.ryoTeams,outside:window.ryoOutside,pricing:window.ryoPricing,commission:window.ryoCommission,payroll:window.ryoPayroll,shifts:window.ryoShifts,receipts:window.ryoReceipts,cashbook:window.ryoCashbook,history:window.ryoOps.history}[tab]
         root.innerHTML=toolbar()+'<div id="fl-'+tab+'">'+module.render(drivers,data.now,data)+'</div>'+(tab==='teams'?auditPanel(data.teamAudit||[]):'')
@@ -508,6 +539,7 @@
     document.addEventListener('input',e=>{
       if (e.target.id==='fl-search') { search=e.target.value; person=''; limit=30; drawList() }
     },opts)
+    document.addEventListener('focusout',()=>queueMicrotask(release),opts)
     $('#modal').addEventListener('cancel',e=>{if (writing) e.preventDefault()},opts)
     document.addEventListener('visibilitychange',()=>{if (!document.hidden && canPoll()) load(false)},opts)
     load(true)

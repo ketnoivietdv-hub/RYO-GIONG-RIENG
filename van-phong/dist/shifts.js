@@ -41,6 +41,7 @@
   function bind(root,view,kind,keys,draw){
     for(const name of keys){
       const node=root.querySelector('#'+kind+'-'+name)
+      if(!node)continue
       node.value=view[name]
       if(node.selectedIndex===-1){node.selectedIndex=0;view[name]=node.value}
       node.onchange=()=>{view[name]=node.value;view.limit=30;draw()}
@@ -79,7 +80,8 @@
   }
 
   // Presence uses the same status timeline as payroll. It is not a wage calculation.
-  const stages={all:'Tất cả trạng thái',open:'Chưa gắn shipper',pending:'Chờ duyệt',approved:'Đã xếp ca',upcoming:'Sắp tới',on:'Đang trong ca',left:'Đã ra ca',late:'Vào trễ',missing:'Chưa vào ca',absent:'Vắng',finished:'Đã kết thúc',closed:'Đã hủy hoặc từ chối',expired:'Quá hạn duyệt'}
+  const stages={live:'Đang dùng',open:'Ca trống',pending:'Chờ duyệt',approved:'Đã xếp ca',upcoming:'Sắp tới',on:'Đang trong ca',left:'Đã ra ca',late:'Vào trễ',missing:'Chưa vào ca',absent:'Vắng',finished:'Đã kết thúc',closed:'Đã hủy',expired:'Quá hạn duyệt',all:'Tất cả'}
+  const scanStages={live:'Đang dùng',open:'Ca trống',pending:'Chờ duyệt',late:'Vào trễ',all:'Tất cả'}
   const stateText={open:'Chưa gắn shipper',pending:'Chờ duyệt',approved:'Đã xếp ca',rejected:'Đã từ chối',cancelled:'Đã hủy'}
   function timeline(d){
     if(!d)return []
@@ -130,21 +132,15 @@
     return `<div id="sh-board" class="stack sr-board">
       <section class="card pad stack">
         <div class="between wrap">
-          <div><h2>Lịch làm việc</h2><p class="small">Theo ngày bắt đầu ca · Giờ Việt Nam · Cập nhật lúc ${time(now)}</p></div>
-          <div class="wrap">${refresh}${sh('csv','Xuất CSV','btn sm','download')}${sh('add','Tạo ca','btn primary','calendar-plus')}</div>
-        </div>
-        <div class="sr-filters">
-          ${driverSelect('sh-person',drivers)}
-          ${field('Ngày bắt đầu','<input id="sh-from" type="date">')}
-          ${field('Đến ngày','<input id="sh-to" type="date">')}
-          ${field('Tình trạng',choices('sh-stage',stages))}
+          <h2>Lịch làm việc</h2>
+          <div class="wrap">${sh('add','Tạo ca','btn primary','calendar-plus')}${refresh}${sh('csv','CSV','btn sm','download')}</div>
         </div>
         <div class="wrap gap6" id="sh-ranges">${sh('today','Hôm nay','chip')}${sh('next','7 ngày tới','chip')}${sh('past','7 ngày qua','chip')}${sh('all','Tất cả ngày','chip')}</div>
-        <div id="sh-metrics" class="sr-metrics"></div>
-        <div class="between wrap">
-          <span class="small">Tạo ca trống theo khung giờ, rồi gắn shipper khi cần. Ca không tự chấm công. Giờ ghi nhận gồm cả tạm nghỉ và đi đơn ngoài.</span>
-          ${tab('payroll','Xem chấm công')}
+        <div class="sr-filters sh-scan">
+          ${driverSelect('sh-person',drivers)}
+          ${field('Xem',choices('sh-stage',scanStages))}
         </div>
+        <p class="small" id="sh-tally"></p>
       </section>
       <div id="sh-list" class="stack"></div>
     </div>`
@@ -154,18 +150,17 @@
     const vacant=a.kind==='open',pending=a.kind==='pending',upcoming=a.kind==='upcoming'
     const unassigned=!s.driverId
     const actions=(vacant||(d&&(pending||upcoming)))?`<div class="wrap gap6 sr-actions">
-      ${vacant?sh('fill','Gắn shipper','btn sm primary','user-plus'):''}
+      ${vacant?sh('fill','Gắn','btn sm primary','user-plus'):''}
       ${pending&&d?.enabled?sh('approve','Duyệt','btn sm primary','check'):''}
-      ${pending?sh('reject','Từ chối','btn sm'):(upcoming||vacant)?sh('cancel','Hủy ca','btn sm danger'):''}
+      ${pending?sh('reject','Từ chối','btn sm'):(upcoming||vacant)?sh('cancel','Hủy','btn sm danger'):''}
     </div>`:''
-    const who=unassigned?'Chưa gắn shipper':d?driverName(d):'Shipper không còn trong danh sách'
-    const source=unassigned?vacant?'Ca trống · gắn shipper khi cần':'Ca trống':s.by==='driver'?'Shipper đăng ký':s.by==='team'?'Quản lý xếp ca':'Văn phòng xếp ca'
+    const who=unassigned?'Chưa gắn':d?driverName(d):'Không còn trong danh sách'
+    const watch=a.kind==='late'||a.kind==='missing'||a.kind==='on'||a.late
     return `<article class="sr-row sh-row" data-shift-id="${esc(s.id)}">
-      <div class="sr-grow"><strong>${s.name?esc(s.name):who}</strong>
-        <small>${s.name?who+' · ':''}${source}</small></div>
-      <div><strong>${period(s.start,s.end)}</strong><small>${duration(s.end-s.start)}</small></div>
-      <div class="sr-grow"><div class="wrap gap6">${pill(a.label,a.tone)}${a.late?pill('Trễ '+a.late+' phút','orange'):''}</div>
-        ${a.detail?`<small>${esc(a.detail)}</small>`:''}</div>
+      <time datetime="${esc(local(s.start))}">${period(s.start,s.end)}</time>
+      <div class="sr-who"><strong>${who}</strong>${s.name?`<small>${esc(s.name)}</small>`:''}</div>
+      <div class="sr-flag"><div class="wrap gap6">${pill(vacant?'Ca trống':a.label,vacant?'blue':a.tone)}${a.late?pill('Trễ '+a.late+' phút','orange'):''}</div>
+        ${watch&&a.detail?`<small>${esc(a.detail)}</small>`:''}</div>
       ${actions}
     </article>`
   }
@@ -230,7 +225,12 @@
       update()
     }
     update()
-    commit(root,save,write,read,'Đã lưu ca làm việc.',({start})=>remember(view,{stage:'all',from:date(start),to:date(start),person:'',limit:30}))
+    commit(root,save,write,read,'Đã lưu ca làm việc.',({start})=>{
+      const day=date(start)
+      const from=!view.from||view.from>day?day:view.from
+      const to=!view.to||view.to<day?day:view.to
+      return remember(view,{stage:'live',from,to,person:'',limit:30})
+    })
   }
   function shiftAssigner(root,drivers,now,write,s,shifts){
     const people=drivers.filter(d=>d.enabled)
@@ -270,13 +270,15 @@
   function shiftInit(drivers,now,write,data={}){
     const root=$('#sh-board')
     if(!root)return
-    const shifts=data.shifts||[],view=viewOf(root,'sh',{person:'',from:'',to:'',stage:'all',limit:30})
+    const today=date(now)
+    const shifts=data.shifts||[],view=viewOf(root,'sh',{person:'',from:today,to:date(now+6*dayMs),stage:'live',limit:30})
     const people=new Map(drivers.map(d=>[d.id,d]))
     const timelineByDriver=new Map(drivers.map(d=>[d.id,timeline(d)]))
     const rows=shifts.map(s=>({s,d:people.get(s.driverId),date:date(s.start),a:attendance(s,now,timelineByDriver.get(s.driverId)||[])}))
     const byId=new Map(rows.map(row=>[row.s.id,row]))
-    const today=date(now)
     const ranges={today:[today,today],next:[today,date(now+6*dayMs)],past:[date(now-6*dayMs),today],all:['','']}
+    const weekday=day=>new Date(day+'T12:00:00+07:00').toLocaleDateString('vi-VN',{weekday:'short',timeZone:'Asia/Ho_Chi_Minh'})
+    const include=(r,key)=>key==='all'||(key==='live'?!['closed','expired'].includes(r.a.kind):key==='late'?r.a.late>0:key==='approved'?r.s.state==='approved':r.a.kind===key)
     let selected=[]
     function draw(){
       for(const b of root.querySelectorAll('#sh-ranges button')){
@@ -284,21 +286,20 @@
         const live=view.from===start&&view.to===end
         b.classList.toggle('active',live);b.setAttribute('aria-pressed',String(live))
       }
-      const list=$('#sh-list'),metrics=$('#sh-metrics')
+      const list=$('#sh-list'),tally=$('#sh-tally')
       if(view.from&&view.to&&view.from>view.to){
-        selected=[];metrics.innerHTML=''
+        selected=[]
+        if(tally)tally.textContent=''
         list.innerHTML='<div class="fl-alert">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</div>'
         return
       }
       const group=rows.filter(r=>(!view.person||r.s.driverId===view.person)&&(!view.from||r.date>=view.from)&&(!view.to||r.date<=view.to))
-      const include=(r,key)=>key==='all'||(key==='late'?r.a.late>0:key==='approved'?r.s.state==='approved':r.a.kind===key)
-      const count=key=>group.filter(r=>include(r,key)).length
-      metrics.innerHTML=[['open','calendar-plus','blue'],['pending','calendar-clock','blue'],['approved','calendar-check','green'],['late','timer','orange'],['absent','user-round','purple']].map(([key,glyph,tone])=>
-        `<button type="button" data-sh-count="${key}" aria-pressed="${view.stage===key}">${metric(stages[key],count(key),glyph,tone)}</button>`).join('')
       selected=group.filter(r=>include(r,view.stage))
       // Show today's and upcoming work first. Put the most recent past days next.
       selected.sort((a,b)=>a.date===b.date?a.s.start-b.s.start:
         a.date>=today&&b.date>=today?a.s.start-b.s.start:a.date<today&&b.date<today?b.s.start-a.s.start:a.date>=today?-1:1)
+      const vacant=selected.filter(r=>r.a.kind==='open').length
+      if(tally)tally.textContent=selected.length?`${selected.length} ca${vacant?` · ${vacant} trống`:''}`:''
       if(!selected.length){
         list.innerHTML=`<div class="card empty">${icon('calendar-days',28)}<h3>${!shifts.length?'Chưa có ca làm việc':'Không có ca phù hợp'}</h3>
           ${!shifts.length?'<p>Tạo ca trống theo ngày và khung giờ, rồi gắn shipper khi cần. Shipper vẫn có thể tự đăng ký trên trang chấm công.</p>':sh('reset','Xóa bộ lọc','link')}</div>`
@@ -309,15 +310,21 @@
         if(!groups.has(row.date))groups.set(row.date,[])
         groups.get(row.date).push(row)
       }
-      list.innerHTML=Array.from(groups,([day,entries])=>`<section class="card sr-section">
-        <header><h3>${day===today?'Hôm nay · ':day===date(now+dayMs)?'Ngày mai · ':''}${nice(day)}</h3></header>
-        ${entries.map(shiftRow).join('')}</section>`).join('')+
+      list.innerHTML=Array.from(groups,([day,entries])=>{
+        const label=day===today?'Hôm nay':day===date(now+dayMs)?'Ngày mai':weekday(day)
+        return `<section class="card sr-section">
+        <header class="between"><h3>${label} · ${nice(day)}</h3><small>${entries.length} ca</small></header>
+        ${entries.map(shiftRow).join('')}</section>`
+      }).join('')+
         (selected.length>view.limit?`<div class="center">${sh('more','Xem thêm · Còn '+(selected.length-view.limit)+' ca','btn','chevron-down')}</div>`:'')
     }
-    bind(root,view,'sh',['person','from','to','stage'],draw)
+    bind(root,view,'sh',['person','stage'],draw)
     function show(patch){
       Object.assign(view,{limit:30},patch)
-      for(const key of ['person','from','to','stage'])$('#sh-'+key).value=view[key]
+      for(const key of ['person','stage']){
+        const node=$('#sh-'+key)
+        if(node)node.value=view[key]
+      }
       draw()
     }
     root.onclick=e=>{
@@ -326,7 +333,7 @@
       const cmd=b.dataset.shift,key=b.dataset.shCount
       if(key)return show({stage:view.stage===key?'all':key})
       if(Object.hasOwn(ranges,cmd))return show({from:ranges[cmd][0],to:ranges[cmd][1]})
-      if(cmd==='reset')return show({person:'',from:'',to:'',stage:'all'})
+      if(cmd==='reset')return show({person:'',from:today,to:date(now+6*dayMs),stage:'live'})
       if(cmd==='more'){view.limit+=30;draw();return}
       if(cmd==='csv')return csv('Lich-ca-'+today,[['Tên ca','Shipper','Tài khoản','Ngày vào','Giờ vào','Ngày ra','Giờ ra','Nguồn','Duyệt ca','Ghi nhận','Vào thực tế','Ra trước khi hết ca','Phút có mặt trong ca','Phút vào trễ','Cập nhật lúc'],
         ...selected.map(({d,s,a})=>[s.name||'',d?.name||(!s.driverId?'Chưa gắn':''),d?d.enabled?'Hoạt động':'Đã khóa':!s.driverId?'Ca trống':'',nice(date(s.start)),time(s.start),nice(date(s.end)),time(s.end),!s.driverId?'Ca trống':s.by==='driver'?'Shipper':s.by==='team'?'Quản lý':'Văn phòng',stateText[s.state],a.label,stamp(a.first),stamp(a.last),a.total==null?'':Math.floor(a.total/minute),a.late,stamp(now)])])

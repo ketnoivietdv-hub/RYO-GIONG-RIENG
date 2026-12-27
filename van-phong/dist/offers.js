@@ -107,7 +107,7 @@
     return `<div id="of-board" class="stack">
       <section class="card pad stack">
         <div class="between wrap">
-          <div><h2>Tạo đơn</h2><p class="small">Cập nhật lúc ${time.format(now)} · Giờ Việt Nam · Tự làm mới mỗi 12 giây</p></div>
+          <div><h2>Tạo đơn</h2><p class="small">Cập nhật lúc ${time.format(now)} · Giờ Việt Nam · Tự cập nhật</p></div>
           <div class="wrap">${refresh}${button('add','Tạo đơn','','btn primary','plus')}</div>
         </div>
         <div class="of-guide">
