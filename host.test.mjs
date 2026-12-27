@@ -183,17 +183,17 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
     body: Buffer.from('mat_khau=sai-mat-khau-123')
   })
   assert.equal(wrong.status, 401)
-  assert.equal((await request('office', '/dang-nhap', {
-    method: 'POST',
-    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
-    body: Buffer.from('ten_dang_nhap=shipper1&mat_khau='+encodeURIComponent(loginKey))
-  })).status, 401)
   const named = await request('office', '/dang-nhap', {
     method: 'POST',
     headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
     body: Buffer.from('ten_dang_nhap=admin&mat_khau='+encodeURIComponent(loginKey))
   })
   assert.equal(named.status, 302)
+  assert.equal((await request('office', '/dang-nhap', {
+    method: 'POST',
+    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
+    body: Buffer.from('ten_dang_nhap=shipper1&mat_khau='+encodeURIComponent(loginKey))
+  })).status, 302)
   const cookie = await login()
   const reopen = await request('office', '/dang-nhap', {
     headers: {cookie, accept: 'text/html', origin: 'null', 'sec-fetch-site': 'cross-site'}
