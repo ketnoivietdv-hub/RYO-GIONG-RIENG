@@ -358,8 +358,8 @@
     draw()
   }
 
-  const receiptStages={open:'Còn đối soát',pending:'Chờ xác nhận',due:'Chưa báo nộp',missing:'Thiếu dữ liệu',paid:'Đã nhận',all:'Tất cả'}
-  const types={all:'Tất cả khoản',cod:'Thu hộ COD',outside:'Phí đơn ngoài'}
+  const receiptStages={open:'Cần thu',pending:'Chờ xác nhận',due:'Chưa nộp',missing:'Thiếu số liệu',paid:'Đã nhận',all:'Tất cả'}
+  const types={all:'COD và phí ngoài',cod:'Thu hộ COD',outside:'Phí đơn ngoài'}
   function receiptRows(d){
     const result=[]
     for(const o of d.orders||[]){
@@ -382,61 +382,50 @@
     return `<div id="rc-board" class="stack sr-board">
       <section class="card pad stack">
         <div class="between wrap">
-          <div><h2>Công nợ shipper</h2><p class="small">Theo ngày hoàn tất đơn, chuyến · Giờ Việt Nam · Cập nhật lúc ${time(now)}</p></div>
-          <div class="wrap">${refresh}${rc('csv','Xuất CSV','btn sm primary','download')}</div>
+          <h2>Công nợ shipper</h2>
+          <div class="wrap">${refresh}${rc('csv','CSV','btn sm','download')}</div>
         </div>
-        <div class="sr-filters rc-filters">
+        <div class="wrap gap6" id="rc-ranges">${rc('open','Cần thu','chip')}${rc('pending','Chờ xác nhận','chip')}${rc('missing','Thiếu số liệu','chip')}${rc('paid','Đã nhận','chip')}${rc('today','Hôm nay','chip')}</div>
+        <div class="sr-filters rc-scan">
           ${driverSelect('rc-driver',drivers)}
-          ${field('Loại khoản',choices('rc-type',types))}
-          ${field('Tình trạng',choices('rc-stage',receiptStages))}
-          ${field('Từ ngày','<input type="date" id="rc-from">')}
-          ${field('Đến ngày','<input type="date" id="rc-to">')}
+          ${field('Khoản',choices('rc-type',types))}
+          ${field('Xem',choices('rc-stage',receiptStages))}
         </div>
-        <div class="between wrap"><div class="wrap gap6">${rc('pending','Chờ xác nhận','chip')}${rc('today','Hôm nay','chip')}${rc('clear','Xóa bộ lọc','link')}</div>
-          <span class="small" id="rc-scope"></span>
-        </div>
-        <div id="rc-metrics" class="sr-metrics"></div>
-        <p class="small">Số còn thu theo bộ lọc, chỉ cộng khoản đã biết số tiền. Shipper báo nộp vẫn còn nợ đến khi văn phòng xác nhận đã nhận đủ. Tách riêng tiền công và hoa hồng.</p>
+        <p class="small" id="rc-metrics"></p>
       </section>
       <div id="rc-list" class="stack"></div>
     </div>`
   }
   function receiptItem(row){
-    const {d,p,amount,at,paid,missing,state,type,index}=row
+    const {p,amount,at,paid,missing,state,type,index}=row
     const status=state==='paid'?'green':state==='pending'?'blue':'orange'
     const target=type==='cod'?'orders':'outside'
-    const missingText=type==='cod'?'Bổ sung cước và COD':'Chốt mức phí'
-    return `<article class="sr-row rc-row" data-receipt-id="${index}" data-driver="${esc(d.id)}" data-receipt-kind="${type}" data-receipt-state="${state}">
-      <div class="sr-grow"><div class="row rc-entry">${icon(type==='cod'?'package':'route',16)}<strong>${esc(receiptLabel(row))}</strong></div>
-        <small>${types[type]} · ${stamp(at)}</small>
-        ${type==='outside'&&p.rate!=null?`<small>${p.count} đơn × ${money(p.rate)} · ${esc(collecting(row))}</small>`:''}
-      </div>
-      <div><strong>${money(amount)}</strong>
-        ${paid!=null?`<small>Nhận lúc ${stamp(paid)}</small>`:p.paidAt!=null?`<small>Báo nộp ${stamp(p.paidAt)}</small>`:p.rejectedAt!=null?`<small>Đã trả lại yêu cầu ${stamp(p.rejectedAt)}</small>`:''}
-      </div>
-      <div>${pill(receiptStages[state],status)}</div>
+    const missingText=type==='cod'?'Bổ sung COD':'Chốt phí'
+    const hint=type==='outside'&&p.rate!=null?`${p.count} × ${money(p.rate)} · ${collecting(row)}`:type==='outside'?collecting(row):''
+    return `<article class="sr-row rc-row" data-receipt-id="${index}" data-driver="${esc(row.d.id)}" data-receipt-kind="${type}" data-receipt-state="${state}">
+      <span class="rc-kind">${type==='cod'?'COD':'Phí ngoài'}</span>
+      <div class="sr-who"><strong>${esc(receiptLabel(row))}</strong><small>${stamp(at)}${hint?' · '+esc(hint):''}</small></div>
+      <div class="rc-amt"><strong>${missing?'Chưa có số':money(amount)}</strong>
+        ${paid!=null?`<small>Nhận ${stamp(paid)}</small>`:p.paidAt!=null?`<small>Báo nộp ${stamp(p.paidAt)}</small>`:p.rejectedAt!=null?`<small>Trả lại ${stamp(p.rejectedAt)}</small>`:''}</div>
+      <div class="sr-flag">${pill(receiptStages[state],status)}</div>
       <div class="wrap gap6 sr-actions">
-        ${state==='paid'?'':missing?tab(target,missingText):rc('settle','Xác nhận thu','btn sm soft','check')}
+        ${state==='paid'?'':missing?tab(target,missingText):rc('settle','Xác nhận thu','btn sm primary','check')}
         ${state==='pending'?rc('reject','Chưa nhận','btn sm'):''}
       </div>
     </article>`
   }
   function receiptGroup(group,view){
-    const d=group.d,rows=group.rows
+    const d=group.d,rows=group.rows,shown=rows.slice(0,view.perPerson)
+    const blocks=[['cod','COD'],['outside','Phí ngoài']].map(([type,label])=>{
+      const list=shown.filter(r=>r.type===type)
+      if(!list.length)return ''
+      const paid=view.stage==='paid'
+      const value=paid?list.reduce((n,r)=>n+(r.amount??0),0):totalOf(rows,type)
+      return `<div class="rc-block"><header class="between"><strong>${label}</strong><b>${paid?'Đã nhận':'Còn thu'} ${money(value)}</b></header>${list.map(receiptItem).join('')}</div>`
+    }).join('')
     return `<section class="card sr-section">
-      <header class="between wrap">
-        <h3>${driverName(d)}</h3>
-        <div class="wrap rc-subtotals">
-         ${['cod','outside'].map(type=>{
-           const filtered=rows.filter(r=>r.type===type)
-           if(!filtered.length)return ''
-           const paid=view.stage==='paid'
-           const value=paid?filtered.reduce((n,r)=>n+(r.amount??0),0):totalOf(rows,type)
-           return `<span>${paid?'Đã nhận':'Còn thu'} ${type==='cod'?'COD':'phí ngoài'} <b>${money(value)}</b></span>`
-         }).join('')}
-        </div>
-      </header>
-      ${rows.slice(0,view.perPerson).map(receiptItem).join('')}
+      <header class="between wrap"><h3>${driverName(d)}</h3><small>${rows.length} khoản</small></header>
+      ${blocks}
       ${rows.length>view.perPerson?rc('expand','Xem thêm các khoản · Còn '+(rows.length-view.perPerson),'link sr-expand','chevron-down'):''}
     </section>`
   }
@@ -462,52 +451,60 @@
     const initial={driver:'',stage:'open',type:'all',from:'',to:'',limit:30,perPerson:8}
     const view=viewOf(root,'rc',{...initial})
     const priority={pending:0,due:1,missing:2,paid:3}
+    const include=(r,key)=>key==='all'||(key==='open'?r.state==='due'||r.state==='pending':key===r.state)
     const today=date(now)
     const rows=drivers.flatMap(receiptRows).map((r,index)=>({...r,index,day:date(r.at)}))
     let selected=[]
     function draw(){
-      for(const [cmd,on] of [['pending',view.stage==='pending'],['today',view.from===today&&view.to===today]]){
-        const el=root.querySelector('[data-receipt="'+cmd+'"]')
-        el.classList.toggle('active',on)
-        el.setAttribute('aria-pressed',String(on))
+      for(const b of root.querySelectorAll('#rc-ranges [data-receipt]')){
+        const cmd=b.dataset.receipt
+        const on=cmd==='today'?view.from===today&&view.to===today:view.stage===cmd
+        b.classList.toggle('active',on)
+        b.setAttribute('aria-pressed',String(on))
       }
       const list=$('#rc-list'),metrics=$('#rc-metrics')
       if(view.from&&view.to&&view.from>view.to){
-        selected=[];metrics.innerHTML='';$('#rc-scope').textContent=''
+        selected=[];if(metrics)metrics.textContent=''
         list.innerHTML='<div class="fl-alert">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</div>'
         return
       }
-      selected=rows.filter(r=>(!view.driver||view.driver===r.d.id)&&(view.type==='all'||view.type===r.type)&&
-        (view.stage==='all'||view.stage===r.state||(view.stage==='open'&&r.state!=='paid'))&&
+      const scoped=rows.filter(r=>(!view.driver||view.driver===r.d.id)&&(view.type==='all'||view.type===r.type)&&
         (!view.from||r.day>=view.from)&&(!view.to||r.day<=view.to))
+      selected=scoped.filter(r=>include(r,view.stage))
       selected.sort((a,b)=>priority[a.state]-priority[b.state]||(a.state==='paid'?b.paid-a.paid:a.state==='pending'?a.p.paidAt-b.p.paidAt:a.at-b.at))
       const groups=new Map()
       for(const r of selected){
         if(!groups.has(r.d.id))groups.set(r.d.id,{d:r.d,rows:[]})
         groups.get(r.d.id).rows.push(r)
       }
-      $('#rc-scope').textContent=groups.size+' shipper · '+selected.length+' khoản'
       const paidOnly=view.stage==='paid'
-      const sum=type=>paidOnly?selected.filter(r=>r.type===type).reduce((total,r)=>total+r.amount,0):totalOf(selected,type)
-      metrics.innerHTML=
-        metric(paidOnly?'COD đã nhận':'COD còn thu',money(sum('cod')),'package','blue')+
-        metric(paidOnly?'Phí ngoài đã nhận':'Phí ngoài còn thu',money(sum('outside')),'route','green')+
-        metric(paidOnly?'Shipper đã nộp':'Chờ xác nhận',paidOnly?groups.size:selected.filter(r=>r.state==='pending').length,'clock','orange')+
-        metric(paidOnly?'Khoản đã nhận':'Thiếu dữ liệu',paidOnly?selected.length:selected.filter(r=>r.missing).length,'file-text','purple')
+      const sum=type=>paidOnly?selected.filter(r=>r.type===type).reduce((total,r)=>total+(r.amount??0),0):totalOf(selected,type)
+      const nPend=selected.filter(r=>r.state==='pending').length
+      const nMiss=scoped.filter(r=>r.state==='missing').length
+      const bits=[groups.size?groups.size+' shipper':'',selected.length?selected.length+' khoản':'']
+      bits.push('COD '+money(sum('cod')),'phí ngoài '+money(sum('outside')))
+      if(nPend)bits.push(nPend+' chờ xác nhận')
+      if(view.stage==='open'&&nMiss)bits.push(nMiss+' thiếu số liệu')
+      else if(view.stage==='missing')bits.push(selected.length+' thiếu số liệu')
+      if(metrics)metrics.textContent=bits.filter(Boolean).join(' · ')
       if(!selected.length){
-        list.innerHTML=`<div class="card empty">${icon('circle-check',28)}<h3>${!rows.length?'Chưa có khoản cần đối soát':'Không có khoản phù hợp'}</h3>
-          <p>Chỉ gồm COD của đơn giao thành công và phí chuyến ngoài có đơn. Khoản bằng 0 không cần xác nhận.</p>
-          <div class="wrap">${tab('orders','Đơn & COD')}${tab('outside','Đơn ngoài')}</div></div>`
+        const missHint=view.stage==='open'&&nMiss
+        list.innerHTML=`<div class="card empty">${icon('circle-check',28)}<h3>${!rows.length?'Chưa có khoản cần đối soát':missHint?'Không có khoản cần thu':'Không có khoản phù hợp'}</h3>
+          <p>${missHint?nMiss+' đơn hoặc chuyến thiếu số liệu. Chốt phí hoặc bổ sung COD trước khi thu.':'COD đơn giao xong và phí chuyến ngoài có đơn. Khoản 0₫ không hiện ở đây.'}</p>
+          <div class="wrap">${missHint?rc('missing','Xem thiếu số liệu','btn primary'):tab('orders','Đơn & COD')}${tab('outside','Đơn ngoài')}</div></div>`
         return
       }
       list.innerHTML=Array.from(groups.values()).slice(0,view.limit).map(g=>receiptGroup(g,view)).join('')+
         (groups.size>view.limit?`<div class="center">${rc('more','Xem thêm shipper','btn','chevron-down')}</div>`:'')
     }
-    const keys=['driver','stage','type','from','to']
+    const keys=['driver','stage','type']
     bind(root,view,'rc',keys,draw)
     function show(patch){
       Object.assign(view,{limit:30,perPerson:8},patch)
-      for(const key of keys)$('#rc-'+key).value=view[key]
+      for(const key of keys){
+        const node=$('#rc-'+key)
+        if(node)node.value=view[key]
+      }
       draw()
     }
     root.onclick=e=>{
@@ -521,7 +518,7 @@
         const date=view.from===today&&view.to===today?'':today
         return show({from:date,to:date})
       }
-      if(cmd==='pending')return show({stage:view.stage==='pending'?'open':'pending'})
+      if(cmd==='open'||cmd==='pending'||cmd==='missing'||cmd==='paid')return show({stage:view.stage===cmd&&cmd!=='open'?'open':cmd})
       if(cmd==='csv')return csv('Cong-no-shipper-'+today,[['Shipper','Loại khoản','Mã đơn','Mã chuyến ngoài','Số đơn','Hoàn tất','Bên thu','COD','Phí ngoài','COD còn thu','Phí ngoài còn thu','Trạng thái','Báo nộp lúc','Trả lại yêu cầu lúc','Đã nhận lúc'],
         ...selected.map(r=>[r.d.name,types[r.type],r.ref,r.type==='outside'?r.p.id:'',r.type==='outside'?r.p.count:1,stamp(r.at),collecting(r),r.type==='cod'?r.amount:'',r.type==='outside'?r.amount:'',
           r.type==='cod'?(r.paid==null?r.amount:0):'',r.type==='outside'?(r.paid==null?r.amount:0):'',receiptStages[r.state],stamp(r.p.paidAt),stamp(r.p.rejectedAt),stamp(r.paid)])])
