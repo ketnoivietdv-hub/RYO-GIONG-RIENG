@@ -51,7 +51,7 @@
       : '<small>Đã ngừng truy cập</small>'
     let actions
     if (d.offerRef) actions = button('tab','Xem đơn đang giao','package','btn sm soft','offers')
-    else if (live) actions = buttonFor('done','Hoàn tất','check','btn sm primary')+buttonFor('edit','Sửa đơn','pen-line')+buttonFor('cancel','Hủy đơn','','link red')
+    else if (live) actions = buttonFor('done','Hoàn tất','check','btn sm primary')+buttonFor('edit','Sửa đơn','pen-line')+buttonFor('erase','Xóa đơn','','link red')
     else if (!d.enabled) actions = buttonFor('enable','Mở khóa','lock-keyhole','btn sm soft')+buttonFor('purge','Xóa hẳn','trash','link red')
     else if (st==='off') actions = buttonFor('start','Vào ca','clock','btn sm soft')
     else actions = (st==='free' ? buttonFor('assign','Giao đơn','package','btn sm primary') : buttonFor('ready','Báo rảnh','check','btn sm soft'))+buttonFor('status','Đổi trạng thái','refresh-cw')
@@ -78,6 +78,7 @@
     const stamp = o.closed || o.created
     const settled = o.settled ? 'Đã nộp COD' : due(o) ? 'Chờ nộp COD' : ''
     const edit = !o.settled && o.state!=='cancelled'
+    const canErase = o.settled == null
     return `<article class="fl-order">
       <div class="fl-ident"><b>${esc(o.ref)}</b><span>${esc(d.name)}</span><small>${dateTime(stamp)}</small>${o.assignedByName?'<small>Giao đơn · '+esc(o.assignedByName)+'</small>':''}${o.closedByName?'<small>Chốt trạng thái · '+esc(o.closedByName)+'</small>':''}</div>
       <div class="fl-finance">
@@ -89,11 +90,12 @@
         ${missing(o)?'<small class="fl-debt">Thiếu số tiền</small>':''}
         ${settled?`<small class="${o.settled?'teal':'fl-debt'}">${settled}${o.settled?' · '+dateTime(o.settled):''}</small>`:''}
       </div>
-      ${edit?`<div class="wrap fl-order-actions">
-        ${o.state==='active'?action('done','Hoàn tất','check','btn sm soft'):''}
-        ${due(o)&&!missing(o)?action('settle','Nhận COD','check-check','btn sm soft'):''}
-        ${action('edit',missing(o)?'Bổ sung':'Sửa','pen-line')}
-        ${o.state==='active'?action('cancel','Hủy đơn','','link red'):''}
+      ${edit||canErase?`<div class="wrap fl-order-actions">
+        ${edit&&o.state==='active'?action('done','Hoàn tất','check','btn sm soft'):''}
+        ${edit&&due(o)&&!missing(o)?action('settle','Nhận COD','check-check','btn sm soft'):''}
+        ${edit?action('edit',missing(o)?'Bổ sung':'Sửa','pen-line'):''}
+        ${canErase?action('erase','Xóa đơn','','link red'):''}
+        ${edit&&o.state==='active'?action('cancel','Hủy đơn','','link red'):''}
       </div>`:''}
     </article>`
   }
@@ -283,7 +285,7 @@
     }
     function auditPanel(events) {
       if(!events.length)return ''
-      const titles={offerPost:'Tạo đơn',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn',add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở khóa shipper',remove:'Xóa shipper khỏi nhóm',shiftOpen:'Tạo ca trống',shiftAssign:'Gắn shipper vào ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca'}
+      const titles={offerPost:'Tạo đơn',offerEdit:'Sửa đơn ngoài',offerDelete:'Xóa đơn ngoài',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn',erase:'Xóa đơn Ryo',add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở khóa shipper',remove:'Xóa shipper khỏi nhóm',outsideDrop:'Xóa chuyến ngoài',shiftOpen:'Tạo ca trống',shiftAssign:'Gắn shipper vào ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca'}
       const permissions={broadcast:'Tạo đơn ngoài',assign:'Giao đơn',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy',shift:'Sắp ca',crew:'Shipper'}
       const lineFor=a=>{
         if(a.driverName){
@@ -467,6 +469,8 @@
         case 'doDone': return change(d,'done',{ref})
         case 'cancel': return confirm(d,'doCancel','Hủy đơn '+ref+'?','Đơn của '+d.name+' sẽ được ghi nhận là đã hủy. Hãy kiểm tra trước khi xác nhận.','Hủy đơn',true,ref)
         case 'doCancel': return change(d,'cancel',{ref})
+        case 'erase': return confirm(d,'doErase','Xóa đơn '+ref+'?','Gỡ hẳn đơn khỏi danh sách của '+d.name+'. Không hoàn tác.'+(o?.state==='active'?' Shipper trở lại rảnh.':''),'Xóa đơn',true,ref)
+        case 'doErase': return change(d,'erase',{ref})
         case 'settle': return confirm(d,'doSettle','Đã nhận '+money(o.cod)+'?', 'Chỉ xác nhận sau khi đã nhận đủ COD của đơn '+ref+' từ '+d.name+'. Sau đó bạn không thể sửa số tiền của đơn này.','Xác nhận đã nhận',false,ref)
         case 'doSettle': return change(d,'settle',{ref})
       }

@@ -75,7 +75,7 @@ function init(drivers,now,send,data={}){
      <small>${Math.max(0,Math.round((t.end-t.start)/60000))} phút · ${t.by==='driver'?'Shipper báo':t.by==='team'?'Quản lý · '+esc(t.teamName):'Điều phối báo'}${t.reported!=null?' · Ban đầu '+t.reported+' đơn':''}</small></div>
      <div><strong>${t.count} đơn${t.rate&&t.count?' × '+vnd(t.rate):''}</strong><small>${amount(t)}${pct(t)?' · '+pct(t)+'% cước':''}</small>${net(t)!=null?'<small>Shipper còn '+vnd(net(t))+'</small>':''}${t.share?'<small>'+esc(t.share.name)+(t.share.amount!=null?' · Hoa hồng '+vnd(t.share.amount):t.rate>0?' · Chờ cài mức chia':'')+'</small>':''}</div>
      <div>${pill(state(t),t.collected||t.rate===0?'green':'orange')}${t.collected?'<small>'+stamp(t.collected)+'</small>':''}</div>
-     <div class="wrap gap6">${!t.collected&&!t.share?.settled?btn('edit','Sửa chuyến','btn sm',d.id,t.id):''}${due(t)?btn('one','Đã thu','btn sm',d.id,t.id):''}</div>
+     <div class="wrap gap6">${!t.collected&&!t.share?.settled?btn('edit','Sửa chuyến','btn sm',d.id,t.id)+btn('drop','Xóa chuyến','btn sm danger',d.id,t.id):''}${due(t)?btn('one','Đã thu','btn sm',d.id,t.id):''}</div>
     </div>`).join('')}</details>
     </section>`
   }
@@ -116,6 +116,17 @@ function init(drivers,now,send,data={}){
     const d=lookup(driver),trips=selected.find(g=>g.d===d)?.trips
     if(!trips?.length)return
     const t=trips.find(t=>t.id===trip)
+    if(ox==='drop'){
+      if(!t||t.collected||t.share?.settled)return notify('Chuyến đã thu hoặc đã chốt, không thể xóa.')
+      modal('Xóa chuyến ngoài?',`<p><b>${esc(d.name)}</b>${t.offerRef?' · '+esc(t.offerRef):''} · ${t.count} đơn</p>
+        <p>Gỡ hẳn chuyến khỏi Đơn ngoài. Nếu đây là đơn phát, đơn cũng bị xóa. Không hoàn tác.</p>
+        <div class="wrap end">${op('close','Quay lại')}<button type="button" id="ox-apply" class="btn danger">Xóa chuyến</button></div>`)
+      $('#ox-apply').onclick=async()=>{
+        try{await send({action:'outsideDrop',id:d.id,version:d.version,trip:t.id})}
+        catch(err){notify(err.message)}
+      }
+      return
+    }
     const rating=ox==='rate1'||ox==='rate2'
     const rate=ox==='rate1'?feeRates.low:feeRates.high, editing=ox==='edit'
     const list=t?[t]:trips.filter(rating?pending:due)
