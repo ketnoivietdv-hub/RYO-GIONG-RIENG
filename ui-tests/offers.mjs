@@ -99,8 +99,9 @@ function page(role){
   return {$,click,fill}
 }
 
-async function login(role,code){
+async function login(role,code,name){
   const p=page(role)
+  p.fill('#who',name)
   p.fill('#code',code)
   await p.click('#enter')
   assert(!p.$('#board').hidden)
@@ -108,7 +109,7 @@ async function login(role,code){
 }
 async function add(name){
   const {issued:{id,code}}=await admin('add',{name})
-  const p=await login(false,code)
+  const p=await login(false,code,name)
   await p.click('#free')
   return {...p,id}
 }
@@ -195,8 +196,9 @@ async function run(){
   await click('[name=team-member][value="'+a.id+'"]')
   assert($('[name=team-right][value=broadcast]').checked)
   await click('#team-save')
+  fill('#tm-password','NhomDieu@1368')
   await click('#team-confirm')
-  const t=await login('team',$('#fl-secret').value)
+  const t=await login('team',$('#fl-secret').value,'Nhóm điều phối')
   await click('[data-fleet=close]')
   await t.click('#offerNew')
   assert(t.$('#offerPriority').checked)

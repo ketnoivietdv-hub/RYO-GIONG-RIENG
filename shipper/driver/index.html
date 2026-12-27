@@ -11,9 +11,9 @@
   <title>Tài xế Ryo · Giồng Riềng</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="./driver.css?v=241227a">
-  <script src="./alerts.js?v=241227a" defer></script>
-  <script src="./driver.js?v=241227a" defer></script>
+  <link rel="stylesheet" href="./driver.css?v=241227c">
+  <script src="./alerts.js?v=241227c" defer></script>
+  <script src="./driver.js?v=241227c" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
@@ -61,14 +61,16 @@
           <path d="M159 126q9-30 38-23 17 5 21 20l-8 2q-20-17-42 2Zm-121-5q17-31 62-13l15 14H38Z" fill="#36cba4"/>
         </svg>
       </div>
-      <form id="signin" autocomplete="off" method="post">
+      <form id="signin" autocomplete="username" method="post">
         <h2>Đăng nhập tài xế</h2>
-        <label for="code">Mã đăng nhập riêng</label>
+        <label for="who">Tên đăng nhập</label>
+        <input id="who" type="text" required maxlength="24" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="Ví dụ shipper1" aria-describedby="key-note">
+        <label for="code">Mật khẩu</label>
         <div class="input-wrap">
-          <input id="code" type="password" required autocomplete="off" spellcheck="false" autocorrect="off" maxlength="80" placeholder="Nhập hoặc dán mã" aria-describedby="key-note">
+          <input id="code" type="password" required autocomplete="current-password" spellcheck="false" autocorrect="off" maxlength="80" placeholder="Mật khẩu được cấp" aria-describedby="key-note">
           <button id="paste" type="button"><svg><use href="#pencil"/></svg>Dán</button>
         </div>
-        <small id="key-note">Dùng mã do điều phối viên cấp. Giữ kín mã và đăng xuất nếu dùng máy chung.</small>
+        <small id="key-note">Gõ tên đăng nhập ngắn (không phải họ tên trên bảng) và mật khẩu. Có thể cùng mật khẩu với người khác. Đăng xuất nếu dùng máy chung.</small>
         <button class="action main" id="enter" type="submit">Đăng nhập</button>
       </form>
     </section>

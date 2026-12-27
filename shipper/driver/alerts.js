@@ -96,7 +96,7 @@
         method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin',
         signal:ctrl.signal,keepalive:action==='unsubscribe',
         headers:{'Content-Type':'application/json','X-Ryo-Dispatch':'1'},
-        body:JSON.stringify({action,code:s.code,...(subscription?{subscription:subscription.toJSON()}:{})})
+        body:JSON.stringify({action,code:s.code,...(s.login?{login:s.login}:{}),...(subscription?{subscription:subscription.toJSON()}:{})})
       })
       if(!res.ok){
         const err=Error()
@@ -139,7 +139,7 @@
     if(result!=='granted'){pushNote(unavailable()||'Chưa cho phép thông báo. Bạn có thể bật lại bất cứ lúc nào.',true);return}
     const key=keyBytes((await api(s,'key')).publicKey)
     if(s!==current)return
-    await navigator.serviceWorker.register('/sw.js?v=241227a',{scope:'/',updateViaCache:'none'})
+    await navigator.serviceWorker.register('/sw.js?v=241227c',{scope:'/',updateViaCache:'none'})
     let timeout
     try{
       s.reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{
@@ -220,8 +220,8 @@
     if(event.data==='ryo-background'||event.data==='ryo-open')suppressUntil=Date.now()+10000
     if(event.data==='ryo-offer'||event.data==='ryo-open')current.refresh()
   })
-  function begin(code,refresh){
-    const s={code,refresh,bell:false,tuning:false,working:null,enabled:false}
+  function begin(code,refresh,login=''){
+    const s={code,login,refresh,bell:false,tuning:false,working:null,enabled:false}
     current=s;suppressUntil=0
     panel.hidden=false
     soundNote(AudioEngine?'':'Trình duyệt chưa hỗ trợ chuông trên trang.',!AudioEngine)

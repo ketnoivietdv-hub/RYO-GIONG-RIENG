@@ -35,8 +35,8 @@ export function requireBridge(value) {
 }
 
 export function requireLoginKey(value, bridge) {
-  if (typeof value !== 'string' || value.length < 12 || value.length > 256) {
-    throw Error('OFFICE_LOGIN_KEY cần ít nhất 12 ký tự. Chỉ chủ văn phòng biết.')
+  if (typeof value !== 'string' || value.length < 8 || value.length > 256) {
+    throw Error('OFFICE_LOGIN_KEY cần ít nhất 8 ký tự. Chỉ chủ văn phòng biết.')
   }
   if (value === bridge) throw Error('OFFICE_LOGIN_KEY phải khác FLEET_BRIDGE.')
   return value

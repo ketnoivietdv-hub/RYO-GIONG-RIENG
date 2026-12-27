@@ -14,7 +14,7 @@ function conflict() {
 }
 
 function denyDriver() {
-  fail(401, 'Mã tài xế không đúng hoặc đã bị thu hồi.')
+  fail(401, 'Mật khẩu hoặc tên đăng nhập chưa đúng, hoặc tài khoản đã bị khóa.')
 }
 
 // The alphabet has exactly 32 symbols. Each character contains 5 random bits.
@@ -23,13 +23,80 @@ function freshCode() {
   return Array.from(bytes, b => ALPHABET[b & 31]).join('')
 }
 
-async function codeDigest(value) {
-  if (typeof value !== 'string' || value.length > 80) denyDriver()
+function legacyCode(value) {
+  if (typeof value !== 'string') return ''
   const code = value.toUpperCase().replace(/[\s-]/g, '')
-  if (code.length !== CODE_LENGTH || !/^[A-HJ-NP-Z2-9]+$/.test(code)) denyDriver()
-  const raw = new TextEncoder().encode(code)
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', raw))
+  return code.length === CODE_LENGTH && /^[A-HJ-NP-Z2-9]+$/.test(code) ? code : ''
+}
+
+function passwordSecret(value) {
+  if (typeof value !== 'string') return ''
+  const secret = value.trim()
+  return /^[\x21-\x7e]{8,80}$/.test(secret) && !legacyCode(secret) ? secret : ''
+}
+
+function readSecret(value, deny = denyDriver) {
+  const code = legacyCode(value)
+  if (code) return code
+  const password = passwordSecret(value)
+  if (password) return password
+  deny()
+}
+
+async function sha256hex(text) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
   return Array.from(digest, b => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function codeDigest(value) {
+  const secret = readSecret(value)
+  if (legacyCode(value)) return sha256hex(secret)
+  return sha256hex('ryo/pass/v1\n' + secret)
+}
+
+function normName(value) {
+  return String(value || '').normalize('NFC').replace(/ +/g, ' ').trim()
+    .toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd')
+}
+
+function readUsername(value, required = false) {
+  if (value == null || String(value).trim() === '') {
+    if (required) fail(400, 'Tên đăng nhập 2–24 ký tự: chữ thường không dấu và số, bắt đầu bằng chữ. Ví dụ shipper1.')
+    return ''
+  }
+  const username = String(value).trim().toLowerCase()
+  if (!/^[a-z][a-z0-9]{1,23}$/.test(username))
+    fail(400, 'Tên đăng nhập 2–24 ký tự: chữ thường không dấu và số, bắt đầu bằng chữ. Ví dụ shipper1.')
+  return username
+}
+
+function usernameTaken(username, drivers, teams, exceptId) {
+  if (!username) return false
+  return drivers.some(d => d.username === username && d.id !== exceptId) ||
+    (teams || []).some(t => t.username === username && t.id !== exceptId)
+}
+
+function applyUsername(row, body, drivers, teams) {
+  if (body.username == null || String(body.username).trim() === '') return
+  const username = readUsername(body.username, true)
+  if (usernameTaken(username, drivers, teams, row.id))
+    fail(409, 'Tên đăng nhập đã có người dùng.')
+  row.username = username
+}
+
+function pickBySecret(rows, digest, login, deny) {
+  const hits = rows.filter(row => row.enabled && matches(row.digest, digest))
+  if (login != null && String(login).trim()) {
+    const raw = String(login).trim()
+    const user = raw.toLowerCase()
+    const folded = normName(raw)
+    const hit = hits.find(row => row.username ? row.username === user : normName(row.name) === folded)
+    if (!hit) deny()
+    return hit
+  }
+  if (hits.length === 1) return hits[0]
+  if (hits.length > 1) fail(400, 'Hãy nhập tên đăng nhập.')
+  deny()
 }
 
 function matches(stored, attempted) {
@@ -88,7 +155,9 @@ function vnDay(at) {
 // previously issued code or another driver's data must never be returned.
 function publicDriver(driver) {
   const { id, name, enabled, version, status, since, events, orders, outside } = driver
-  return { id, name, enabled, version, status, since, events, orders, outside, ...(driver.offerRef?{offerRef:driver.offerRef}:{}) }
+  return { id, name, enabled, version, status, since, events, orders, outside,
+    ...(driver.username ? {username: driver.username} : {}),
+    ...(driver.offerRef?{offerRef:driver.offerRef}:{}) }
 }
 
 function completedToday(driver, now) {
@@ -105,8 +174,13 @@ function ownView(driver, now) {
   return { now, driver: { id, name, status, since, version, active: current ? { ref: current.ref } : null, today, outsideToday } }
 }
 
-async function issue(driver) {
-  const code = freshCode()
+function secretOrFresh(value) {
+  if (value == null || String(value).trim() === '') return freshCode()
+  return readSecret(value, () => fail(400, 'Mật khẩu 8–80 ký tự (chữ, số, @ # …).'))
+}
+
+async function issue(driver, secret) {
+  const code = secretOrFresh(secret)
   delete driver.devices
   driver.digest = await codeDigest(code)
   return { id: driver.id, code }
@@ -469,7 +543,7 @@ function updateOrder(driver, body, now, by) {
   mark(driver, 'free', now, by)
 }
 
-async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES) {
+async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES, teams=[]) {
   if (body.action === 'add') {
     const name = requiredText(body.name, 48, 'Tên tài xế').normalize('NFC').replace(/ +/g, ' ')
     if (drivers.some(d => d.name.toLowerCase() === name.toLowerCase()))
@@ -478,8 +552,9 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
       id: crypto.randomUUID(), name, enabled: true, version: 1, status: 'off', since: now,
       events: [{ at: now, status: 'off', by }], orders: [], outside: []
     }
+    applyUsername(added, body, drivers, teams)
     drivers.push(added)
-    return issue(added)
+    return issue(added, body.password)
   }
   if (!driver) fail(404, 'Không tìm thấy tài xế.')
   if (body.version !== driver.version) conflict()
@@ -488,7 +563,8 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
   driver.version++
   switch (body.action) {
     case 'rotate':
-      return issue(driver)
+      applyUsername(driver, body, drivers, teams)
+      return issue(driver, body.password)
     case 'disable':
       if (active(driver)) fail(409, 'Hãy hoàn thành hoặc hủy đơn đang giao trước khi khóa tài xế.')
       if (driver.status === 'outside') fail(409, 'Hãy kết thúc chuyến ngoài và ghi số đơn trước khi khóa tài xế.')
@@ -500,7 +576,8 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
     case 'enable':
       if (driver.enabled) fail(409, 'Tài khoản tài xế đang hoạt động.')
       driver.enabled = true
-      return issue(driver)
+      applyUsername(driver, body, drivers, teams)
+      return issue(driver, body.password)
     case 'status':
     case 'assign':
       changeStatus(drivers, driver, body, now, by, managers, rates)
@@ -731,7 +808,7 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   if(manager||courier){
     const extra=action==='offerPost'?['requestId','from','to','contents','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds','driverId']:
       action==='offerEdit'?['offerId','from','to','contents','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps']:['offerId']
-    const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),...extra])
+    const keys=new Set(['action','code','login',...(manager?['teamVersion']:['id','version']),...extra])
     if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu vượt quá phạm vi được cấp.')
   }
   if(courier&&courier.version!==body.version)conflict()
@@ -819,7 +896,7 @@ function effectiveRights(team) {
   return rights
 }
 function teamDenied(){
-  fail(401,'Mã quản lý chưa đúng hoặc quyền điều phối đã bị thu hồi.')
+  fail(401,'Mật khẩu hoặc tên đăng nhập chưa đúng, hoặc quyền đã bị thu hồi.')
 }
 async function teamDigest(raw) {
   try {
@@ -831,7 +908,9 @@ async function teamDigest(raw) {
 function describeTeam(t){
   const {id,name,members,version,enabled,issuedAt,updatedAt}=t
   const rights=effectiveRights(t)
-  return {id,name,members,rights,version,enabled,issuedAt,updatedAt,...(t.commissionId?{commissionId:t.commissionId}:{})}
+  return {id,name,members,rights,version,enabled,issuedAt,updatedAt,
+    ...(t.username?{username:t.username}:{}),
+    ...(t.commissionId?{commissionId:t.commissionId}:{})}
 }
 function teamMember(ledger,team,id,requireEnabled=true){
   const driver=ledger.drivers.find(d=>d.id===id&&team.members.includes(d.id))
@@ -958,6 +1037,7 @@ async function updateTeam(ledger,body,now){
       team.commissionId=body.commissionId
     }else delete team.commissionId
     Object.assign(team,{name,members:[...body.members],rights:[...body.rights]})
+    applyUsername(team,body,ledger.drivers,ledger.teams)
     if(creating)ledger.teams.push(team)
   }
   if(body.action==='teamRevoke'){
@@ -967,11 +1047,12 @@ async function updateTeam(ledger,body,now){
     team.digest=null
   }
   if(creating||body.action==='teamRotate'){
-    const code=freshCode()
+    applyUsername(team,body,ledger.drivers,ledger.teams)
+    const code=secretOrFresh(body.password)
     team.digest=await teamDigest(code)
     team.enabled=true
     team.issuedAt=now
-    issued={id:team.id,code}
+    issued={id:team.id,code,...(team.username?{username:team.username}:{})}
   }
   // A revoked grant must never revive an earlier open broadcast.
   for(const offer of ledger.offers){
@@ -987,15 +1068,17 @@ async function updateTeam(ledger,body,now){
   return issued
 }
 function assertTeamFields(body,keys){
-  if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
+  const allowed=new Set(keys)
+  allowed.add('login')
+  if(Object.keys(body).some(k=>!allowed.has(k)))fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
 }
 async function applyTeamCrew(ledger,team,body,now,rights){
   if(!rights.includes('crew'))fail(403,'Bạn chưa được cấp quyền thực hiện thao tác này.')
   if(team.version!==body.teamVersion)conflict()
   let issued,driver
   if(body.action==='add'){
-    assertTeamFields(body,new Set(['action','code','teamVersion','name']))
-    issued=await mutate(ledger.drivers,null,{action:'add',name:body.name},now,'team',ledger.managers)
+    assertTeamFields(body,new Set(['action','code','teamVersion','name','password','username']))
+    issued=await mutate(ledger.drivers,null,{action:'add',name:body.name,password:body.password,username:body.username},now,'team',ledger.managers,DEFAULT_OUTSIDE_RATES,ledger.teams)
     team.members.push(issued.id)
     team.updatedAt=now
     team.version++
@@ -1003,14 +1086,14 @@ async function applyTeamCrew(ledger,team,body,now,rights){
     teamLog(ledger,team,now,'add',{driverId:driver.id,driverName:driver.name})
     return {issued,driver}
   }
-  assertTeamFields(body,new Set(['action','code','id','version','teamVersion']))
+  assertTeamFields(body,new Set(['action','code','id','version','teamVersion','password','username']))
   driver=teamMember(ledger,team,body.id,body.action==='disable')
   if(driver.version!==body.version)conflict()
   if(body.action==='disable'){
     crewBusy(driver)
     await mutate(ledger.drivers,driver,{action:'disable',version:driver.version},now,'team',ledger.managers)
   }else if(body.action==='enable'){
-    issued=await mutate(ledger.drivers,driver,{action:'enable',version:driver.version},now,'team',ledger.managers)
+    issued=await mutate(ledger.drivers,driver,{action:'enable',version:driver.version,password:body.password,username:body.username},now,'team',ledger.managers,DEFAULT_OUTSIDE_RATES,ledger.teams)
     driver=ledger.drivers.find(d=>d.id===issued.id)
   }else{
     crewBusy(driver)
@@ -1043,8 +1126,7 @@ async function dispatchTeam(body,bucket,now) {
   const digest=await teamDigest(body.code)
   for(let i=0;i<4;i++){
     const ledger=await readLedger(bucket)
-    const team=ledger.teams.find(t=>t.enabled&&matches(t.digest,digest))
-    if(!team)teamDenied()
+    const team=pickBySecret(ledger.teams,digest,body.login,teamDenied)
     expireOffers(ledger,now)
     const rights=effectiveRights(team)
     if(body.action==='list')return teamRoster(ledger,team,now)
@@ -1291,7 +1373,7 @@ function operationFields(body, isAdmin) {
       fail(403,'Yêu cầu chứa thông tin ngoài phạm vi được cấp.')
     return
   }
-  const fields = ['id','version','action',...(isAdmin?['commissionVersion']:['code'])]
+  const fields = ['id','version','action',...(isAdmin?['commissionVersion']:['code','login'])]
   switch(body.action) {
   case 'myBook': break
   case 'reportPaid': fields.push('amount','trip','ref'); break
@@ -1409,8 +1491,7 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
     const { drivers, managers, commissionVersion } = ledger
     let driver
     if (!isAdmin) {
-      driver = drivers.find(d => d.enabled && matches(d.digest, digest))
-      if (!driver) denyDriver()
+      driver = pickBySecret(drivers, digest, body.login, denyDriver)
       if (!operation && !DRIVER_ACTIONS.has(body.action) && !COURIER_OFFER.has(body.action)) fail(403, 'Thao tác này chỉ dành cho điều phối viên.')
       if (body.action === 'me') return courierView(ledger,driver,now)
       if (body.action === 'myBook') {
@@ -1448,7 +1529,7 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
     } else {
       if (PRICE_ACTIONS.has(body.action) && body.commissionVersion !== undefined &&
           body.commissionVersion !== commissionVersion) conflict()
-      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers, officeRates(ledger))
+      issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers, officeRates(ledger), ledger.teams)
       if (PRICE_ACTIONS.has(body.action)){
         ledger.commissionVersion++
         if(body.action!=='outsideCollect'){

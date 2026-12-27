@@ -36,8 +36,7 @@ async function handleAlertAction(body,bucket){
   let sub
   for(let i=0;i<4;i++){
     const ledger=await readLedger(bucket)
-    const driver=ledger.drivers.find(d=>d.enabled&&matches(d.digest,digest))
-    if(!driver)denyDriver()
+    const driver=pickBySecret(ledger.drivers,digest,body.login,denyDriver)
     if(action==='key'){
       const {publicKey}=await getPushIdentity(bucket)
       return {publicKey}

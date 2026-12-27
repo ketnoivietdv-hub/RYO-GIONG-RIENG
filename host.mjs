@@ -40,12 +40,13 @@ export function loginPage(error='') {
   .hint{font-size:.9rem;color:#567}
 </style></head><body><main>
 <h1>Văn phòng Ryo Giồng Riềng</h1>
-<p>Đăng nhập bằng khóa chủ. Trang shipper không dùng khóa này.</p>
+<p>Đăng nhập bằng tên admin và mật khẩu chủ. Trang shipper không dùng khóa này.</p>
 ${note}
 <form method="post" action="/dang-nhap" autocomplete="on">
-<input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="van-phong" autocomplete="username" readonly hidden>
-<label for="mat_khau">Khóa chủ</label>
-<input id="mat_khau" name="mat_khau" type="password" required minlength="12" autocomplete="current-password" autofocus>
+<label for="ten_dang_nhap">Tên đăng nhập</label>
+<input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="admin" maxlength="24" autocomplete="username" spellcheck="false" autocapitalize="off">
+<label for="mat_khau">Mật khẩu</label>
+<input id="mat_khau" name="mat_khau" type="password" required minlength="8" autocomplete="current-password" autofocus>
 <button type="submit">Vào văn phòng</button>
 </form>
 <p class="hint">Máy này nhớ đăng nhập 30 ngày. F5 hoặc đóng tab rồi mở lại không cần gõ khóa. Bấm Đăng xuất khi dùng máy chung.</p>

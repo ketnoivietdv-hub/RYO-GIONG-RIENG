@@ -107,7 +107,9 @@ test('Không còn hostname ChatGPT Sites trong mã nguồn', () => {
 test('Biến môi trường host từ chối HTTP trừ khi chủ cho phép LAN', () => {
   assert.equal(requireBridge(bridge), bridge)
   assert.equal(requireLoginKey(loginKey, bridge), loginKey)
+  assert.equal(requireLoginKey('admin123', bridge), 'admin123')
   assert.throws(() => requireBridge('short'), /32/)
+  assert.throws(() => requireLoginKey('admin12', bridge), /8/)
   assert.throws(() => requireLoginKey(bridge, bridge), /khác FLEET_BRIDGE/)
   assert.throws(() => hostOrigins({
     RYO_OFFICE_ORIGIN: 'https://van-phong.example',
@@ -127,8 +129,10 @@ test('Phiên văn phòng ký HMAC, không tin header giả', () => {
   assert.equal(readSession(bridge+'x', 'ryo_vp='+token), null)
   assert.equal(readSession(bridge, 'ryo_vp='+token, Date.now()+ 13*60*60*1000), 'office-owner')
   assert.equal(readSession(bridge, 'ryo_vp='+token, Date.now()+ 31*24*60*60*1000), null)
-  assert.match(loginPage('Sai'), /Khóa chủ/)
+  assert.match(loginPage('Sai'), /Tên đăng nhập/)
   assert.match(loginPage(), /autocomplete="on"/)
+  assert.match(loginPage(), /minlength="8"/)
+  assert.match(loginPage(), /value="admin"/)
 })
 
 test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () => {
@@ -142,7 +146,7 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
   })).status, 401)
   const form = await request('office', '/dang-nhap')
   assert.equal(form.status, 200)
-  assert.match(await form.text(), /Khóa chủ/)
+  assert.match(await form.text(), /Tên đăng nhập/)
   for (const headers of [
     {'sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','accept':'text/html'},
     {origin:'null','sec-fetch-site':'cross-site','accept':'text/html'},
@@ -150,7 +154,7 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
   ]) {
     const opened = await request('office', '/dang-nhap', {headers})
     assert.equal(opened.status, 200)
-    assert.match(await opened.text(), /Khóa chủ/)
+    assert.match(await opened.text(), /Tên đăng nhập/)
     assert.equal(opened.headers.get('content-type'), 'text/html; charset=utf-8')
   }
   const formBody = Buffer.from('mat_khau='+encodeURIComponent(loginKey))
@@ -179,6 +183,17 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
     body: Buffer.from('mat_khau=sai-mat-khau-123')
   })
   assert.equal(wrong.status, 401)
+  const named = await request('office', '/dang-nhap', {
+    method: 'POST',
+    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
+    body: Buffer.from('ten_dang_nhap=admin&mat_khau='+encodeURIComponent(loginKey))
+  })
+  assert.equal(named.status, 302)
+  assert.equal((await request('office', '/dang-nhap', {
+    method: 'POST',
+    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
+    body: Buffer.from('ten_dang_nhap=shipper1&mat_khau='+encodeURIComponent(loginKey))
+  })).status, 302)
   const cookie = await login()
   const reopen = await request('office', '/dang-nhap', {
     headers: {cookie, accept: 'text/html', origin: 'null', 'sec-fetch-site': 'cross-site'}
