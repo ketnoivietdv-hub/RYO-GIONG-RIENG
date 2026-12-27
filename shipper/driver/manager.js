@@ -18,7 +18,13 @@
     const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
     return /^\d{8,15}$/.test(digits)?digits:''
   }
-  const storage=value=>{try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{}}
+  const storage=value=>{
+    try{
+      if(value){localStorage.setItem(key,value);sessionStorage.removeItem(key)}
+      else{localStorage.removeItem(key);sessionStorage.removeItem(key)}
+    }catch{}
+  }
+  const recalled=()=>{try{return localStorage.getItem(key)||sessionStorage.getItem(key)||''}catch{return ''}}
   let data=null,secret='',filter='all',request=null,edit=null,blocked=false,timer
   function notice(message='',ok=false){
     clearTimeout(timer)
@@ -953,5 +959,5 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
   setInterval(refresh,20000)
   if(/zalo|; wv\)/i.test(navigator.userAgent))$('browser').hidden=false
-  try{const code=sessionStorage.getItem(key);if(code&&codes.test(code))send({action:'list'},code)}catch{}
+  try{const code=recalled();if(code&&codes.test(code))send({action:'list'},code)}catch{}
 })()

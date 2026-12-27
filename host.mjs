@@ -19,7 +19,7 @@ import { hostOrigins, requireBridge, requireLoginKey } from './ryo-origins.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const COOKIE = 'ryo_vp'
 const OWNER = 'office-owner'
-const SESSION_MS = 12 * 60 * 60 * 1000
+const SESSION_MS = 30 * 24 * 60 * 60 * 1000
 
 export function loginPage(error='') {
   const note = error ? `<p class="err">${escapeHtml(error)}</p>` : ''
@@ -37,15 +37,18 @@ export function loginPage(error='') {
   input{width:100%;box-sizing:border-box;padding:.7rem .8rem;border:1px solid #b7d4cc;border-radius:8px;font:inherit}
   button{margin-top:1rem;width:100%;padding:.75rem;border:0;border-radius:8px;background:#009578;color:#fff;font:650 1rem system-ui;cursor:pointer}
   .err{color:#9b1c1c;background:#fde8e8;padding:.6rem .75rem;border-radius:8px}
+  .hint{font-size:.9rem;color:#567}
 </style></head><body><main>
 <h1>Văn phòng Ryo Giồng Riềng</h1>
 <p>Đăng nhập bằng khóa chủ. Trang shipper không dùng khóa này.</p>
 ${note}
-<form method="post" action="/dang-nhap" autocomplete="current-password">
+<form method="post" action="/dang-nhap" autocomplete="on">
+<input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="van-phong" autocomplete="username" readonly hidden>
 <label for="mat_khau">Khóa chủ</label>
-<input id="mat_khau" name="mat_khau" type="password" required minlength="12" autofocus>
+<input id="mat_khau" name="mat_khau" type="password" required minlength="12" autocomplete="current-password" autofocus>
 <button type="submit">Vào văn phòng</button>
 </form>
+<p class="hint">Máy này nhớ đăng nhập 30 ngày. F5 hoặc đóng tab rồi mở lại không cần gõ khóa. Bấm Đăng xuất khi dùng máy chung.</p>
 </main></body></html>`
 }
 
@@ -73,8 +76,9 @@ function json(status, message) {
 
 function cookieHeader(value, origin, clear=false) {
   const secure = new URL(origin).protocol === 'https:' ? '; Secure' : ''
-  if (clear) return COOKIE+'=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'+secure
-  return COOKIE+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+Math.floor(SESSION_MS/1000)+secure
+  // Lax: cookie gửi khi mở từ Zalo/chat (GET top-level). Strict bị trình duyệt nuốt.
+  if (clear) return COOKIE+'=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'+secure
+  return COOKIE+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+Math.floor(SESSION_MS/1000)+secure
 }
 
 export function signSession(bridge, now=Date.now()) {
@@ -136,7 +140,7 @@ export function officeAuth({bridge, loginKey, origin}) {
     if (path === '/dang-nhap') {
       if (method === 'GET' || method === 'HEAD') {
         if (readSession(bridge, incoming.get('cookie'))) {
-          return html(302, '', {Location: origin+'/#fleet'})
+          return html(302, '', {Location: origin+'/#fleet', 'Set-Cookie': cookieHeader(signSession(bridge), origin)})
         }
         return html(200, loginPage())
       }

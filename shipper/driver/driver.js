@@ -18,7 +18,21 @@
   const rate=o=>money(o.rate)?money(o.rate)+percent(o):'Chốt sau'
   const earnings=o=>Number.isFinite(o.fare)&&Number.isFinite(o.rate)?o.fare-o.rate:null
   const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-  const remember = value => { try { if(value)sessionStorage.setItem(sessionKey,value);else sessionStorage.removeItem(sessionKey) }catch{} }
+  const remember = value => {
+    try {
+      if (value) {
+        localStorage.setItem(sessionKey, value)
+        sessionStorage.removeItem(sessionKey)
+      } else {
+        localStorage.removeItem(sessionKey)
+        sessionStorage.removeItem(sessionKey)
+      }
+    } catch {}
+  }
+  const recalled = () => {
+    try { return localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey) || '' }
+    catch { return '' }
+  }
   const time = (ms,full=false) => new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false,...(full?{day:'2-digit',month:'2-digit'}:{})})
   // The statement is requested only when opening a private panel, never persisted.
   const dayMs=86400000, dayOf=t=>new Date(t+7*3600000).toISOString().slice(0,10)
@@ -647,7 +661,7 @@
   setInterval(()=>{if(!watching())refresh()},30000)
   if(/zalo|; wv\)/i.test(navigator.userAgent))$('browser').hidden=false
   try{
-    const value=sessionStorage.getItem(sessionKey)
+    const value=recalled()
     if(value&&codes.test(value))send('me',{},value)
   }catch{}
 })()

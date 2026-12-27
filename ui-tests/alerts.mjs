@@ -104,8 +104,8 @@ test('explicit opt-in only, deduplicated foreground bell, background push and lo
   assert.deepEqual(events.slice(-3),['requestPermission','register','subscribeDevice'])
   assert.deepEqual(calls.slice(-2),['key','subscribe'])
   assert.equal($('#pushToggle').textContent,'Tắt báo nền')
-  assert.deepEqual([...Array(w.sessionStorage.length)].map((_,i)=>w.sessionStorage.key(i)),['ryo-driver-session'])
-  assert.equal(w.localStorage.length,0)
+  assert.deepEqual([...Array(w.localStorage.length)].map((_,i)=>w.localStorage.key(i)),['ryo-driver-session'])
+  assert.equal(w.sessionStorage.length,0)
   await click('#pushTest');assert($('#pushStatus').textContent.includes('Đã gửi yêu cầu thử'))
   await click('#pushTest');assert($('#pushStatus').textContent.includes('30 giây'))
   data.offers=[job(4)]
@@ -118,7 +118,7 @@ test('explicit opt-in only, deduplicated foreground bell, background push and lo
   await click('#pushToggle')
   assert.equal(calls.at(-1),'subscribe')
   await click('#logout');await click('#confirm')
-  assert.equal(calls.at(-1),'unsubscribe');assert.equal(w.sessionStorage.length,0)
+  assert.equal(calls.at(-1),'unsubscribe');assert.equal(w.localStorage.length,0)
   assert.equal(events.filter(k=>k==='unsubscribed').length,2)
   assert.equal(events.filter(k=>k==='requestPermission').length,1)
  }finally{w.close()}

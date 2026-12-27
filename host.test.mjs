@@ -125,8 +125,10 @@ test('Phiên văn phòng ký HMAC, không tin header giả', () => {
   const token = signSession(bridge)
   assert.equal(readSession(bridge, 'ryo_vp='+token), 'office-owner')
   assert.equal(readSession(bridge+'x', 'ryo_vp='+token), null)
-  assert.equal(readSession(bridge, 'ryo_vp='+token, Date.now()+ 13*60*60*1000), null)
+  assert.equal(readSession(bridge, 'ryo_vp='+token, Date.now()+ 13*60*60*1000), 'office-owner')
+  assert.equal(readSession(bridge, 'ryo_vp='+token, Date.now()+ 31*24*60*60*1000), null)
   assert.match(loginPage('Sai'), /Khóa chủ/)
+  assert.match(loginPage(), /autocomplete="on"/)
 })
 
 test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () => {
@@ -157,11 +159,14 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
     formType,
     {...formType, origin: sites.office+'/'},
     {...formType, origin: sites.office, 'sec-fetch-site': 'none'},
-    {...formType, origin: sites.office, 'sec-fetch-site': 'cross-site'}
+    {...formType, origin: sites.office, 'sec-fetch-site': 'cross-site'},
+    {...formType, origin: 'null', 'sec-fetch-site': 'cross-site'}
   ]) {
     const posted = await request('office', '/dang-nhap', {method: 'POST', headers, body: formBody})
     assert.equal(posted.status, 302, JSON.stringify(headers))
     assert.equal(new URL(posted.headers.get('location')).hash, '#fleet')
+    assert.match(posted.headers.get('set-cookie') || '', /SameSite=Lax/)
+    assert.match(posted.headers.get('set-cookie') || '', /Max-Age=2592000/)
   }
   assert.equal((await request('office', '/dang-nhap', {
     method: 'POST',
@@ -175,6 +180,13 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
   })
   assert.equal(wrong.status, 401)
   const cookie = await login()
+  const reopen = await request('office', '/dang-nhap', {
+    headers: {cookie, accept: 'text/html', origin: 'null', 'sec-fetch-site': 'cross-site'}
+  })
+  assert.equal(reopen.status, 302)
+  assert.equal(new URL(reopen.headers.get('location')).hash, '#fleet')
+  assert.match(reopen.headers.get('set-cookie') || '', /ryo_vp=/)
+  assert.match(reopen.headers.get('set-cookie') || '', /SameSite=Lax/)
   const home = await request('office', '/', {headers: {cookie, accept: 'text/html'}})
   assert.equal(home.status, 200)
   const html = await home.text()

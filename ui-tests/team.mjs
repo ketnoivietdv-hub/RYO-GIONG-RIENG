@@ -229,7 +229,8 @@ async function setup(){
 }
 function scopedView(person){
   const team=person.leader
-  assert.equal(team.w.localStorage.length,0,'manager credentials should only last for the tab')
+  assert.equal(team.w.sessionStorage.length,0)
+  assert.equal(team.w.localStorage.getItem('ryo-manager-session'), person.code, 'manager code should persist on this device')
   const other=person===one?two:one
   assert(!team.$('#board').hidden,'manager not signed in')
   assert(team.$('#teamName').textContent.includes(person.manager),'wrong team name')
@@ -420,7 +421,7 @@ async function testAccess(){
   await takeIssuedCode(one)
   await t.click('#refresh')
   assert(t.$('#board').hidden,'rotated code still signed in')
-  assert.equal(t.w.sessionStorage.length,0)
+  assert.equal(t.w.localStorage.length,0)
   await denied({action:'list',code:original},401)
   await login(one)
   await teamButton('revoke',one)
@@ -429,7 +430,7 @@ async function testAccess(){
   await t.click('#refresh')
   assert(t.$('#board').hidden,'revoked code still signed in')
   await denied({action:'list',code:one.code},401)
-  assert.equal(t.w.sessionStorage.length,0)
+  assert.equal(t.w.localStorage.length,0)
   assert.equal(t.$('#drivers').textContent.trim(),'')
   const audit=(await snapshot()).teamAudit.filter(row=>row.teamId===one.teamId)
   for(const action of ['teamCreate','status','assign','done','teamSave','teamRotate','teamRevoke']){
@@ -439,7 +440,7 @@ async function testAccess(){
   scopedView(two)
   await two.leader.click('#logout')
   assert(two.leader.$('#board').hidden,'logout did not clear board')
-  assert.equal(two.leader.w.sessionStorage.length,0)
+  assert.equal(two.leader.w.localStorage.length,0)
   for(const d of [one,two])await d.page.click('#refresh')
   console.log('Rights change, rotation, old session expiry, revocation and independent logout OK.')
 }
