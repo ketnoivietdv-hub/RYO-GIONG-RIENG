@@ -618,6 +618,20 @@ test('remove, shift driver to another team, and rotate or revoke access without 
  await lost(teamCall(b,key2,{...target(locked),teamVersion:1,action:'status',status:'free'}),403)
  assert.deepEqual((await admin(b,null,'list')).teamAudit.map(e=>e.action),['teamRevoke','teamRotate','teamCreate','teamSave','teamCreate'])
 })
+test('password login matches name when several people share one password', async () => {
+  const b = fakeBucket()
+  const pass = 'Khanhlk@1368'
+  await admin(b, null, 'add', {name: 'Nam', password: pass})
+  const two = await admin(b, null, 'add', {name: 'Ngọc', password: pass})
+  await lost(me(b, pass), 400)
+  assert.equal((await self(b, pass, null, 'me', {login: 'Nam'})).driver.name, 'Nam')
+  assert.equal((await self(b, pass, null, 'me', {login: 'Ngọc'})).driver.name, 'Ngọc')
+  assert.equal((await self(b, pass, null, 'me', {login: 'ngoc'})).driver.name, 'Ngọc')
+  await lost(self(b, pass, null, 'me', {login: 'Không có'}), 401)
+  assert.equal(two.issued.code, pass)
+  assert.ok(!b.raw.includes(pass))
+})
+
 test('concurrent revocation or membership move wins over an in-flight change',async()=>{
  for(const revoke of [true,false]){
   const {b,d,team,teamDef,code}=await teamSet()

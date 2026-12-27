@@ -37,6 +37,7 @@ async function driver(name){
  const assertOK=async()=>{await delay(40);if(errors.length)throw errors[0]}
  const click=async s=>{const el=$(s);assert(el,s);assert(!el.disabled,'disabled '+s);assert(!el.closest('[hidden]'),'hidden '+s);el.click();await assertOK()}
  const poll=async()=>{pollers.get(8000)();await assertOK()}
+ $('#who').value=name
  $('#code').value=issued.code
  await click('#enter')
  await click('#free')

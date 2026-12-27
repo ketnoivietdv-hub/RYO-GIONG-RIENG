@@ -97,6 +97,7 @@ async function test(){
   const {issued}=await dispatch({action:'add',name:'Phương thử'},true,bucket,now)
   const d=page(false)
   const panel=k=>d.click('[data-panel="'+k+'"]')
+  d.fill('#who','Phương thử')
   d.fill('#code',issued.code)
   await d.click('#enter')
   await panel('shifts')

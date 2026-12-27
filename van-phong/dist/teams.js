@@ -56,9 +56,9 @@
         ${team.commissionId?button('unlink','Ngừng chia sẻ hoa hồng',id,'btn sm danger'):''}
       </div>
       <div class="tm-card-footer">
-        <small>${enabled?'Cấp mã lúc '+stamp(team.issuedAt):'Mã cũ không còn hiệu lực.'}</small>
+        <small>${enabled?'Cấp mật khẩu lúc '+stamp(team.issuedAt):'Mật khẩu cũ không còn hiệu lực.'}</small>
         <div class="wrap">${button('edit','Chỉnh sửa',id,'btn sm','pen-line')}
-        ${button('rotate',enabled?'Đổi mã':'Mở lại và cấp mã',id,'btn sm soft','rotate-ccw')}
+        ${button('rotate',enabled?'Đổi mật khẩu':'Mở lại và đặt mật khẩu',id,'btn sm soft','rotate-ccw')}
         ${enabled?button('revoke','Thu hồi',id,'btn sm danger','lock-keyhole'):''}</div>
       </div>
     </article>`
@@ -77,7 +77,7 @@
         </div><div class="wrap">${refresh()}${button('add','Thêm quản lý','','btn primary sm','plus')}</div></div>
         <div class="tm-guide">${icon('shield-check',24)}
           <div class="grow"><b>Trang riêng cho quản lý</b>
-            <p>Quản lý chỉ thấy shipper được chọn. Gửi mã riêng cho đúng người, không đăng mã vào nhóm hoặc chia sẻ tài khoản chủ.</p>
+            <p>Quản lý chỉ thấy shipper được chọn. Gửi mật khẩu riêng cho đúng người, không đăng mật khẩu vào nhóm hoặc chia sẻ tài khoản chủ.</p>
             ${!link?'<p>Chưa có đường dẫn trang quản lý. Kiểm tra lại sau khi mở trang shipper.</p>':''}
           </div>
           ${link?button('copy','Sao chép link quản lý','','btn sm','copy'):''}
@@ -121,14 +121,15 @@
       const team=teams.find(t=>t.id===body.id)
       const next=saving?body:team
       const removed=saving && team?team.members.filter(id=>!next.members.includes(id)):[]
-      const title=creating?'Xác nhận cấp quyền':saving?'Xác nhận thay đổi':revoke?'Thu hồi quyền truy cập?':team.enabled?'Đổi mã quản lý?':'Mở lại quyền truy cập?'
-      const submit=creating?'Tạo và cấp mã':saving?'Lưu thay đổi':revoke?'Thu hồi quyền':team.enabled?'Đổi mã':'Mở lại và cấp mã'
-      const notice=creating?'Mã truy cập chỉ hiện một lần. Hãy gửi riêng cho người quản lý này.':
-        revoke?'Mã hiện tại sẽ hết hiệu lực. Shipper vẫn thuộc nhóm đến khi bạn bỏ chọn họ trong phần Chỉnh sửa.':
-        !saving?'Mã trước đây không còn sử dụng được. Gửi riêng mã mới cho đúng người quản lý.':
-        !team.enabled?'Thay đổi sẽ được lưu. Nhóm vẫn bị thu hồi quyền đến khi bạn mở lại và cấp mã mới.':
-        !next.members.length?'Quản lý sẽ không còn thấy shipper nào. Mã truy cập vẫn có hiệu lực.':
-        'Phạm vi mới có hiệu lực với mã đang dùng ngay sau khi lưu.'
+      const needsPassword=creating||action==='teamRotate'
+      const title=creating?'Xác nhận cấp quyền':saving?'Xác nhận thay đổi':revoke?'Thu hồi quyền truy cập?':team.enabled?'Đổi mật khẩu quản lý?':'Mở lại quyền truy cập?'
+      const submit=creating?'Tạo và đặt mật khẩu':saving?'Lưu thay đổi':revoke?'Thu hồi quyền':team.enabled?'Đổi mật khẩu':'Mở lại và đặt mật khẩu'
+      const notice=creating?'Quản lý đăng nhập /quan-ly bằng đúng tên nhóm và mật khẩu này.':
+        revoke?'Mật khẩu hiện tại hết hiệu lực. Shipper vẫn thuộc nhóm đến khi bạn bỏ chọn họ trong phần Chỉnh sửa.':
+        !saving?'Mật khẩu trước hết hiệu lực. Gửi mật khẩu mới cho đúng người quản lý.':
+        !team.enabled?'Thay đổi sẽ được lưu. Nhóm vẫn bị thu hồi quyền đến khi bạn mở lại và đặt mật khẩu mới.':
+        !next.members.length?'Quản lý sẽ không còn thấy shipper nào. Mật khẩu đang dùng vẫn có hiệu lực.':
+        'Phạm vi mới có hiệu lực với mật khẩu đang dùng ngay sau khi lưu.'
       modal(title,`<div id="tm-confirm" class="stack">
         <h3>${esc(next.name)}</h3>
         <div class="tm-scope"><b>${revoke?'Quyền bị thu hồi':'Quyền đã chọn'}</b><div class="wrap gap6">${rightsSummary(next.rights)}</div></div>
@@ -136,6 +137,7 @@
         ${removed.length?`<div class="tm-scope"><b>Gỡ khỏi nhóm</b><div class="wrap gap6 tm-tags">${memberTags(removed,map)}</div></div>`:''}
         ${!revoke && next.commissionId?line('<b>'+(team?.commissionId===next.commissionId?'Tiếp tục cho xem':'Cấp quyền xem')+' tổng hoa hồng của '+esc(managers.find(m=>m.id===next.commissionId)?.name||'')+'</b><br>Người giữ mã xem được hoa hồng hôm nay, tháng này và số chưa đối soát mọi kỳ. Chỉ tính chuyến của quản lý đã chọn từ shipper đang hoạt động trong nhóm trên, kể cả chuyến trước khi vào nhóm. Hãy kiểm tra đúng người trước khi lưu.','lock-keyhole'):team?.commissionId?line('Ngừng chia sẻ tổng hoa hồng. Số tiền và quy tắc chia phí giữ nguyên.','lock-keyhole'):''}
         ${line(notice,'lock-keyhole')}
+        ${needsPassword?`<label class="field"><span>Mật khẩu đăng nhập</span><input id="tm-password" type="password" minlength="8" maxlength="80" autocomplete="new-password" placeholder="Ít nhất 8 ký tự"></label>`:''}
         <div class="wrap end"><button type="button" class="btn" id="team-back">Quay lại</button>
           <button type="button" class="btn ${revoke?'danger':'primary'}" id="team-confirm">${submit}</button>
         </div></div>`)
@@ -143,6 +145,11 @@
       const button=$('#team-confirm')
       button.onclick=async()=>{
         if(button.disabled)return
+        if(needsPassword){
+          const password=$('#tm-password').value.trim()
+          if(password.length<8||password.length>80){notify('Mật khẩu 8–80 ký tự.');return}
+          body.password=password
+        }
         button.disabled=true
         try { await send(body,info) }
         catch(e) { notify(e?.message || 'Chưa thể cập nhật. Hãy làm mới để kiểm tra.') }
@@ -279,7 +286,7 @@
       if(action==='unlink'&&team.commissionId)return confirmScope({action:'teamSave',id:team.id,version:team.version,name:team.name,rights:team.rights,members:team.members,commissionId:null},'Đã ngừng chia sẻ hoa hồng.')
       if(action==='rotate'||action==='revoke'){
         const revoke=action==='revoke'
-        return confirmScope({action:revoke?'teamRevoke':'teamRotate',id:team.id,version:team.version},revoke?'Đã thu hồi quyền truy cập.':'Đã cấp mã mới cho quản lý.')
+        return confirmScope({action:revoke?'teamRevoke':'teamRotate',id:team.id,version:team.version},revoke?'Đã thu hồi quyền truy cập.':'Đã đặt mật khẩu mới cho quản lý.')
       }
     }
   }

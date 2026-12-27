@@ -96,7 +96,7 @@ function openPage(admin) {
   }
   for(const script of doc.scripts) {
     const src=script.getAttribute('src')
-    runInContext(readFileSync(path+src,'utf8'),ctx,{filename:src})
+    if(src)runInContext(readFileSync(path+src.split('?')[0],'utf8'),ctx,{filename:src})
   }
   function find(selector){
     const element=($('dialog[open]')||doc).querySelector(selector)
@@ -131,13 +131,15 @@ const visibleText=selector=>$(selector)?.textContent.replace(/\s+/g,' ').trim()|
 async function createDriver(person) {
   await fleet('add')
   fill('#fl-name',person.name)
+  fill('#fl-password',person.pass||'ShipThu@1368')
   await fleet('create')
   await fleet('copyCode')
-  assert(clipboard.length===26,'missing private login code')
+  assert(clipboard.length>=8,'missing private password')
   await fleet('close')
   assert(!$('#fl-secret')?.value)
   person.id=(await driverState(person)).id
   person.page=openPage(false)
+  person.page.fill('#who',person.name)
   await person.page.click('#paste')
   clipboard=''
   await person.page.click('#enter')

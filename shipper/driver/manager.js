@@ -3,7 +3,18 @@
   const $=id=>document.getElementById(id)
   const safe=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
-  const codes=/^[A-Z0-9]{26}$/, key='ryo-manager-session'
+  const key='ryo-manager-session'
+  const validLogin=value=>{
+    const n=String(value||'').normalize('NFC').replace(/ +/g,' ').trim()
+    return n&&n.length<=48?n:''
+  }
+  const validSecret=value=>{
+    if(typeof value!=='string')return ''
+    const raw=value.trim()
+    const code=raw.toUpperCase().replace(/[\s-]/g,'')
+    if(code.length===26&&/^[A-HJ-NP-Z2-9]+$/.test(code))return code
+    return /^[\x21-\x7e]{8,80}$/.test(raw)?raw:''
+  }
   const modes={all:'Tất cả',free:'Rảnh',outside:'Đơn ngoài',ryo:'Giao Ryo',break:'Nghỉ ngắn',off:'Ngoài ca'}
   const options={free:'Rảnh',outside:'Đi đơn ngoài',break:'Nghỉ ngắn',off:'Kết thúc ca'}
   const names={assign:'Giao đơn Ryo',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy đơn',broadcast:'Tạo đơn ngoài',shift:'Sắp ca',crew:'Shipper'}
@@ -18,14 +29,24 @@
     const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
     return /^\d{8,15}$/.test(digits)?digits:''
   }
-  const storage=value=>{
+  const storage=(login,secret)=>{
     try{
-      if(value){localStorage.setItem(key,value);sessionStorage.removeItem(key)}
+      if(secret){localStorage.setItem(key,JSON.stringify({login:login||'',secret}));sessionStorage.removeItem(key)}
       else{localStorage.removeItem(key);sessionStorage.removeItem(key)}
     }catch{}
   }
-  const recalled=()=>{try{return localStorage.getItem(key)||sessionStorage.getItem(key)||''}catch{return ''}}
-  let data=null,secret='',filter='all',request=null,edit=null,blocked=false,timer
+  const recalled=()=>{
+    try{
+      const raw=localStorage.getItem(key)||sessionStorage.getItem(key)||''
+      if(!raw)return {login:'',secret:''}
+      try{
+        const o=JSON.parse(raw)
+        if(o&&typeof o.secret==='string')return {login:validLogin(o.login||''),secret:validSecret(o.secret)}
+      }catch{}
+      return {login:'',secret:validSecret(raw)}
+    }catch{return {login:'',secret:''}}
+  }
+  let data=null,secret='',loginName='',filter='all',request=null,edit=null,blocked=false,timer
   function notice(message='',ok=false){
     clearTimeout(timer)
     $('notice').textContent=message
@@ -41,7 +62,7 @@
   }
   function reset(message=''){
     request?.abort();request=null
-    storage('');secret='';data=null;filter='all';blocked=false
+    storage('');secret='';loginName='';data=null;filter='all';blocked=false
     close();closeOffer();clearOffers();closeHandoff();closeShift();closeCrew()
     $('sortDrivers').value='status'
     renderCommission()
@@ -50,7 +71,7 @@
     for(const id of ['longMessage','longLabel','shiftTitle','shiftRows','teamMix','teamCompleted','barCaption'])$(id).replaceChildren()
     $('board').hidden=$('logout').hidden=true;$('login').hidden=false
     $('shell').classList.remove('active')
-    $('code').value=$('search').value=''
+    $('code').value=$('who').value=$('search').value=''
     for(const id of ['drivers','teamName','rights','filters','outsideTotal','ryoTotal','working','synced','result'])$(id).replaceChildren()
     notice(message);lock()
   }
@@ -239,7 +260,7 @@
   }
   function lock(){
     const busy=!!request
-    for(const id of ['code','enter','paste','refresh'])$(id).disabled=busy
+    for(const id of ['who','code','enter','paste','refresh'])$(id).disabled=busy
     $('enter').textContent=busy?'Đang kiểm tra…':'Đăng nhập'
     $('handoff').disabled=busy||blocked||!data
     for(const b of $('drivers').querySelectorAll('button'))b.disabled=busy||blocked
@@ -289,7 +310,7 @@
   const offerSuccess={offerPost:'Đã tạo đơn cho nhóm. Bạn có thể sao chép lời mời để gửi qua Zalo.',offerEdit:'Đã lưu thay đổi đơn.',offerDelete:'Đã xóa đơn khỏi danh sách.',offerWithdraw:'Đã thu hồi đơn.',offerFinish:'Đã cộng một đơn ngoài cho tài xế.',offerCancel:'Đã hủy đơn, không tính phí.',
     offerAssign:'Đã giao đơn cho shipper đã chọn. Đơn đang hiện trên trang chấm công.',
     shiftCreate:'Đã xếp ca cho shipper.',shiftApprove:'Đã duyệt ca đăng ký.',shiftReject:'Đã từ chối đăng ký ca.',shiftCancel:'Đã hủy ca.',
-    add:'Đã thêm shipper vào nhóm.',disable:'Đã khóa shipper.',enable:'Đã mở khóa. Gửi mã mới cho đúng người.',remove:'Đã xóa shipper khỏi nhóm.'}
+    add:'Đã thêm shipper vào nhóm.',disable:'Đã khóa shipper.',enable:'Đã mở khóa. Gửi mật khẩu cho đúng người.',remove:'Đã xóa shipper khỏi nhóm.'}
   const dayMs=86400000,minuteMs=60000
   const vnStamp=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).replace(' ','T')
   const vnDay=ms=>vnStamp(ms).slice(0,10)
@@ -306,7 +327,7 @@
     if($('crewDialog').open)$('crewDialog').close()
     $('crewError').hidden=true
     $('crewBody').textContent=''
-    $('crewName').value=$('crewCode').value=''
+    $('crewName').value=$('crewPassword').value=$('crewCode').value=''
     $('crewAddFields').hidden=$('crewSecret').hidden=$('crewCopy').hidden=true
     $('crewConfirm').hidden=false
   }
@@ -370,27 +391,31 @@
     const titles={add:'Thêm shipper',disable:'Khóa '+d?.name,enable:'Mở khóa '+d?.name,remove:'Xóa '+d?.name+' khỏi nhóm'}
     $('crewTitle').textContent=titles[action]
     $('crewBody').textContent=({
-      add:'Nhập tên hiển thị. Mã đăng nhập chỉ hiện một lần.',
+      add:'Nhập tên hiển thị và mật khẩu. Shipper gõ đúng tên này khi đăng nhập.',
       disable:'Shipper sẽ mất quyền đăng nhập. Lịch sử đơn vẫn được giữ ở văn phòng.',
-      enable:'Hệ thống cấp mã mới. Gửi riêng mã đó cho đúng người.',
+      enable:'Đặt mật khẩu mới. Gửi riêng cho đúng người.',
       remove:'Khóa tài khoản nếu đang mở, gỡ khỏi nhóm này. Sổ văn phòng vẫn giữ lịch sử. Không xóa được nếu còn COD hoặc phí ngoài chưa đối soát.'
     })[action]
-    $('crewAddFields').hidden=action!=='add'
+    $('crewAddFields').hidden=action!=='add'&&action!=='enable'
+    $('crewNameWrap').hidden=action!=='add'
     $('crewName').required=action==='add'
     $('crewName').disabled=action!=='add'
+    $('crewPassword').required=action==='add'||action==='enable'
+    $('crewPassword').disabled=action!=='add'&&action!=='enable'
     $('crewSecret').hidden=$('crewCopy').hidden=true
     $('crewConfirm').hidden=false
-    $('crewConfirm').textContent=action==='add'?'Thêm và cấp mã':action==='enable'?'Mở khóa':action==='disable'?'Khóa shipper':'Xóa khỏi nhóm'
+    $('crewConfirm').textContent=action==='add'?'Thêm shipper':action==='enable'?'Mở khóa':action==='disable'?'Khóa shipper':'Xóa khỏi nhóm'
     $('crewConfirm').className='action '+(action==='remove'||action==='disable'?'end':'main')
     $('crewError').hidden=true
     $('crewDialog').showModal()
     if(action==='add')$('crewName').focus()
+    else if(action==='enable')$('crewPassword').focus()
   }
   function showIssued(issued){
     if(!issued?.code)return
     crewEdit={action:'issued'}
-    $('crewTitle').textContent='Mã của '+(issued.name||'shipper')
-    $('crewBody').textContent='Gửi riêng mã này cho đúng người. Không đăng vào nhóm Zalo.'
+    $('crewTitle').textContent='Mật khẩu của '+(issued.name||'shipper')
+    $('crewBody').textContent='Gửi mật khẩu riêng cho đúng người. Họ đăng nhập bằng tên trên danh sách. Không đăng vào nhóm Zalo.'
     $('crewAddFields').hidden=true
     $('crewSecret').hidden=false
     $('crewCode').value=issued.code
@@ -787,24 +812,24 @@
     const deadline=setTimeout(()=>controller.abort(),15000)
     let reconcile=false
     try{
-      const res=await fetch('/api/team',{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin',signal:controller.signal,headers:{'Content-Type':'application/json','X-Ryo-Dispatch':'1'},body:JSON.stringify({...params,code})})
+      const res=await fetch('/api/team',{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin',signal:controller.signal,headers:{'Content-Type':'application/json','X-Ryo-Dispatch':'1'},body:JSON.stringify({...params,code,...(loginName?{login:loginName}:{})})})
       const result=await res.json().catch(()=>null)
       if(request!==controller)return
-      if(res.status===401||res.status===403)return reset('Mã quản lý không hợp lệ hoặc đã bị thu hồi. Vui lòng đăng nhập lại.')
+      if(res.status===401||res.status===403)return reset('Mật khẩu hoặc tên quản lý chưa đúng, hoặc quyền đã bị thu hồi.')
       if(!res.ok||!result?.team||!Array.isArray(result.team.rights)||!Array.isArray(result.drivers)){
         const msg=typeof result?.error==='string'?result.error:''
         if(res.status===409&&write&&msg.includes('Dữ liệu đã thay đổi'))reconcile=true
         throw Error('api',{cause:msg||null})
       }
       if(data&&result.team.id!==data.team.id)return reset('Nhóm đã thay đổi. Vui lòng đăng nhập lại.')
-      secret=code;storage(code);$('code').value=''
+      secret=code;storage(loginName,code);$('code').value='';$('who').value=''
       const old=data,priorBlock=blocked
       const issued=result.issued
       data=result;blocked=false
       if(edit&&!current()){
         close();notice('Trạng thái hoặc quyền vừa thay đổi. Hãy kiểm tra lại trước khi tiếp tục.')
       }else if(issued){
-        notice(offerSuccess[params.action]||'Đã cấp mã shipper.',true)
+        notice(offerSuccess[params.action]||'Đã đặt mật khẩu shipper.',true)
         showIssued(issued)
       }else if(write)notice(offerSuccess[params.action==='offerPost'&&params.driverId?'offerAssign':params.action]||'Đã cập nhật nhóm.',true)
       else if(afterConflict)notice('Dữ liệu đã thay đổi. Đã tải lại danh sách, hãy kiểm tra trước khi thực hiện lại.')
@@ -896,21 +921,33 @@
       $('crewSecretHint').textContent='Đã sao chép. Gửi riêng cho đúng shipper.'
     }catch{
       $('crewCode').focus();$('crewCode').select()
-      $('crewSecretHint').textContent='Hãy sao chép mã đã bôi đen trên thiết bị.'
+      $('crewSecretHint').textContent='Hãy sao chép mật khẩu đã bôi đen trên thiết bị.'
     }
   }
   $('crewForm').onsubmit=e=>{
     e.preventDefault()
     if(request||blocked||!crewEdit||crewEdit.action==='issued'||!can('crew'))return
-    if(crewEdit.action==='add'){
-      const name=$('crewName').value.trim().normalize('NFC').replace(/ +/g,' ')
-      if(!name||name.length>48){
-        $('crewError').textContent='Nhập tên shipper từ 1 đến 48 ký tự.'
+    if(crewEdit.action==='add'||crewEdit.action==='enable'){
+      const password=validSecret($('crewPassword').value)
+      if(!password||password.length<8){
+        $('crewError').textContent='Mật khẩu 8–80 ký tự.'
         $('crewError').hidden=false
-        $('crewName').focus()
+        $('crewPassword').focus()
         return
       }
-      closeCrew();send({action:'add',teamVersion:data.team.version,name})
+      if(crewEdit.action==='add'){
+        const name=$('crewName').value.trim().normalize('NFC').replace(/ +/g,' ')
+        if(!name||name.length>48){
+          $('crewError').textContent='Nhập tên shipper từ 1 đến 48 ký tự.'
+          $('crewError').hidden=false
+          $('crewName').focus()
+          return
+        }
+        closeCrew();send({action:'add',teamVersion:data.team.version,name,password})
+        return
+      }
+      const {id,version,teamVersion}=crewEdit
+      closeCrew();send({action:'enable',id,version,teamVersion,password})
       return
     }
     const {action,id,version,teamVersion}=crewEdit
@@ -941,17 +978,20 @@
   $('logout').onclick=()=>reset()
   $('signin').onsubmit=e=>{
     e.preventDefault()
-    const code=$('code').value.trim().toUpperCase()
-    if(!codes.test(code))return notice('Mã quản lý cần đủ 26 chữ cái và chữ số. Vui lòng dán lại mã.')
+    loginName=validLogin($('who').value)
+    const code=validSecret($('code').value)
+    if(!loginName)return notice('Nhập đúng tên nhóm quản lý.')
+    if(!code)return notice('Mật khẩu 8–80 ký tự.')
     send({action:'list'},code)
   }
   $('paste').onclick=async()=>{
     try{
-      const code=(await navigator.clipboard.readText()).trim().toUpperCase()
+      const pasted=(await navigator.clipboard.readText()).trim()
       if(request||data)return
-      if(!codes.test(code))return notice('Hãy sao chép đúng mã quản lý 26 ký tự.')
-      $('code').value=code;notice('Đã dán mã. Bấm Đăng nhập để tiếp tục.',true)
-    }catch{$('code').focus();notice('Nhấn giữ trong ô mã, sau đó chọn Dán.')}
+      const code=validSecret(pasted)
+      if(!code)return notice('Dán mật khẩu 8–80 ký tự.')
+      $('code').value=code;notice('Đã dán mật khẩu. Bấm Đăng nhập để tiếp tục.',true)
+    }catch{$('code').focus();notice('Nhấn giữ trong ô mật khẩu, sau đó chọn Dán.')}
   }
   const refresh=()=>{if(!document.hidden&&secret)send()}
   $('refresh').onclick=refresh
@@ -959,5 +999,5 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
   setInterval(refresh,20000)
   if(/zalo|; wv\)/i.test(navigator.userAgent))$('browser').hidden=false
-  try{const code=recalled();if(code&&codes.test(code))send({action:'list'},code)}catch{}
+  try{const saved=recalled();if(saved.secret){loginName=saved.login;send({action:'list'},saved.secret)}}catch{}
 })()

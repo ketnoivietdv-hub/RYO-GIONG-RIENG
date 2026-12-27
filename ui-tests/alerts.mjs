@@ -78,7 +78,7 @@ function setup({url='https://driver.example/',grant='default',linked=false,mobil
  const poll=async()=>{pollers.get(8000)();await tick()}
  const hide=value=>Object.defineProperty(doc,'hidden',{configurable:true,value})
  const pushMsg=async(data)=>{worker.dispatchEvent(new w.MessageEvent('message',{data,origin:w.location.origin}));await tick()}
- const login=async()=>{$('#code').value=secret;await click('#enter')}
+ const login=async()=>{$('#who').value='Trí';$('#code').value=secret;await click('#enter')}
  return {pitches,calls,data,events,worker,w,doc,$,poll,tick,hide,login,job,pushMsg,click}
 }
 test('explicit opt-in only, deduplicated foreground bell, background push and logout',async()=>{

@@ -275,13 +275,15 @@
     function teamKey({id,code}){
       const record=data.teams.find(t=>t.id===id)
       const base=safeLink(data.groupUrl),url=base?new URL('/quan-ly',base).href:''
-      modal('Mã quản lý · '+record.name,`
-        ${line('Chỉ gửi riêng cho '+esc(record.name)+'. Mã hiển thị một lần. Nếu mất, hãy đổi mã ở mục Phân quyền.','lock-keyhole')}
+      modal('Mật khẩu quản lý · '+record.name,`
+        ${line('Quản lý đăng nhập tại /quan-ly bằng đúng tên nhóm và mật khẩu này.','lock-keyhole')}
         ${url?`<label class="field"><span>Trang quản lý nhóm</span><input readonly id="fl-team-url" value="${esc(url)}"></label>
         <div>${button('copyTeamLink','Sao chép link quản lý','copy','btn sm')}</div>`:''}
-        <label class="field"><span>Mã điều phối riêng</span>
-        <input aria-label="Mã điều phối" id="fl-secret" readonly spellcheck="false" autocomplete="off" value="${esc(code)}"></label>
-        <div class="wrap end">${dismiss('Đóng')}${button('copyCode','Sao chép mã','copy','btn primary')}</div>`)
+        <label class="field"><span>Tên đăng nhập</span>
+        <input readonly value="${esc(record.name)}"></label>
+        <label class="field"><span>Mật khẩu</span>
+        <input aria-label="Mật khẩu quản lý" id="fl-secret" readonly spellcheck="false" autocomplete="off" value="${esc(code)}"></label>
+        <div class="wrap end">${dismiss('Đóng')}${button('copyCode','Sao chép mật khẩu','copy','btn primary')}</div>`)
     }
     function auditPanel(events) {
       if(!events.length)return ''
@@ -309,11 +311,11 @@
 
     function issue(issued) {
       const person = lookup(issued.id)
-      modal('Mã riêng của '+person.name,`
-        <p class="muted">Mã chỉ hiện lần này. Sao chép và gửi riêng cho ${esc(person.name)}. Không đăng mã vào nhóm.</p>
-        <input aria-label="Mã truy cập cá nhân" id="fl-secret" value="${esc(issued.code)}" autocomplete="off" spellcheck="false" readonly>
-        <div class="wrap end">${dismiss()}${button('copyCode','Sao chép mã','copy','btn primary')}</div>
-        ${line(safeLink(data.groupUrl)?'Đường dẫn nhóm dùng chung cho cả đội. Mỗi người đăng nhập bằng mã riêng.':'Trang shipper đang riêng tư. Bạn có thể chấm công và điều phối tại đây.')}`)
+      modal('Mật khẩu của '+person.name,`
+        <p class="muted">Shipper mở trang tài xế, gõ đúng tên <b>${esc(person.name)}</b> và mật khẩu này.</p>
+        <input aria-label="Mật khẩu tài xế" id="fl-secret" value="${esc(issued.code)}" autocomplete="off" spellcheck="false" readonly>
+        <div class="wrap end">${dismiss()}${button('copyCode','Sao chép mật khẩu','copy','btn primary')}</div>
+        ${line(safeLink(data.groupUrl)?'Đường dẫn nhóm dùng chung. Mỗi người gõ tên và mật khẩu của mình.':'Trang shipper đang riêng tư. Bạn có thể chấm công và điều phối tại đây.')}`)
     }
     async function write(body,success) {
       if (writing) return
@@ -378,8 +380,8 @@
       modal('Quản lý · '+d.name,`
         <p class="small">Trạng thái hiện tại · ${states[getState(d)]}</p>
         ${button('history','Xem đơn và tiền thu hộ','package','btn',d.id)}
-        ${d.enabled?button('rotate','Cấp lại mã riêng','lock-keyhole','btn',d.id)+button('disable','Khóa shipper','user-round','btn danger',d.id):button('enable','Mở khóa và cấp mã mới','lock-keyhole','btn primary',d.id)+button('purge','Xóa hẳn','trash','btn danger',d.id)}
-        ${line(d.enabled?'Chỉ gửi mã cho đúng shipper. Nếu mất mã, hãy cấp lại để vô hiệu hóa mã cũ.':'Mở khóa nếu shipper quay lại. Xóa hẳn gỡ khỏi danh sách điều phối, không hoàn tác.')}`)
+        ${d.enabled?button('rotate','Đổi mật khẩu','lock-keyhole','btn',d.id)+button('disable','Khóa shipper','user-round','btn danger',d.id):button('enable','Mở khóa và đặt mật khẩu','lock-keyhole','btn primary',d.id)+button('purge','Xóa hẳn','trash','btn danger',d.id)}
+        ${line(d.enabled?'Shipper đăng nhập bằng tên và mật khẩu. Đổi mật khẩu thì mật khẩu cũ hết hiệu lực.':'Mở khóa nếu shipper quay lại. Xóa hẳn gỡ khỏi danh sách điều phối, không hoàn tác.')}`)
     }
     function selectTab(key) {
       readRequest?.abort()
@@ -400,7 +402,7 @@
       if (action==='copyTeamLink') return clipboard($('#fl-team-url').value)
       if (action==='copyCode') return clipboard($('#fl-secret').value)
       if (action==='invitation') {
-        const text='Chào anh em Ryo Giồng Riềng! Từ hôm nay, mình báo ca qua link này nhé.\n'+safeLink(data.groupUrl)+'\n\nDùng mã riêng đã nhận, bấm Vào ca khi bắt đầu. Trong mục Báo đơn mới, chọn Bật chuông, Bật báo nền và Gửi thử. Dùng Chrome trên Android. Với iPhone, mở bằng Safari và thêm vào Màn hình chính, sau đó mở từ biểu tượng Ryo.\n\nKhi bật ưu tiên, những người rảnh đã giao ít đơn nhất hôm nay được nhận trước 20 giây. Để nhận đơn văn phòng phát, mở trang khi đang Rảnh, bấm Nhận đơn, sau khi giao xong bấm Hoàn tất. Mỗi đơn này được tính tự động. Khi tự đi đơn ngoài, bấm Đi đơn ngoài. Khi quay lại, bấm Rảnh và xác nhận đúng số đơn đã giao trong chuyến. Nếu chuyến bị hủy thì nhập 0. Cuối ca nhớ bấm Kết thúc ca.\n\nChỉ thao tác khi đã dừng xe. Mọi người giữ kín mã riêng, cần hỗ trợ gọi 0944.89.69.59.'
+        const text='Chào anh em Ryo Giồng Riềng! Từ hôm nay, mình báo ca qua link này nhé.\n'+safeLink(data.groupUrl)+'\n\nGõ đúng tên trên danh sách và mật khẩu đã nhận, bấm Vào ca khi bắt đầu. Trong mục Báo đơn mới, chọn Bật chuông, Bật báo nền và Gửi thử. Dùng Chrome trên Android. Với iPhone, mở bằng Safari và thêm vào Màn hình chính, sau đó mở từ biểu tượng Ryo.\n\nKhi bật ưu tiên, những người rảnh đã giao ít đơn nhất hôm nay được nhận trước 20 giây. Để nhận đơn văn phòng phát, mở trang khi đang Rảnh, bấm Nhận đơn, sau khi giao xong bấm Hoàn tất. Mỗi đơn này được tính tự động. Khi tự đi đơn ngoài, bấm Đi đơn ngoài. Khi quay lại, bấm Rảnh và xác nhận đúng số đơn đã giao trong chuyến. Nếu chuyến bị hủy thì nhập 0. Cuối ca nhớ bấm Kết thúc ca.\n\nChỉ thao tác khi đã dừng xe. Mọi người giữ kín mật khẩu, cần hỗ trợ gọi 0944.89.69.59.'
         return modal('Lời nhắn cho nhóm Zalo',`<textarea id="fl-note" rows="10" aria-label="Lời nhắn nhóm">${esc(text)}</textarea><div class="wrap end">${dismiss()}${button('copyNote','Sao chép lời nhắn','copy','btn primary')}</div>`)
       }
       if (action==='copyNote') return clipboard($('#fl-note').value)
@@ -426,22 +428,34 @@
       if (stale) fail('Hãy tải lại danh sách trước khi thao tác.')
       switch(action) {
         case 'add':
-          return modal('Thêm shipper',input('Tên hiển thị','name','','Nhập họ tên hoặc tên thường gọi')+line('Sau khi thêm, bạn sẽ nhận mã đăng nhập riêng của shipper. Mã chỉ hiển thị một lần.')+'<div class="wrap end">'+dismiss('Hủy')+button('create','Thêm và cấp mã','plus','btn primary')+'</div>')
+          return modal('Thêm shipper',input('Tên hiển thị','name','','Nhập họ tên hoặc tên thường gọi')+
+            field('Mật khẩu đăng nhập','<input id="fl-password" type="password" minlength="8" maxlength="80" autocomplete="new-password" placeholder="Ít nhất 8 ký tự, ví dụ khóa văn phòng">')+
+            line('Shipper gõ đúng tên này và mật khẩu. Có thể dùng cùng mật khẩu văn phòng.')+'<div class="wrap end">'+dismiss('Hủy')+button('create','Thêm shipper','plus','btn primary')+'</div>')
         case 'create': {
           const name=$('#fl-name').value.trim()
+          const password=$('#fl-password').value.trim()
           if (!name || name.length>48) fail('Nhập tên shipper từ 1 đến 48 ký tự.')
-          return write({action:'add',name},'Đã thêm shipper.')
+          if (password.length<8 || password.length>80) fail('Mật khẩu 8–80 ký tự.')
+          return write({action:'add',name,password},'Đã thêm shipper.')
         }
         case 'manage': return manage(d)
-        case 'rotate': return confirm(d,'doRotate','Cấp lại mã cho '+d.name+'?','Mã cũ sẽ hết hiệu lực ngay. Chỉ gửi mã mới cho đúng người.','Cấp mã mới',true)
-        case 'doRotate': return change(d,'rotate')
+        case 'rotate': return modal('Đổi mật khẩu · '+d.name,field('Mật khẩu mới','<input id="fl-password" type="password" minlength="8" maxlength="80" autocomplete="new-password">')+line('Mật khẩu cũ hết hiệu lực ngay.')+'<div class="wrap end">'+dismiss('Quay lại')+button('doRotate','Lưu mật khẩu','','btn primary',d.id)+'</div>')
+        case 'doRotate': {
+          const password=$('#fl-password').value.trim()
+          if (password.length<8 || password.length>80) fail('Mật khẩu 8–80 ký tự.')
+          return change(d,'rotate',{password})
+        }
         case 'disable':
           if (d.status==='outside') fail('Hãy kết thúc lượt chạy ngoài và ghi số đơn trước khi khóa.')
           if (active(d)) fail('Cần hoàn tất hoặc hủy đơn đang giao trước khi khóa.')
           return confirm(d,'doDisable','Khóa '+d.name+'?','Shipper sẽ mất quyền truy cập. Lịch sử đơn và thời gian làm việc vẫn được giữ.','Khóa shipper',true)
         case 'doDisable': return change(d,'disable')
-        case 'enable': return confirm(d,'doEnable','Mở khóa '+d.name+'?','Hệ thống cấp mã mới cho shipper này. Bạn cần gửi lại mã bằng tin nhắn riêng.','Mở khóa')
-        case 'doEnable': return change(d,'enable')
+        case 'enable': return modal('Mở khóa · '+d.name,field('Mật khẩu đăng nhập','<input id="fl-password" type="password" minlength="8" maxlength="80" autocomplete="new-password">')+line('Shipper gõ đúng tên và mật khẩu này.')+'<div class="wrap end">'+dismiss('Quay lại')+button('doEnable','Mở khóa','','btn primary',d.id)+'</div>')
+        case 'doEnable': {
+          const password=$('#fl-password').value.trim()
+          if (password.length<8 || password.length>80) fail('Mật khẩu 8–80 ký tự.')
+          return change(d,'enable',{password})
+        }
         case 'purge':
           if (d.enabled) fail('Hãy khóa shipper trước khi xóa hẳn.')
           return confirm(d,'doPurge','Xóa hẳn '+d.name+'?','Gỡ khỏi danh sách điều phối. Người này không đăng nhập được nữa. Không hoàn tác. Nếu họ quay lại, hãy thêm shipper mới.','Xóa hẳn',true)

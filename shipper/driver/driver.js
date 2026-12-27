@@ -3,9 +3,19 @@
   const $ = id => document.getElementById(id)
   const sessionKey = 'ryo-driver-session'
   const labels = {off:'Ngoài ca',free:'Rảnh',ryo:'Đang giao Ryo',outside:'Đi đơn ngoài',break:'Nghỉ'}
-  const codes = /^[A-Z0-9]{26}$/
   const references = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/
-  let me = null, token = '', pending = null, request = null, ask = null, unsure = false, timer
+  const validLogin = value => {
+    const n = String(value || '').normalize('NFC').replace(/ +/g, ' ').trim()
+    return n && n.length <= 48 ? n : ''
+  }
+  const validSecret = value => {
+    if (typeof value !== 'string') return ''
+    const raw = value.trim()
+    const code = raw.toUpperCase().replace(/[\s-]/g, '')
+    if (code.length === 26 && /^[A-HJ-NP-Z2-9]+$/.test(code)) return code
+    return /^[\x21-\x7e]{8,80}$/.test(raw) ? raw : ''
+  }
+  let me = null, token = '', loginName = '', pending = null, request = null, ask = null, unsure = false, timer
   let offers=[], currentOffer=null, reviewing=null, serverOffset=0, lastList='', expiryTimer
   const seenOffers=new Map()
   const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN')+' đ':''
@@ -18,10 +28,10 @@
   const rate=o=>money(o.rate)?money(o.rate)+percent(o):'Chốt sau'
   const earnings=o=>Number.isFinite(o.fare)&&Number.isFinite(o.rate)?o.fare-o.rate:null
   const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-  const remember = value => {
+  const remember = (login, secret) => {
     try {
-      if (value) {
-        localStorage.setItem(sessionKey, value)
+      if (secret) {
+        localStorage.setItem(sessionKey, JSON.stringify({login: login || '', secret}))
         sessionStorage.removeItem(sessionKey)
       } else {
         localStorage.removeItem(sessionKey)
@@ -30,8 +40,15 @@
     } catch {}
   }
   const recalled = () => {
-    try { return localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey) || '' }
-    catch { return '' }
+    try {
+      const raw = localStorage.getItem(sessionKey) || sessionStorage.getItem(sessionKey) || ''
+      if (!raw) return {login: '', secret: ''}
+      try {
+        const o = JSON.parse(raw)
+        if (o && typeof o.secret === 'string') return {login: validLogin(o.login || ''), secret: validSecret(o.secret)}
+      } catch {}
+      return {login: '', secret: validSecret(raw)}
+    } catch { return {login: '', secret: ''} }
   }
   const time = (ms,full=false) => new Date(ms).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false,...(full?{day:'2-digit',month:'2-digit'}:{})})
   // The statement is requested only when opening a private panel, never persisted.
@@ -277,6 +294,7 @@
     for(const b of selectors)b.disabled=busy||!!pending
     $('enter').disabled=busy
     $('enter').textContent=busy?'Đang kiểm tra…':'Đăng nhập'
+    $('who').disabled=busy
     $('code').disabled=busy
     $('paste').disabled=busy
     $('refresh').disabled=busy
@@ -290,11 +308,11 @@
     window.ryoAlerts?.end()
     seenOffers.clear()
     if($('review').open)$('review').close()
-    token='';remember('');me=null;pending=null;unsure=false;ask=null
+    token='';loginName='';remember('');me=null;pending=null;unsure=false;ask=null
     clearOffers()
     selectPanel('work')
     $('board').hidden=true;$('logout').hidden=true;$('login').hidden=false
-    $('code').value='';$('ref').value='';$('conflict').hidden=true
+    $('code').value='';$('who').value='';$('ref').value='';$('conflict').hidden=true
     for(const field of ['driverName','count','outsideCount','activeRef','reviewBody','reviewTitle','changed'])$(field).textContent=''
     tell(message);lock()
   }
@@ -519,11 +537,11 @@
       const response=await fetch('/api/shipper',{
         method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'same-origin',
         signal:ctrl.signal,headers:{'Content-Type':'application/json','X-Ryo-Dispatch':'1'},
-        body:JSON.stringify({action,code:secret,...extra})
+        body:JSON.stringify({action,code:secret,...(loginName?{login:loginName}:{}),...extra})
       })
       const result=await response.json().catch(()=>null)
       if(request!==ctrl)return
-      if(response.status===401){reset('Mã đăng nhập không còn hợp lệ. Kiểm tra mã hoặc liên hệ điều phối viên.');return}
+      if(response.status===401){reset('Mật khẩu hoặc tên chưa đúng. Kiểm tra lại hoặc liên hệ điều phối viên.');return}
       if(!response.ok||!result?.driver||!Object.hasOwn(labels,result.driver.status)||(forBook&&!result.book)){
         if(forBook&&!book)$('bookLoading').textContent='Chưa tải được dữ liệu cá nhân. Vui lòng làm mới.'
         const msg=typeof result?.error==='string'?result.error:'Chưa nhận được dữ liệu hợp lệ từ máy chủ.'
@@ -546,8 +564,8 @@
       }
       if(me && d.id!==me.id){reset('Thông tin tài xế đã thay đổi. Vui lòng đăng nhập lại.');return}
       if(signing){
-        token=secret;remember(secret);$('code').value=''
-        window.ryoAlerts?.begin(secret,refresh)
+        token=secret;remember(loginName,secret);$('code').value='';$('who').value=''
+        window.ryoAlerts?.begin(secret,refresh,loginName)
       }
       // Never apply a status action to a version that the driver has not seen.
       const changed=me&&(d.version!==me.version||d.status!==me.status||d.active?.ref!==me.active?.ref||result.currentOffer?.id!==currentOffer?.id)
@@ -615,17 +633,20 @@
   }
   $('signin').addEventListener('submit',e=>{
     e.preventDefault()
-    const value=$('code').value.trim().toUpperCase()
-    if(!codes.test(value)){tell('Mã cần đủ 26 chữ cái và chữ số. Hãy dán lại mã được cấp.');$('code').focus();return}
+    loginName=validLogin($('who').value)
+    const value=validSecret($('code').value)
+    if(!loginName){tell('Nhập đúng tên trên danh sách văn phòng.');$('who').focus();return}
+    if(!value){tell('Mật khẩu 8–80 ký tự.');$('code').focus();return}
     tell();send('me',{},value)
   })
   $('paste').onclick=async()=>{
     try{
       const clipboard=(await navigator.clipboard.readText()).trim()
       if(me||request)return
-      if(!codes.test(clipboard.toUpperCase())){tell('Vui lòng sao chép đúng mã đăng nhập 26 ký tự.');return}
-      $('code').value=clipboard;tell('Đã dán mã. Bấm Đăng nhập để tiếp tục.',true)
-    }catch{$('code').focus();tell('Nhấn giữ trong ô mã rồi chọn Dán.')}
+      const value=validSecret(clipboard)
+      if(!value){tell('Dán mật khẩu 8–80 ký tự.');return}
+      $('code').value=value;tell('Đã dán mật khẩu. Bấm Đăng nhập để tiếp tục.',true)
+    }catch{$('code').focus();tell('Nhấn giữ trong ô mật khẩu rồi chọn Dán.')}
   }
   $('job').addEventListener('submit',e=>{
     e.preventDefault()
@@ -661,8 +682,8 @@
   setInterval(()=>{if(!watching())refresh()},30000)
   if(/zalo|; wv\)/i.test(navigator.userAgent))$('browser').hidden=false
   try{
-    const value=recalled()
-    if(value&&codes.test(value))send('me',{},value)
+    const saved=recalled()
+    if(saved.secret){loginName=saved.login;send('me',{},saved.secret)}
   }catch{}
 })()
 

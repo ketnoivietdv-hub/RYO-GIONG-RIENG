@@ -13,7 +13,7 @@ const packaged=existsSync(locationOf('../shipper/worker/engine.mjs'))
 const office=locationOf(packaged?'../van-phong/dist/':'../../sites/ryo-giong-rieng/dist/')
 const portal=locationOf(packaged?'../shipper/driver/':'../../sites/shipper-ryo-giong-rieng/driver/')
 const {dispatch}=await import(new URL(packaged?'../shipper/worker/engine.mjs':'../../sites/shipper-ryo-giong-rieng/worker/engine.mjs',import.meta.url))
-const one={name:'Hùng thử',manager:'Nhóm Sáng'},two={name:'Ngọc thử',manager:'Nhóm Chiều'}
+const one={name:'Hùng thử',manager:'Nhóm Sáng',pass:'HungThu@1368',teamPass:'NhomSang@1368'},two={name:'Ngọc thử',manager:'Nhóm Chiều',pass:'NgocThu@1368',teamPass:'NhomChieu@1368'}
 const store=new Map(),codes=new Set(),pages=[],errors=[],actions=[]
 let clock=Date.parse('2026-12-15T08:00:00+07:00'),seq=0,clipboard='',pending=0
 const bucket={
@@ -166,12 +166,14 @@ const teamButton=(name,person)=>{
 async function addDriver(person){
   await fleet('add')
   fill('#fl-name',person.name)
+  fill('#fl-password',person.pass)
   await fleet('create')
   await fleet('copyCode')
   remember(clipboard)
   await fleet('close')
   person.id=(await driverState(person)).id
   person.page=page(false,person)
+  person.page.fill('#who',person.name)
   await person.page.click('#paste')
   clipboard=''
   await person.page.click('#enter')
@@ -205,7 +207,10 @@ async function addTeam(person){
   for(const role of ['assign','done','status','broadcast','shift','crew'])assert($('[name="team-right"][value="'+role+'"]')?.checked,'default permission absent')
   assert(!$('[name="team-right"][value="cancel"]')?.checked,'cancel enabled by default')
   await click('#team-save')
-  if($('#modal[open] #team-confirm'))await click('#team-confirm')
+  if($('#modal[open] #team-confirm')){
+    fill('#tm-password',person.teamPass)
+    await click('#team-confirm')
+  }
   await takeIssuedCode(person)
   const team=await teamState(person)
   assert(team&&team.enabled,'team not enabled')
@@ -230,7 +235,9 @@ async function setup(){
 function scopedView(person){
   const team=person.leader
   assert.equal(team.w.sessionStorage.length,0)
-  assert.equal(team.w.localStorage.getItem('ryo-manager-session'), person.code, 'manager code should persist on this device')
+  const saved=JSON.parse(team.w.localStorage.getItem('ryo-manager-session')||'{}')
+  assert.equal(saved.secret, person.code, 'manager password should persist on this device')
+  assert.equal(saved.login, person.manager, 'manager name should persist on this device')
   const other=person===one?two:one
   assert(!team.$('#board').hidden,'manager not signed in')
   assert(team.$('#teamName').textContent.includes(person.manager),'wrong team name')
@@ -241,6 +248,7 @@ function scopedView(person){
 }
 async function login(person){
   const p=person.leader??=page('team',person)
+  p.fill('#who',person.manager)
   clipboard=person.code
   await p.click('#paste')
   clipboard=''
@@ -417,6 +425,7 @@ async function testAccess(){
   const tNow=await teamState(one), current=await driverState(one)
   await denied({action:'assign',id:one.id,version:current.version,teamVersion:tNow.version,code:original,ref:'REVOKED'},403)
   await teamButton('rotate',one)
+  fill('#tm-password','NhomMoi@1368')
   await click('#team-confirm')
   await takeIssuedCode(one)
   await t.click('#refresh')
