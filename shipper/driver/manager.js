@@ -280,7 +280,7 @@
   }
   // Each broadcast is scoped by the server to this manager's current team.
   // Private notes are never copied to the announcement or rendered on the board.
-  const offerSuccess={offerPost:'Đã tạo đơn cho nhóm. Bạn có thể sao chép lời mời để gửi qua Zalo.',offerWithdraw:'Đã thu hồi đơn.',offerFinish:'Đã cộng một đơn ngoài cho tài xế.',offerCancel:'Đã hủy đơn, không tính phí.',
+  const offerSuccess={offerPost:'Đã tạo đơn cho nhóm. Bạn có thể sao chép lời mời để gửi qua Zalo.',offerEdit:'Đã lưu thay đổi đơn.',offerDelete:'Đã xóa đơn khỏi danh sách.',offerWithdraw:'Đã thu hồi đơn.',offerFinish:'Đã cộng một đơn ngoài cho tài xế.',offerCancel:'Đã hủy đơn, không tính phí.',
     offerAssign:'Đã giao đơn cho shipper đã chọn. Đơn đang hiện trên trang chấm công.',
     shiftCreate:'Đã xếp ca cho shipper.',shiftApprove:'Đã duyệt ca đăng ký.',shiftReject:'Đã từ chối đăng ký ca.',shiftCancel:'Đã hủy ca.',
     add:'Đã thêm shipper vào nhóm.',disable:'Đã khóa shipper.',enable:'Đã mở khóa. Gửi mã mới cho đúng người.',remove:'Đã xóa shipper khỏi nhóm.'}
@@ -396,7 +396,7 @@
     $('crewCode').select()
   }
   const states={open:'Đang chờ nhận',taken:'Đang giao',expired:'Hết hạn',done:'Hoàn tất',cancelled:'Đã hủy'}
-  const actionText={copy:'Sao chép tin Zalo',offerWithdraw:'Thu hồi',offerFinish:'Hoàn tất',offerCancel:'Hủy đơn'}
+  const actionText={copy:'Sao chép tin Zalo',offerEdit:'Sửa đơn',offerDelete:'Xóa đơn',offerWithdraw:'Thu hồi',offerFinish:'Hoàn tất',offerCancel:'Hủy đơn'}
   const idlePeople=()=>data.drivers.filter(d=>d.status==='free'&&!d.active&&!d.offerRef)
   const freeCount=()=>idlePeople().length
   const vnd=n=>Number(n).toLocaleString('vi-VN')+' ₫'
@@ -440,7 +440,7 @@
     if(buttons[1]){buttons[1].dataset.fastFee=String(high);buttons[1].textContent=high.toLocaleString('vi-VN')+' ₫'}
   }
   function applyKmQuote(){
-    if(offerEdit?.action!=='offerPost')return
+    if(offerEdit?.action!=='offerPost'&&offerEdit?.action!=='offerEdit')return
     const result=quoteKm($('offerKm').value)
     const hint=$('offerKmHint')
     hint.textContent=result.error||(result.fare==null?'Nhập km để hiện giá. Có thể sửa cước.':'Bảng giá · '+vnd(result.fare))
@@ -469,9 +469,12 @@
   const findOffer=id=>published().find(o=>o.id===id)
   function controls(o){
     if(!data||!can('broadcast')||!o)return []
-    if(stateOf(o)==='open')return ['copy','offerWithdraw']
-    if(o.state!=='taken'||!data.drivers.some(d=>d.id===o.driverId))return []
-    return [...(can('done')?['offerFinish']:[]),...(can('cancel')?['offerCancel']:[])]
+    if(stateOf(o)==='open')return ['copy','offerEdit','offerDelete']
+    if(o.state==='taken'&&data.drivers.some(d=>d.id===o.driverId))
+      return [...(can('done')?['offerFinish']:[]),'offerEdit',...(can('cancel')?['offerDelete']:[])]
+    if(['expired','cancelled','done'].includes(stateOf(o)))
+      return (o.state==='done'&&!can('cancel'))?[]:['offerDelete']
+    return []
   }
   function offerCard(o){
     const state=stateOf(o),actions=controls(o)
@@ -482,7 +485,7 @@
       state==='expired'?'Hết hạn lúc '+time(o.expires,true):person+time(o.closed||o.created,true)
     const tag=state==='open'?'free':state==='taken'?'outside':state==='done'?'ryo':''
     const title=state==='cancelled'&&!o.taken?'Đã thu hồi':states[state]
-    const buttons=actions.map(k=>'<button type="button" class="action '+(k==='offerFinish'?'main':k==='offerCancel'?'end':'')+'" data-offer="'+k+'">'+actionText[k]+'</button>').join('')
+    const buttons=actions.map(k=>'<button type="button" class="action '+(k==='offerFinish'?'main':k==='offerDelete'||k==='offerCancel'?'end':'')+'" data-offer="'+k+'">'+actionText[k]+'</button>').join('')
     return '<article data-offer-id="'+safe(o.id)+'"><div class="offer-top"><b>'+safe(o.ref)+'</b><span class="badge '+tag+'">'+safe(title)+'</span></div>'+
       route(o)+'<small>'+stamp+'</small>'+cost(o)+priority+
       (buttons?'<div class="offer-controls">'+buttons+'</div>':'')+'</article>'
@@ -576,12 +579,34 @@
   }
   function compose(){
     offerEdit.payload=null
+    $('offerDriver').disabled=false
     audience()
     paintFastFees()
     $('offerKm').value=''
     $('offerKmHint').textContent='Nhập km để hiện giá. Có thể sửa cước.'
     setFeeMode(offerEdit.rateMode||'flat')
     offerStep('Tạo đơn')
+  }
+  function fillEdit(o){
+    const money=n=>n==null?'':Number(n).toLocaleString('vi-VN')
+    offerEdit={action:'offerEdit',offerId:o.id,teamVersion:data.team.version,rateMode:o.rateMode==='percent'?'percent':o.rate==null?'later':'flat',payload:null}
+    $('offerFrom').value=o.from||''
+    $('offerTo').value=o.to||''
+    $('offerSenderPhone').value=o.senderPhone||''
+    $('offerReceiverPhone').value=o.receiverPhone||''
+    $('offerContents').value=o.contents||''
+    $('offerDetails').value=o.details||''
+    $('offerKm').value=''
+    $('offerFare').value=money(o.fare)
+    $('offerRate').value=o.rateMode==='percent'||o.rate==null?'':money(o.rate)
+    $('offerPercent').value=o.rateMode==='percent'&&Number.isInteger(o.rateBps)?(o.rateBps/100).toLocaleString('vi-VN'):''
+    $('offerDriver').value=''
+    $('offerDriver').disabled=true
+    $('offerWaitMinutes').hidden=$('offerWaitFair').hidden=true
+    $('offerAudience').textContent='Giữ nguyên người nhận. Chỉ sửa khu vực, nội dung, SĐT và phí.'
+    paintFastFees()
+    setFeeMode(offerEdit.rateMode)
+    offerStep('Sửa đơn · '+o.ref)
   }
   function offerWarning(message,id){
     $('offerError').textContent=message
@@ -615,7 +640,7 @@
     return {rateMode,rateBps,rate,fare}
   }
   function feePreview(){
-    if(offerEdit?.action!=='offerPost')return
+    if(offerEdit?.action!=='offerPost'&&offerEdit?.action!=='offerEdit')return
     const values=fees(),out=$('offerFeeSummary')
     $('offerError').hidden=true
     if(values.error)out.textContent=values.error
@@ -625,7 +650,7 @@
       b.setAttribute('aria-pressed',String(amount('offerRate')===Number(b.dataset.fastFee)))
   }
   function setFeeMode(mode){
-    if(offerEdit?.action!=='offerPost')return
+    if(offerEdit?.action!=='offerPost'&&offerEdit?.action!=='offerEdit')return
     offerEdit.rateMode=mode
     const percent=mode==='percent'
     for(const b of $('feeModes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.feeMode===mode))
@@ -654,8 +679,15 @@
     const senderPhone=parsePhone($('offerSenderPhone').value),receiverPhone=parsePhone($('offerReceiverPhone').value)
     if(!senderPhone)return offerWarning('Nhập SĐT người gửi gồm 8 đến 15 chữ số.','offerSenderPhone')
     if(!receiverPhone)return offerWarning('Nhập SĐT người nhận gồm 8 đến 15 chữ số.','offerReceiverPhone')
-    const price=fees(),minutes=Number($('offerMinutes').value)
+    const price=fees()
     if(price.error)return offerWarning(price.error,price.id)
+    if(offerEdit.action==='offerEdit'){
+      offerEdit.payload={action:'offerEdit',teamVersion:offerEdit.teamVersion,offerId:offerEdit.offerId,from,to,contents,senderPhone,receiverPhone,details,...price}
+      offerStep('Xem lại sửa đổi','<div class="order">'+route(offerEdit.payload)+cost(offerEdit.payload)+'</div>'+
+        (details?'<p>Ghi chú riêng · '+safe(details)+'</p>':'')+'<small>Shipper đang xem đơn sẽ thấy nội dung mới sau khi làm mới.</small>','Lưu thay đổi')
+      return
+    }
+    const minutes=Number($('offerMinutes').value)
     if(![5,10,15,30].includes(minutes))return offerWarning('Chọn thời hạn nhận đơn.','offerMinutes')
     if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Hãy thử lại khi có người rảnh.')
     const assigned=chosenDriver()
@@ -676,8 +708,9 @@
       '<small>'+(assigned?'Xác nhận để giao đơn cho '+safe(assigned.name)+'.':'Chỉ tài xế rảnh trong nhóm mới được nhận. Không tự gửi tin Zalo.')+'</small>','Tạo đơn')
   }
   function confirmOffer(action,o){
-    const finish=action==='offerFinish',withdraw=action==='offerWithdraw'
-    const message=withdraw?'Dừng phát đơn này ngay? Tài xế sẽ không thể nhận đơn.':
+    const finish=action==='offerFinish',withdraw=action==='offerWithdraw',remove=action==='offerDelete'
+    const message=remove?'Xóa hẳn đơn này khỏi danh sách. Không hoàn tác.'+(o.state==='taken'?' Tài xế trở lại Rảnh, không cộng đơn.':''):
+      withdraw?'Dừng phát đơn này ngay? Tài xế sẽ không thể nhận đơn.':
       finish?'Chỉ xác nhận khi đã giao thành công. Hệ thống sẽ cộng một đơn ngoài và đưa vào báo cáo phí.':
       'Hủy chuyến này và chuyển tài xế về Rảnh? Chuyến hủy không tính phí và không cộng đơn.'
     offerEdit={action,offerId:o.id,teamVersion:data.team.version}
@@ -705,15 +738,21 @@
     offerEdit={action:'offerPost',teamVersion:data.team.version}
     compose()
   }
-  $('offerLive').onclick=e=>{
+  function onOfferClick(e){
     const b=e.target.closest('button[data-offer]')
     if(!b||!data||request||blocked)return
     const o=findOffer(b.closest('[data-offer-id]').dataset.offerId),action=b.dataset.offer
     if(!controls(o).includes(action)){notice('Đơn vừa thay đổi. Vui lòng kiểm tra lại.');return send()}
     if(action==='copy')return copyOffer(o)
+    if(action==='offerEdit')return fillEdit(o)
     confirmOffer(action,o)
   }
+  $('offerLive').onclick=$('offerHistory').onclick=onOfferClick
   $('offerBack').onclick=()=>{
+    if(offerEdit?.action==='offerEdit'&&offerEdit.payload){
+      const o=findOffer(offerEdit.offerId)
+      return o?fillEdit(o):closeOffer()
+    }
     if(offerEdit?.action==='offerPost'&&offerEdit.payload)return compose()
     closeOffer()
   }
@@ -722,12 +761,14 @@
     e.preventDefault()
     if(request||blocked||!offerEdit||offerEdit.action==='copy')return
     if(!validEdit()){closeOffer();notice('Đơn hoặc quyền vừa thay đổi. Hãy kiểm tra lại danh sách.');return send()}
-    if(offerEdit.action==='offerPost'){
+    if(offerEdit.action==='offerPost'||offerEdit.action==='offerEdit'){
       if(!offerEdit.payload)return reviewPost()
-      if(offerEdit.payload.driverId){
-        if(!idlePeople().some(d=>d.id===offerEdit.payload.driverId))
-          return offerWarning('Shipper đã chọn không còn rảnh. Hãy chọn lại.','offerDriver')
-      }else if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Vui lòng đợi nhóm cập nhật.')
+      if(offerEdit.action==='offerPost'){
+        if(offerEdit.payload.driverId){
+          if(!idlePeople().some(d=>d.id===offerEdit.payload.driverId))
+            return offerWarning('Shipper đã chọn không còn rảnh. Hãy chọn lại.','offerDriver')
+        }else if(!freeCount())return offerWarning('Hiện không còn tài xế rảnh. Vui lòng đợi nhóm cập nhật.')
+      }
     }
     const payload=offerEdit.payload||offerEdit
     closeOffer();send(payload)

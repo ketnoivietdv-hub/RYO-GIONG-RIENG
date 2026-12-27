@@ -95,10 +95,10 @@
         ${o.closedBy?`<small>${state==='done'?'Hoàn tất':o.driverId?'Hủy đơn':'Thu hồi'} · ${esc(o.closedBy)}</small>`:''}
         ${o.details&&['open','taken'].includes(state)?button('private','Xem ghi chú riêng',o.id,'link','lock-keyhole'):''}
       </div>
-      ${open?`<footer class="wrap">${button('copy','Sao chép tin Zalo',o.id,'btn sm soft','copy')}${button('withdraw','Thu hồi',o.id,'btn sm')}</footer>`:
-        taken?`<footer class="wrap">${button('finish','Hoàn tất',o.id,'btn sm soft','check')}${button('cancel','Hủy đơn',o.id,'btn sm danger')}</footer>`:
-        state==='done'?`<footer>${tab('outside','Đối soát đơn ngoài')}</footer>`:
-        `<footer>${button('again','Soạn lại',o.id,'link','rotate-ccw')}</footer>`}
+      ${open?`<footer class="wrap">${button('copy','Sao chép tin Zalo',o.id,'btn sm soft','copy')}${button('edit','Sửa đơn',o.id,'btn sm','pen-line')}${button('remove','Xóa đơn',o.id,'btn sm danger','trash')}</footer>`:
+        taken?`<footer class="wrap">${button('finish','Hoàn tất',o.id,'btn sm soft','check')}${button('edit','Sửa đơn',o.id,'btn sm','pen-line')}${button('remove','Xóa đơn',o.id,'btn sm danger','trash')}</footer>`:
+        state==='done'?`<footer class="wrap">${tab('outside','Đối soát đơn ngoài')}${button('remove','Xóa đơn',o.id,'btn sm danger','trash')}</footer>`:
+        `<footer class="wrap">${button('again','Soạn lại',o.id,'link','rotate-ccw')}${button('remove','Xóa đơn',o.id,'link red','trash')}</footer>`}
     </article>`
   }
   function render(drivers,now,data={}){
@@ -203,6 +203,7 @@
       $('#offer-back').focus()
     }
     function editor(draft={}){
+      const editing=!!draft.editing
       const selected=(a,b)=>a===b?' selected':''
       const priorTeam=draft.teamId&&!teams.some(t=>t.id===draft.teamId)
       const input=(id,value,placeholder,max=70,extra='')=>`<input autocomplete="off" id="offer-${id}" value="${esc(value)}" placeholder="${esc(placeholder)}" maxlength="${max}" ${extra}>`
@@ -211,7 +212,8 @@
       const modes=[['flat','Tiền (₫)'],['percent','Phần trăm (%)'],['later','Chốt sau']]
       const presets=(list,unit,attr)=>list.map(n=>`<button type="button" data-fee-${attr}="${n}">${format(n)}${unit}</button>`).join('')
       const feeRates=window.ryoPricing?.rates(data)||{low:1000,high:2000}
-      modal('Tạo đơn',`<div id="of-form" class="stack">
+      modal(editing?'Sửa đơn':'Tạo đơn',`<div id="of-form" class="stack">
+        <div id="offer-audience" ${editing?'hidden':''}>
         <div class="fields">
           ${field('Gửi cho',`<select id="offer-team">
             ${priorTeam?'<option value="?" selected disabled>Chọn lại nhóm</option>':''}
@@ -227,6 +229,7 @@
             <label><input type="checkbox" id="offer-priority" aria-describedby="offer-priority-help" ${draft.prioritySeconds===0?'':'checked'}>Ưu tiên shipper ít đơn</label>
             <p id="offer-priority-help" class="small">Ưu tiên 20 giây cho người giao ít đơn Ryo và đơn ngoài nhất hôm nay. Nếu bằng nhau hoặc hết người ưu tiên, mọi shipper rảnh trong nhóm đều có thể nhận.</p>
           </div>
+        </div>
         </div>
         <div class="of-entry">
           <div class="fields">
@@ -265,7 +268,7 @@
           ${field('Ghi chú riêng (tùy chọn)',input('details',draft.details,'Thông tin cần thiết để giao hàng',300))}
           <p class="small row">${icon('lock-keyhole',15)}Chỉ bạn và shipper nhận đơn thấy ghi chú. Tin Zalo không kèm ghi chú.</p>
         </div>
-        <div class="wrap end">${op('close','Hủy')}<button class="btn primary" type="button" id="offer-review">Xem lại đơn ${icon('arrow-right',16)}</button></div>
+        <div class="wrap end">${op('close','Hủy')}<button class="btn primary" type="button" id="offer-review">${editing?'Xem lại sửa đổi':'Xem lại đơn'} ${icon('arrow-right',16)}</button></div>
       </div>`,true)
       const select=$('#offer-team'),pick=$('#offer-driver'),info=$('#offer-eligible'),review=$('#offer-review'),wait=$('#offer-wait')
       const scope=()=>teams.find(t=>t.id===select.value)
@@ -278,6 +281,12 @@
         pick.value=keep
       }
       function check(){
+        if(editing){
+          review.disabled=false
+          wait.hidden=true
+          info.textContent='Giữ nguyên người nhận và thời hạn. Chỉ sửa khu vực, nội dung, SĐT và phí.'
+          return
+        }
         fillDrivers()
         const rows=people()
         const assigned=rows.find(d=>d.id===pick.value)
@@ -357,6 +366,16 @@
         const fee=fees()
         if(fee.error)return warn(fee.field,fee.error)
         Object.assign(values,fee)
+        if(editing){
+          const body={action:'offerEdit',offerId:draft.id,...values}
+          confirm('Xác nhận sửa đơn '+esc(draft.ref||'')+'?',`<div class="of-review">
+            ${route(body)}${cost(body)}
+            ${body.details?line('<b>Ghi chú riêng</b><p>'+esc(body.details)+'</p>','lock-keyhole'):''}
+          </div>
+          <p>Shipper đang xem đơn sẽ thấy nội dung mới sau khi làm mới.</p>`,
+          body,'Lưu thay đổi','Đã lưu thay đổi đơn '+(draft.ref||'')+'.',()=>editor({...draft,...body,editing:true,km:$('#offer-km')?.value||draft.km}))
+          return
+        }
         const target=scope()
         const rows=people()
         const assigned=rows.find(d=>d.id===pick.value)
@@ -390,6 +409,7 @@
       const state=stateOf(o,clock())
       if(action==='private')return modal('Ghi chú riêng · '+o.ref,`<p class="pre">${esc(o.details)}</p><div class="wrap end">${op('close','Đóng')}</div>`)
       if(action==='again'&&['expired','cancelled'].includes(state))return editor({...o,details:'',minutes:10})
+      if(action==='edit'&&['open','taken'].includes(state))return editor({...o,editing:true,minutes:10})
       if((action==='copy'||action==='withdraw')&&state!=='open'){draw();return notify('Đơn không còn chờ nhận. Hãy làm mới để kiểm tra.')}
       if(action==='copy'){
         const text=['Ryo Giồng Riềng có đơn ngoài '+o.ref+' đang chờ nhận đến '+stamp(o.expires)+'.',
@@ -401,12 +421,13 @@
       const commands={
         withdraw:['offerWithdraw','Thu hồi đơn','Đơn sẽ ngừng hiển thị cho shipper. Bạn có thể tạo lại nếu cần.'],
         cancel:['offerCancel','Hủy đơn','Chỉ hủy sau khi đã trao đổi với shipper. Shipper sẽ trở lại trạng thái rảnh, không cộng đơn và không thu phí.'],
-        finish:['offerFinish','Hoàn tất đơn','Xác nhận giao thành công sẽ cộng một đơn ngoài và chuyển shipper về trạng thái rảnh. '+(o.rate==null?'Hãy xác nhận mức phí sau tại Đơn ngoài.':o.rate===0?'Đơn này được miễn phí nộp Ryo.':'Phí cần thu là '+vnd(o.rate)+'.')]
+        finish:['offerFinish','Hoàn tất đơn','Xác nhận giao thành công sẽ cộng một đơn ngoài và chuyển shipper về trạng thái rảnh. '+(o.rate==null?'Hãy xác nhận mức phí sau tại Đơn ngoài.':o.rate===0?'Đơn này được miễn phí nộp Ryo.':'Phí cần thu là '+vnd(o.rate)+'.')],
+        remove:['offerDelete','Xóa đơn','Xóa hẳn đơn khỏi danh sách. Không hoàn tác.'+(state==='taken'?' Shipper đang giao sẽ trở lại rảnh, không cộng đơn và không thu phí.':state==='done'?' Chuyến Đơn ngoài chưa thu cũng bị gỡ.':'')]
       }
-      if(!Object.hasOwn(commands,action)||action!=='withdraw'&&state!=='taken')return
+      if(!Object.hasOwn(commands,action)||(action==='finish'||action==='cancel')&&state!=='taken'||action==='withdraw'&&state!=='open')return
       const [name,title,message]=commands[action]
       confirm(title+' '+o.ref+'?',`${o.driverName?'<h3>'+esc(o.driverName)+'</h3>':''}${route(o)}${cost(o)}<p>${message}</p>`,
-        {action:name,offerId:o.id},title,'Đã '+title.toLowerCase()+' '+o.ref+'.',closeModal,action!=='finish')
+        {action:name,offerId:o.id},title,action==='remove'?'Đã xóa '+o.ref+' khỏi danh sách.':'Đã '+title.toLowerCase()+' '+o.ref+'.',closeModal,action!=='finish')
     }
   }
   globalThis.ryoOffers={render,init,calcFee}

@@ -503,3 +503,51 @@ test('trip amount can be confirmed later but manual count cannot double a comple
   assert.equal(charged.offers[0].rate,2000)
   assert.equal(byId(charged.drivers,a.id).outside[0].count,1)
 })
+
+test('owner and manager can edit an open offer; driver sees the new route',async()=>{
+  const {b,a,first}=await groups()
+  const [o]=(await post(b)).offers
+  const edited=await admin(b,'offerEdit',{offerId:o.id,from:'Chợ mới',to:'Bến mới',contents:'1kg đường',
+    senderPhone,receiverPhone,details:privateNote,fare:26000,rate:2000,rateMode:'flat',rateBps:null})
+  const row=edited.offers.find(x=>x.id===o.id)
+  assert.equal(row.from,'Chợ mới')
+  assert.equal(row.to,'Bến mới')
+  assert.equal(row.contents,'1kg đường')
+  assert.equal(row.fare,26000)
+  const card=(await driver(b,a)).offers.find(x=>x.id===o.id)
+  assert.equal(card.from,'Chợ mới')
+  assert.equal(card.to,'Bến mới')
+  assert.equal(card.contents,'1kg đường')
+  const [mine]=(await team(b,first,'offerPost',job())).offers
+  await team(b,first,'offerEdit',{offerId:mine.id,from:'Khu nhóm',to:'Cổng nhóm',contents:buyList,
+    senderPhone,receiverPhone,details:privateNote,fare:24000,rate:1000,rateMode:'flat',rateBps:null})
+  assert.equal(byId((await admin(b)).offers,mine.id).from,'Khu nhóm')
+  await rejected(driver(b,a,'offerEdit',{offerId:o.id,from:'X',to:'Y',contents:buyList,senderPhone,receiverPhone,details:'',fare:1,rate:1}),403)
+})
+
+test('delete removes the offer from the ledger, including a taken job',async()=>{
+  const {b,a,z}=await prepare()
+  const [open]=(await post(b)).offers
+  await admin(b,'offerDelete',{offerId:open.id})
+  assert.equal((await admin(b)).offers.find(x=>x.id===open.id),undefined)
+  const [live]=(await post(b)).offers
+  const courier=await take(b,a,live)
+  await admin(b,'offerDelete',{offerId:live.id})
+  const office=await admin(b)
+  assert.equal(office.offers.find(x=>x.id===live.id),undefined)
+  const d=byId(office.drivers,a.id)
+  assert.equal(d.status,'free')
+  assert.equal(d.offerRef,undefined)
+  assert.equal(d.outside.length,0)
+  const me=await driver(b,{...a,version:d.version})
+  assert.equal(me.currentOffer,null)
+  const [done]=(await post(b)).offers
+  const runner=await take(b,z,done)
+  await driver(b,runner,'offerFinish',{offerId:done.id},start+2000)
+  const billed=byId((await admin(b)).drivers,z.id)
+  assert.equal(billed.outside.length,1)
+  await admin(b,'offerDelete',{offerId:done.id})
+  const after=await admin(b)
+  assert.equal(after.offers.find(x=>x.id===done.id),undefined)
+  assert.equal(byId(after.drivers,z.id).outside.length,0)
+})

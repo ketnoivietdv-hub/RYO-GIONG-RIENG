@@ -114,7 +114,7 @@ test('office can permanently delete a locked driver; enabled or unpaid accounts 
 test('a driver cannot see or alter someone else, set amounts, or access admin actions',async()=>{
   const {b,code,d} = await onDuty()
   const other = (await add(b,'Minh')).drivers[1]
-  for (const op of ['list','assign','settle','edit','disable','enable','purge','add','cancel','rotate'])
+  for (const op of ['list','assign','settle','edit','erase','disable','enable','purge','add','cancel','rotate','outsideDrop'])
     await lost(self(b,code,d,op,{admin:true}),403)
   await lost(self(b,code,other,'status',{status:'free'}),403)
   for (const k of ['fee','cod','pay']) await lost(self(b,code,d,'status',{status:'ryo',[k]:0}),403)
@@ -202,6 +202,19 @@ test('cancellation frees driver without completion and strictly reserves the ref
   const other = (await add(b,'Thư')).drivers[1]
   const free=(await admin(b,other,'status',{status:'free'})).drivers[1]
   await lost(admin(b,free,'assign',{...info,ref:info.ref.toLowerCase()}),409)
+})
+
+test('erase removes a Ryo order from the roster, including cancelled leftovers',async()=>{
+  const {b,d}=await onDuty()
+  const active=(await admin(b,d,'assign',info)).drivers[0]
+  const gone=(await admin(b,active,'erase',{ref:info.ref})).drivers[0]
+  assert.equal(gone.orders.length,0)
+  assert.equal(gone.status,'free')
+  const again=(await admin(b,gone,'assign',info)).drivers[0]
+  const cancelled=(await admin(b,again,'cancel',{ref:info.ref})).drivers[0]
+  const cleared=(await admin(b,cancelled,'erase',{ref:info.ref})).drivers[0]
+  assert.equal(cleared.orders.length,0)
+  await lost(admin(b,cleared,'erase',{ref:info.ref}),404)
 })
 
 test('invalid names, refs and amounts never commit', async()=>{
@@ -547,7 +560,7 @@ test('group boundaries, read-only access, no hidden monetary fields or privilege
  await lost(admin(b,team,'teamSave',{...teamDef,rights:['settle']}),400)
  await lost(admin(b,team,'teamSave',{...teamDef,members:['missing']}),400)
  const before=b.writes
- for(const a of ['teamRotate','teamSave','teamRevoke','add','managerSave','outsideRate','outsideCollect','edit','shareAssign','shareSettle','settle','assign','status','cancel','done','purge'])await lost(change(a,d),403)
+ for(const a of ['teamRotate','teamSave','teamRevoke','add','managerSave','outsideRate','outsideCollect','edit','erase','shareAssign','shareSettle','settle','assign','status','cancel','done','purge','outsideDrop','offerEdit','offerDelete'])await lost(change(a,d),403)
  assert.equal(b.writes,before)
  await admin(b,team,'teamSave',{...teamDef,rights:['assign','status']})
  await lost(change('assign',other,{ref:'B1'}),403)

@@ -55,7 +55,7 @@ function money(value) {
 }
 
 const STATES = new Set(['off', 'free', 'ryo', 'outside', 'break'])
-const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'purge', 'rotate', 'assign', 'cancel', 'edit', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect'])
+const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'purge', 'rotate', 'assign', 'cancel', 'edit', 'erase', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect', 'outsideDrop'])
 const COMMISSION_ACTIONS = new Set(['managerSave', 'pricingSave', 'shareAssign', 'shareSettle'])
 const PRICE_ACTIONS = new Set(['outsideRate', 'outsideAll', 'outsideCollect'])
 const DRIVER_ACTIONS = new Set(['me', 'status', 'done'])
@@ -438,6 +438,16 @@ function updateOrder(driver, body, now, by) {
   const ref = parseRef(body.ref)
   const order = driver.orders.find(o => sameRef(o, ref))
   if (!order) fail(404, 'Không tìm thấy mã đơn của tài xế này.')
+  if (body.action === 'erase') {
+    if (order.settled !== null)
+      fail(409, 'Đơn đã đối soát, không thể xóa.')
+    if (order.state === 'active') {
+      if (driver.status !== 'ryo') fail(409, 'Đơn này không còn trong quá trình giao.')
+      mark(driver, 'free', now, by)
+    }
+    driver.orders.splice(driver.orders.indexOf(order), 1)
+    return
+  }
   if (order.state === 'cancelled' || order.settled !== null)
     fail(409, 'Đơn đã hủy hoặc đã đối soát, không thể thay đổi.')
   if (body.action === 'edit') {
@@ -473,7 +483,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
   }
   if (!driver) fail(404, 'Không tìm thấy tài xế.')
   if (body.version !== driver.version) conflict()
-  if (!driver.enabled && !['enable', 'edit', 'settle', 'outsideRate', 'outsideAll', 'outsideCollect'].includes(body.action))
+  if (!driver.enabled && !['enable', 'edit', 'erase', 'settle', 'outsideRate', 'outsideAll', 'outsideCollect', 'outsideDrop'].includes(body.action))
     fail(409, 'Tài xế đã bị tạm khóa. Hãy mở lại tài khoản trước.')
   driver.version++
   switch (body.action) {
@@ -504,6 +514,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
     case 'cancel':
     case 'settle':
     case 'edit':
+    case 'erase':
       updateOrder(driver, body, now, by)
       break
   }
@@ -511,7 +522,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
 
 // An open offer and the resulting trip are in the same conditional write as
 // the driver status. Server time and permissions are authoritative on retries.
-const OWNER_OFFER = new Set(['offerPost','offerWithdraw','offerCancel','offerFinish'])
+const OWNER_OFFER = new Set(['offerPost','offerWithdraw','offerCancel','offerFinish','offerEdit','offerDelete'])
 const COURIER_OFFER = new Set(['offerTake','offerFinish','offerCancel'])
 function inOfferScope(o,driver,ledger) {
   if(!driver.enabled || driver.status!=='free' || driver.offerRef || active(driver))return false
@@ -627,32 +638,69 @@ function takeOffer(o,courier,now,by){
   mark(courier,'outside',now,by)
   courier.version++
 }
+function offerContent(body,ledger){
+  const fare=body.fare??null
+  if(fare!==null && money(fare)>100000000)fail(400,'Cước giao không được vượt quá 100.000.000 đồng.')
+  return {
+    from:routeArea(body.from,'Khu vực lấy hàng'),
+    to:routeArea(body.to,'Khu vực giao hàng'),
+    senderPhone:contactPhone(body.senderPhone,'SĐT người gửi'),
+    receiverPhone:contactPhone(body.receiverPhone,'SĐT người nhận'),
+    contents:goodsText(body.contents),
+    details:requiredText(body.details,300,'Ghi chú riêng',true),
+    fare,
+    ...computeFee(body,fare,officeRates(ledger))
+  }
+}
+function dropLinkedTrip(ledger,o){
+  if(!o.driverId)return
+  const d=ledger.drivers.find(x=>x.id===o.driverId)
+  if(!d)return
+  const i=d.outside.findIndex(t=>t.offerRef===o.ref)
+  if(i<0)return
+  const t=d.outside[i]
+  if(t.collected||t.share?.settled)
+    fail(409,'Đơn đã thu phí hoặc đã chốt hoa hồng, không thể xóa.')
+  d.outside.splice(i,1)
+  ledger.commissionVersion++
+}
+function dropOutsideTrip(ledger,driver,body){
+  if(!driver)fail(404,'Không tìm thấy tài xế.')
+  if(body.version!==driver.version)conflict()
+  const i=driver.outside.findIndex(t=>t.id===body.trip)
+  if(i<0)fail(404,'Không tìm thấy chuyến ngoài của tài xế này.')
+  const t=driver.outside[i]
+  if(t.collected||t.share?.settled)
+    fail(409,'Chuyến đã thu hoặc đã chốt hoa hồng, không thể xóa.')
+  if(t.offerRef){
+    const oi=ledger.offers.findIndex(o=>o.ref===t.offerRef&&o.driverId===driver.id)
+    if(oi>=0)ledger.offers.splice(oi,1)
+  }
+  driver.outside.splice(i,1)
+  driver.version++
+  ledger.commissionVersion++
+  return {ref:t.offerRef||undefined,trip:t.id,count:t.count}
+}
 function postOffer(ledger,body,now,manager){
-  const {minutes,fare=null,prioritySeconds=20}=body
+  const {minutes,prioritySeconds=20}=body
   if(prioritySeconds!==0&&prioritySeconds!==20)
     fail(400,'Chọn ưu tiên 20 giây hoặc phát ngay cho tất cả shipper rảnh.')
   const teamId=manager?manager.id:body.teamId
   const team=teamId===null?null:ledger.teams.find(t=>t.id===teamId&&t.enabled)
   if(teamId!==null&&!team)fail(409,'Nhóm đã thay đổi. Hãy chọn lại nhóm được nhận đơn.')
   if(![5,10,15,30].includes(minutes))fail(400,'Chọn thời gian chờ nhận đơn hợp lệ.')
-  const fee=computeFee(body,fare,officeRates(ledger))
-  if(fare!==null && money(fare)>100000000)fail(400,'Cước giao không được vượt quá 100.000.000 đồng.')
   if(typeof body.requestId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.requestId))
     fail(400,'Thiếu mã yêu cầu. Hãy tải lại trang rồi thử lại.')
   const chosenId=chosenCourier(body)
   const authorTeam=manager?.id||null
   if(ledger.offers.some(o=>o.requestId===body.requestId&&o.authorTeam===authorTeam))
     fail(409,'Yêu cầu này đã được ghi nhận. Hãy kiểm tra danh sách đơn.')
-  const from=routeArea(body.from,'Khu vực lấy hàng'), to=routeArea(body.to,'Khu vực giao hàng')
-  const senderPhone=contactPhone(body.senderPhone,'SĐT người gửi')
-  const receiverPhone=contactPhone(body.receiverPhone,'SĐT người nhận')
-  const contents=goodsText(body.contents)
-  const details=requiredText(body.details,300,'Ghi chú riêng',true)
+  const fields=offerContent(body,ledger)
   const id=crypto.randomUUID()
   let ref
   do{ref='NG-'+freshCode().slice(0,8)}while(ledger.offers.some(o=>o.ref===ref))
   const o={id,ref,requestId:body.requestId,authorTeam,teamId,teamName:team?.name||null,
-    createdBy:manager?.name||'Văn phòng',from,to,contents,senderPhone,receiverPhone,details,fare,...fee,created:now,expires:now+minutes*60000,
+    createdBy:manager?.name||'Văn phòng',...fields,created:now,expires:now+minutes*60000,
     prioritySeconds:chosenId?0:prioritySeconds,priorityUntil:null,priorityIds:[],
     state:'open',driverId:null,driverName:null,taken:null,closed:null,closedBy:null}
   const eligible=ledger.drivers.filter(d=>inOfferScope(o,d,ledger))
@@ -681,8 +729,9 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
     if(manager.version!==body.teamVersion)conflict()
   }
   if(manager||courier){
-    const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),
-      ...(action==='offerPost'?['requestId','from','to','contents','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds','driverId']:['offerId'])])
+    const extra=action==='offerPost'?['requestId','from','to','contents','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps','minutes','prioritySeconds','driverId']:
+      action==='offerEdit'?['offerId','from','to','contents','senderPhone','receiverPhone','details','fare','rate','rateMode','rateBps']:['offerId']
+    const keys=new Set(['action','code',...(manager?['teamVersion']:['id','version']),...extra])
     if(Object.keys(body).some(k=>!keys.has(k)))fail(403,'Yêu cầu vượt quá phạm vi được cấp.')
   }
   if(courier&&courier.version!==body.version)conflict()
@@ -691,11 +740,37 @@ function updateOffer(ledger,body,now,manager=null,courier=null){
   if(manager&&(!o||o.authorTeam!==manager.id||(o.driverId&&!manager.members.includes(o.driverId))))
     fail(403,'Bạn chỉ được thao tác với đơn do nhóm mình phát.')
   if(!o)conflict()
+  const meta={ref:o.ref,driverId:o.driverId,driverName:o.driverName}
+  if(manager && action==='offerDelete' && ['taken','done'].includes(o.state) && !effectiveRights(manager).includes('cancel'))
+    fail(403,'Bạn chưa được cấp quyền này.')
+  if(action==='offerEdit'){
+    if(courier || !['open','taken'].includes(o.state))conflict()
+    Object.assign(o,offerContent(body,ledger))
+    if(manager)teamLog(ledger,manager,now,action,meta)
+    return meta
+  }
+  if(action==='offerDelete'){
+    if(courier)fail(403,'Thao tác này chỉ dành cho điều phối viên.')
+    if(o.state==='taken'){
+      const d=ledger.drivers.find(x=>x.id===o.driverId)
+      if(!d?.enabled||d.offerRef!==o.ref||d.status!=='outside')conflict()
+      delete d.offerRef
+      mark(d,'free',now,manager?'team':'admin')
+      Object.assign(d.events.at(-1),manager?{teamId:manager.id,teamName:manager.name}:{},{offerRef:o.ref})
+      d.version++
+    }else if(o.state==='done'){
+      dropLinkedTrip(ledger,o)
+    }else if(!['open','expired','cancelled'].includes(o.state))conflict()
+    const i=ledger.offers.indexOf(o)
+    if(i>=0)ledger.offers.splice(i,1)
+    if(manager)teamLog(ledger,manager,now,action,meta)
+    return meta
+  }
   if(action==='offerWithdraw'){
     if(o.state!=='open')conflict()
     clearPrivate(o,{state:'cancelled',closed:now,closedBy:manager?.name||'Văn phòng'})
     if(manager)teamLog(ledger,manager,now,action,{ref:o.ref})
-    return
+    return meta
   }
   if(action==='offerTake'){
     if(!courier||!availableFor(o,courier,ledger,now))
@@ -974,8 +1049,8 @@ async function dispatchTeam(body,bucket,now) {
     const rights=effectiveRights(team)
     if(body.action==='list')return teamRoster(ledger,team,now)
     if(OWNER_OFFER.has(body.action)){
-      updateOffer(ledger,body,now,team)
-      auditOperation(ledger,body,now,'team',null,team)
+      const offerDetails=updateOffer(ledger,body,now,team)
+      auditOperation(ledger,body,now,'team',null,team,offerDetails)
       if(await saveLedger(bucket,ledger,now))return teamRoster(ledger,team,now)
       continue
     }
@@ -1249,9 +1324,11 @@ function auditOperation(ledger,body,now,by,driver,team,details={}) {
   const entry={at:now,by,actor,action,...details}
   if (OWNER_OFFER.has(action) || COURIER_OFFER.has(action)) {
     const o=action==='offerPost'?ledger.offers[0]:ledger.offers.find(o=>o.id===body.offerId)
-    entry.ref=o.ref
-    if (o.driverId) driver=ledger.drivers.find(d=>d.id===o.driverId)
-    if (o.rate!=null) entry.amount=o.rate
+    const ref=o?.ref||details.ref
+    if(ref)entry.ref=ref
+    if (o?.driverId) driver=ledger.drivers.find(d=>d.id===o.driverId)
+    else if(details.driverId) driver=ledger.drivers.find(d=>d.id===details.driverId)||driver
+    if (o?.rate!=null) entry.amount=o.rate
   } else if (TEAM_ADMIN.has(action)) {
     const first=ledger.teamAudit[0]
     entry.action=first.action
@@ -1283,7 +1360,11 @@ function auditOperation(ledger,body,now,by,driver,team,details={}) {
     entry.count=rows.reduce((n,t)=>n+t.count,0)
     if (rows.every(t=>t.rate!=null)) entry.amount=rows.reduce((n,t)=>n+t.rate*t.count,0)
     if(action==='outsideCollect')entry.paymentKind='outside'
-  } else if (driver && ['status','done','cancel','assign','edit','settle'].includes(action)) {
+  } else if (driver && action==='outsideDrop') {
+    if(details.trip)entry.trip=details.trip
+    if(details.ref)entry.ref=details.ref
+    if(details.count!=null)entry.count=details.count
+  } else if (driver && ['status','done','cancel','assign','edit','erase','settle'].includes(action)) {
     if(action==='status') {
       entry.status=driver.status
       if(driver.outside.at(-1)?.end===now && Number.isInteger(body.count))
@@ -1291,12 +1372,10 @@ function auditOperation(ledger,body,now,by,driver,team,details={}) {
     }
     if(typeof body.ref==='string' && body.ref) {
       const row=driver.orders.find(o=>sameRef(o,body.ref))
-      if(row) {
-        entry.ref=row.ref
-        if(row.cod!=null && ['settle','edit','assign'].includes(action)) {
-          entry.amount=row.cod
-          entry.paymentKind='cod'
-        }
+      entry.ref=row?.ref||(action==='erase'?body.ref:undefined)
+      if(row?.cod!=null && ['settle','edit','assign'].includes(action)) {
+        entry.amount=row.cod
+        entry.paymentKind='cod'
       }
     }
   }
@@ -1354,7 +1433,9 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
       const vacant=isAdmin && (body.action==='shiftOpen' || (body.action==='shiftCancel' && (body.id==null || body.id==='')))
       auditDetails=vacant?vacantShiftOperation(ledger,body,now):changeOperation(ledger,driver,body,now,by)
     } else if ((isAdmin?OWNER_OFFER:COURIER_OFFER).has(body.action)) {
-      updateOffer(ledger,body,now,null,isAdmin?null:driver)
+      auditDetails=updateOffer(ledger,body,now,null,isAdmin?null:driver)
+    } else if (isAdmin && body.action === 'outsideDrop') {
+      auditDetails=dropOutsideTrip(ledger,driver,body)
     } else if (isAdmin && TEAM_ADMIN.has(body.action)) {
       issuedTeam=await updateTeam(ledger,body,now)
     } else if (isAdmin && body.action === 'purge') {
