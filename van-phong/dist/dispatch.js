@@ -62,7 +62,7 @@
     const walkedDebt=trips.filter(t=>!t.offerRef&&!t.collected&&t.rate).reduce((n,t)=>n+t.count*t.rate,0)
     const sentDebt=trips.filter(t=>t.offerRef&&!t.collected&&t.rate).reduce((n,t)=>n+t.count*t.rate,0)
     const debt = d.orders.filter(due).reduce((v,o)=>v+o.cod,0)
-    const todayBits=[walked?walked+' đơn tự đi':'',sent?sent+' đơn VP':'',walkedDebt?'phí tự đi còn '+money(walkedDebt):'',sentDebt?'phí VP còn '+money(sentDebt):'',missingRate?missingRate+' đơn chưa chốt phí':'',trips.some(t=>!t.count)?'Có chuyến 0 đơn':''].filter(Boolean)
+    const todayBits=[st==='outside'&&!d.offerRef?'Chưa ghi số đơn lượt này':'',walked?walked+' đơn tự đi':'',sent?sent+' đơn VP':'',walkedDebt?'phí tự đi còn '+money(walkedDebt):'',sentDebt?'phí VP còn '+money(sentDebt):'',missingRate?missingRate+' đơn chưa chốt phí':'',trips.some(t=>!t.count)?'Có chuyến 0 đơn':''].filter(Boolean)
     return `<article class="card fl-driver${st==='outside'&&now-d.since>=2700000?' flagged':''}">
       ${st==='outside'&&now-d.since>=2700000?'<div class="ops-flag">'+icon('timer',16)+'Cần kiểm tra · '+duration(now-d.since)+'</div>':''}
       <div class="row"><span class="initials">${esc(initials)}</span><div class="grow"><h3>${esc(d.name)}</h3>${stateTime}</div>${menu}</div>
@@ -399,7 +399,7 @@
       modal('Đổi trạng thái · '+d.name,`
         <p class="small">Hiện tại · ${states[d.status]} từ ${dateTime(d.since)}</p>
         ${field('Trạng thái mới','<select id="fl-status">'+options.map(([key,text])=>'<option value="'+key+'" '+(key===proposal?'selected':'')+'>'+text+'</option>').join('')+'</select>')}
-        ${d.status==='outside'?input('Số đơn ngoài đã giao trong lượt này','count','1','0–30',2,'inputmode="numeric"')+line('Nhập từ 0 đến 30 đơn. Nhập 0 nếu chuyến bị hủy.') : ''}
+        ${d.status==='outside'?input('Số đơn vừa giao trong lượt này','count','','Nhập số, không mặc định 1',2,'inputmode="numeric"')+line('Bắt buộc nhập số đơn của lượt vừa xong (0 nếu hủy). Đang đi từ '+dateTime(d.since)+(data?.now?' · '+duration(data.now-d.since):'')+'.') : ''}
         ${options.some(([key])=>key==='ryo')?line('Chọn Đang giao Ryo để báo bận khi chưa có mã. Dùng Giao đơn để ghi cước, công và tiền thu hộ.'):''}
         <div class="wrap end">${dismiss('Hủy')}${button('saveStatus','Xác nhận','check','btn primary',d.id)}</div>`)
     }

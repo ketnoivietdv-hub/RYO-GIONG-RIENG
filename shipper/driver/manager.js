@@ -102,7 +102,7 @@
     if($('review').open)$('review').close()
     edit=null
     for(const k of ['reviewBody','warning','reviewTitle'])$(k).textContent=''
-    $('ref').value='';$('tripCount').value='1';$('status').replaceChildren()
+    $('ref').value='';$('tripCount').value='';$('status').replaceChildren()
   }
   function reset(message=''){
     request?.abort();request=null
@@ -328,8 +328,8 @@
     const v=Number($('tripCount').value),ok=validCount()
     $('minus').disabled=ok&&v===0;$('plus').disabled=ok&&v===30
     $('tripHint').classList.toggle('warning-text',!ok||!v)
-    $('tripHint').textContent=!ok?'Nhập số nguyên từ 0 đến 30.':!v?'Chuyến sẽ được ghi nhận là đã hủy, không cộng đơn hoàn tất.':'Chọn từ 1 đến 30 đơn. Chỉ chọn 0 nếu hủy chuyến.'
-    $('confirm').textContent=ok&&!v?'Xác nhận hủy':'Xác nhận'
+    $('tripHint').textContent=!ok?'Nhập số đơn vừa giao trong chuyến này (0 nếu hủy).':!v?'Chuyến sẽ được ghi nhận là đã hủy, không cộng đơn hoàn tất.':'Ghi '+v+' đơn của chuyến vừa xong, không phải cả ngày.'
+    $('confirm').textContent=ok&&!v?'Xác nhận hủy':ok?'Ghi '+v+' đơn':'Nhập số đơn'
     lock()
   }
   function open(d,action){
@@ -346,7 +346,7 @@
     $('warning').hidden=true
     $('confirm').className='action '+(action==='cancel'?'end':'main')
     $('confirm').textContent=action==='status'?'Xác nhận':names[action]
-    if(!$('trip').hidden)trip()
+    if(!$('trip').hidden){$('tripCount').value='';trip()}
     lock();$('review').showModal()
   }
   // Each broadcast is scoped by the server to this manager's current team.
@@ -888,7 +888,12 @@
       }else if(issued){
         notice(offerSuccess[params.action]||'Đã đặt mật khẩu shipper.',true)
         showIssued(issued)
-      }else if(write)notice(offerSuccess[params.action==='offerPost'&&params.driverId?'offerAssign':params.action]||'Đã cập nhật nhóm.',true)
+      }else if(write){
+        const n=params.count
+        notice(params.action==='status'&&Number.isInteger(n)
+          ?(n?'Đã ghi '+n+' đơn chuyến này cho shipper.':'Đã ghi nhận hủy chuyến, không cộng đơn.')
+          :(offerSuccess[params.action==='offerPost'&&params.driverId?'offerAssign':params.action]||'Đã cập nhật nhóm.'),true)
+      }
       else if(afterConflict)notice('Dữ liệu đã thay đổi. Đã tải lại danh sách, hãy kiểm tra trước khi thực hiện lại.')
       else if(!old||priorBlock)notice()
       draw()

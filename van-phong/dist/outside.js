@@ -50,7 +50,7 @@ function render(drivers,now){
    <div class="wrap">${btn('today','Hôm nay','chip')}${btn('week','7 ngày qua','chip')}${btn('all','Từ đầu','chip')}</div>
    <div id="ox-live"></div></section>
    <div id="ox-body" class="stack"></div>
-   <p class="small">Số đơn tự đi do shipper khai khi bấm Rảnh. Số đơn VP giao lấy từ Tạo đơn. Phí tự đi dùng hai mức Bảng giá, tách COD. Kiểm tra nếu báo 0 đơn hoặc chạy ngoài lâu.</p>
+   <p class="small">Số đơn tự đi do shipper gõ khi bấm Rảnh — số của chuyến vừa xong, không mặc định 1. Số đơn VP giao lấy từ Tạo đơn. Phí tự đi dùng hai mức Bảng giá, tách COD. Chưa chốt phí thì tiền 0₫ nhưng số đơn vẫn hiện.</p>
   </div>`
 }
 function init(drivers,now,send,data={}){
