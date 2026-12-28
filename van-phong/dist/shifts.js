@@ -21,6 +21,38 @@
   const choices=(id,items)=>`<select id="${id}">${Object.entries(items).map(([v,t])=>option(v,t)).join('')}</select>`
   const driverSelect=(id,drivers,all=true)=>field('Shipper',`<select id="${id}">${all?option('','Tất cả shipper'):''}${[...drivers].sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(d=>option(d.id,d.name+(d.enabled?'':' · Đã khóa'))).join('')}</select>`)
   const driverName=d=>esc(d.name)+(d.enabled?'':' <span class="small">· Đã khóa</span>')
+  const foldName=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d')
+  const vnMin=ms=>{
+    const t=((ms+7*3600000)%86400000+86400000)%86400000
+    return Math.floor(t/60000)
+  }
+  const overlapMin=(a0,a1,b0,b1)=>{
+    const span=(from,to)=>to<=from?to+1440:to
+    return Math.max(0,Math.min(span(a0,a1),span(b0,b1))-Math.max(a0,b0))
+  }
+  function suggestDrivers(people,shifts,start,end,name,now){
+    const since=now-21*dayMs,scored=[]
+    for(const d of people){
+      if(shifts.some(row=>row.driverId===d.id&&(row.state==='approved'||(row.state==='pending'&&row.start>now))&&row.start<end&&row.end>start))continue
+      let score=0,why=''
+      for(const s of shifts){
+        if(s.driverId!==d.id||(s.state!=='approved'&&s.state!=='pending')||s.end<since)continue
+        if(name&&s.name&&foldName(s.name)===foldName(name)){score+=3;why=s.name}
+        const ov=overlapMin(vnMin(s.start),vnMin(s.end),vnMin(start),vnMin(end))
+        if(ov>=120)score+=2
+        else if(ov>=30)score+=1
+      }
+      if(score>0)scored.push({d,score,why})
+    }
+    scored.sort((a,b)=>b.score-a.score||a.d.name.localeCompare(b.d.name,'vi'))
+    return scored.slice(0,3)
+  }
+  function suggestBox(rows){
+    if(!rows.length)return '<p class="small" id="sh-suggest">Chưa có gợi ý — chưa có ca tương tự.</p>'
+    return `<div class="sh-suggest" id="sh-suggest"><small>Gợi ý theo ca đã xếp</small><div class="wrap gap6">${
+      rows.map(r=>`<button type="button" class="chip" data-suggest="${esc(r.d.id)}">${esc(r.d.name)}${r.why?' · '+esc(r.why):''}</button>`).join('')
+    }</div></div>`
+  }
   const metric=(label,value,glyph,tone)=>`<div class="sr-metric"><span class="badge-icon ${tone}">${icon(glyph,19)}</span><span><small>${label}</small><b>${esc(value)}</b></span></div>`
   function csv(prefix,rows){
     if(rows.length<2)return notify('Không có dòng phù hợp để xuất.')
@@ -178,7 +210,8 @@
         <button type="button" class="chip" data-preset="14:00" data-name="Ca tối">Chiều · 14:00 – 22:00</button>
       </div>
       <div id="sh-preview" role="status" aria-live="polite"></div>
-      <p class="small">Tên ca hiện trên lịch. Để trống shipper nếu gắn sau. Giờ ra sớm hơn giờ vào thì ca kết thúc hôm sau.</p>
+      <div id="sh-suggest-box"></div>
+      <p class="small">Tên ca hiện trên lịch. Để trống shipper nếu gắn sau. Giờ ra sớm hơn giờ vào thì ca kết thúc hôm sau. Gợi ý theo ca đã xếp, không theo GPS.</p>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-save">${icon('check',17)} Tạo ca trống</button></div>
     </div>`)
     const form=$('#sh-editor'),save=$('#sh-save'),preview=$('#sh-preview')
@@ -203,6 +236,7 @@
       return {action:'shiftOpen',name,start,end}
     }
     function update(){
+      const box=$('#sh-suggest-box')
       try{
         const body=read()
         const {start,end,name}=body
@@ -210,13 +244,21 @@
         preview.innerHTML=line(`<b>${esc(name)}</b> · ${duration(end-start)} · ${nice(date(start))} · ${period(start,end)}${date(start)!==date(end)?' · Ra ngày '+nice(date(end)):''}${vacant?' · Chưa gắn shipper':''}`,'calendar-check')
         save.disabled=false
         save.textContent=vacant?'Tạo ca trống':'Xác nhận xếp ca'
+        if(box)box.innerHTML=suggestBox(suggestDrivers(people,shifts,start,end,name,now))
       }catch(e){
         preview.innerHTML=`<div class="fl-alert">${esc(e.message)}</div>`
         save.disabled=true
+        if(box)box.innerHTML=suggestBox([])
       }
     }
     form.oninput=form.onchange=update
     form.onclick=e=>{
+      const pick=e.target.closest('[data-suggest]')
+      if(pick){
+        $('#sh-driver').value=pick.dataset.suggest
+        update()
+        return
+      }
       const chip=e.target.closest('[data-preset]')
       if(!chip)return
       const preset=chip.dataset.preset
@@ -239,6 +281,7 @@
       <div class="fields">${field('Tên ca',`<input type="text" id="sh-fill-name" list="sh-fill-names" maxlength="40" value="${esc(s.name||'')}" placeholder="Ca sáng, Ca tối" autocomplete="off"><datalist id="sh-fill-names">${option('Ca sáng','Ca sáng')}${option('Ca tối','Ca tối')}</datalist>`)}
       ${field('Shipper',`<select id="sh-fill-driver">${option('','Hãy chọn shipper')}${people.map(d=>option(d.id,d.name)).join('')}</select>`)}</div>
       <p class="small">${s.name?esc(s.name)+' · ':''}${nice(date(s.start))} · ${period(s.start,s.end)} · ${duration(s.end-s.start)}</p>
+      <div id="sh-suggest-box">${suggestBox(suggestDrivers(people,shifts,s.start,s.end,s.name,now))}</div>
       <div id="sh-fill-preview" role="status" aria-live="polite"></div>
       <div class="wrap end">${op('close','Hủy')}<button type="button" class="btn primary" id="sh-fill">${icon('check',17)} Gắn shipper</button></div>
     </div>`)
@@ -263,6 +306,12 @@
       }
     }
     form.oninput=form.onchange=update
+    form.onclick=e=>{
+      const pick=e.target.closest('[data-suggest]')
+      if(!pick)return
+      $('#sh-fill-driver').value=pick.dataset.suggest
+      update()
+    }
     update()
     commit(root,save,write,read,'Đã gắn shipper vào ca.')
   }

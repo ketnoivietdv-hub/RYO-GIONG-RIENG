@@ -53,6 +53,11 @@
 .of-price b{font-size:.95rem;color:#24394c}
 #of-form .field input,#of-form .field select,#of-form .field textarea{min-width:0;width:100%;max-width:100%}
 #of-form .field textarea{min-height:4.4em;resize:vertical}
+#of-form .of-paste{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;background:#f7faf9}
+#of-form .of-paste>summary{cursor:pointer;font-weight:650;min-height:36px;display:flex;align-items:center}
+#of-form .of-paste p{margin:8px 0 10px;line-height:1.6}
+#of-form .of-paste textarea{width:100%;min-height:6.5em;resize:vertical}
+#of-form .of-paste .btn{margin-top:8px}
 #of-form .of-entry{display:grid;gap:6px}
 #of-form .of-entry p{line-height:1.6}
 #of-form #offer-eligible{background:var(--mint);color:#006850;border-radius:10px;padding:10px 13px;font-size:.91rem;margin-top:-7px}

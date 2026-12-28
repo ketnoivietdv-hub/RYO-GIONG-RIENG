@@ -29,6 +29,50 @@
     const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
     return /^\d{8,15}$/.test(digits)?digits:''
   }
+  const clipArea=s=>{
+    const text=String(s||'').replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').trim()
+    if(!text)return ''
+    const cut=text.length>70?text.slice(0,70).trim():text
+    return cut.replace(/\D/g,'').length>7?cut.replace(/\d{6,}/g,' ').replace(/\s+/g,' ').trim():cut
+  }
+  const clipGoods=s=>{
+    const text=String(s||'').replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').trim()
+    if(!text)return ''
+    const cut=text.length>200?text.slice(0,200).trim():text
+    return cut.replace(/\D/g,'').length>7?cut.replace(/\d{8,}/g,' ').replace(/\s+/g,' ').trim():cut
+  }
+  function parseInbound(raw){
+    const text=String(raw||'').normalize('NFC').replace(/\r/g,'')
+    if(!text.trim())return {error:'Dán tin khách từ Fanpage hoặc Zalo.'}
+    const phones=[]
+    const phoneRe=/(?:\+?84|0)(?:\d[\d .()-]*){7,14}/g
+    const withoutPhones=text.replace(phoneRe,match=>{
+      const p=parsePhone(match)
+      if(p&&!phones.includes(p))phones.push(p)
+      return '\n'
+    })
+    const lines=withoutPhones.split(/\n+/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)
+    let from='',to='',contents=''
+    const rest=[]
+    for(const line of lines){
+      const take=/^(?:lấy|đón|đi lấy|đi đón)\s*[:\-–]?\s*(.+)$/i.exec(line)
+      const drop=/^(?:giao|trả|đi giao)\s*[:\-–]?\s*(.+)$/i.exec(line)
+      const buy=/^(?:mua|cần mua|hàng|nội dung)\s*[:\-–]?\s*(.+)$/i.exec(line)
+      if(take&&!from)from=clipArea(take[1])
+      else if(drop&&!to)to=clipArea(drop[1])
+      else if(buy&&!contents)contents=clipGoods(buy[1])
+      else rest.push(line)
+    }
+    if(!from||!to){
+      const pair=/(?:lấy|đón)\s+(.+?)\s+(?:giao|trả)\s+(.+)/i.exec(withoutPhones.replace(/\n+/g,' '))
+      if(pair){
+        if(!from)from=clipArea(pair[1])
+        if(!to)to=clipArea(pair[2])
+      }
+    }
+    if(!contents)contents=clipGoods(rest.filter(s=>!/^(fanpage|facebook|zalo|messenger)\b/i.test(s)).join(' '))
+    return {from,to,contents,senderPhone:phones[0]||'',receiverPhone:phones[1]||phones[0]||''}
+  }
   const storage=(login,secret)=>{
     try{
       if(secret){localStorage.setItem(key,JSON.stringify({login:login||'',secret}));sessionStorage.removeItem(key)}
@@ -768,6 +812,19 @@
     if(!$('offerDialog').showModal||!crypto.randomUUID)return notice('Hãy mở trang bằng Chrome hoặc Safari phiên bản mới.')
     offerEdit={action:'offerPost',teamVersion:data.team.version}
     compose()
+  }
+  $('offerParse').onclick=()=>{
+    const parsed=parseInbound($('offerPaste').value)
+    if(parsed.error)return offerWarning(parsed.error,'offerPaste')
+    if(parsed.from)$('offerFrom').value=parsed.from
+    if(parsed.to)$('offerTo').value=parsed.to
+    if(parsed.contents)$('offerContents').value=parsed.contents
+    if(parsed.senderPhone)$('offerSenderPhone').value=parsed.senderPhone
+    if(parsed.receiverPhone)$('offerReceiverPhone').value=parsed.receiverPhone
+    if(parsed.from&&parsed.to&&parsed.senderPhone){
+      $('offerError').hidden=true
+      notice('Đã điền từ tin. Hãy kiểm tra rồi xem lại đơn.',true)
+    }else offerWarning('Chưa đủ khu vực hoặc SĐT. Hãy sửa tay các ô còn trống.','offerFrom')
   }
   function onOfferClick(e){
     const b=e.target.closest('button[data-offer]')

@@ -20,6 +20,57 @@
     const digits=value.replace(/[ .()-]/g,'').replace(/^\+84/,'0').replace(/^84(?=\d{8,})/,'0')
     return /^\d{8,15}$/.test(digits)?digits:''
   }
+  const clipArea = s => {
+    const text=String(s||'').replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').trim()
+    if(!text)return ''
+    const cut=text.length>70?text.slice(0,70).trim():text
+    return cut.replace(/\D/g,'').length>7?cut.replace(/\d{6,}/g,' ').replace(/\s+/g,' ').trim():cut
+  }
+  const clipGoods = s => {
+    const text=String(s||'').replace(/https?:\/\/\S+/gi,' ').replace(/\s+/g,' ').trim()
+    if(!text)return ''
+    const cut=text.length>200?text.slice(0,200).trim():text
+    return cut.replace(/\D/g,'').length>7?cut.replace(/\d{8,}/g,' ').replace(/\s+/g,' ').trim():cut
+  }
+  function parseInbound(raw){
+    const text=String(raw||'').normalize('NFC').replace(/\r/g,'')
+    if(!text.trim())return {error:'Dán tin khách từ Fanpage hoặc Zalo.'}
+    const phones=[]
+    const phoneRe=/(?:\+?84|0)(?:\d[\d .()-]*){7,14}/g
+    const withoutPhones=text.replace(phoneRe,match=>{
+      const p=parsePhone(match)
+      if(p&&!phones.includes(p))phones.push(p)
+      return '\n'
+    })
+    const lines=withoutPhones.split(/\n+/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)
+    let from='',to='',contents=''
+    const rest=[]
+    for(const line of lines){
+      const take=/^(?:lấy|đón|đi lấy|đi đón)\s*[:\-–]?\s*(.+)$/i.exec(line)
+      const drop=/^(?:giao|trả|đi giao)\s*[:\-–]?\s*(.+)$/i.exec(line)
+      const buy=/^(?:mua|cần mua|hàng|nội dung)\s*[:\-–]?\s*(.+)$/i.exec(line)
+      if(take&&!from)from=clipArea(take[1])
+      else if(drop&&!to)to=clipArea(drop[1])
+      else if(buy&&!contents)contents=clipGoods(buy[1])
+      else rest.push(line)
+    }
+    if(!from||!to){
+      const pair=/(?:lấy|đón)\s+(.+?)\s+(?:giao|trả)\s+(.+)/i.exec(withoutPhones.replace(/\n+/g,' '))
+      if(pair){
+        if(!from)from=clipArea(pair[1])
+        if(!to)to=clipArea(pair[2])
+      }
+    }
+    if(!contents){
+      contents=clipGoods(rest.filter(s=>!/^(fanpage|facebook|zalo|messenger)\b/i.test(s)).join(' '))
+    }
+    return {
+      from,to,contents,
+      senderPhone:phones[0]||'',
+      receiverPhone:phones[1]||phones[0]||'',
+      channel:/zalo/i.test(text)?'Zalo':/(face|fanpage|messenger)/i.test(text)?'Fanpage':''
+    }
+  }
   const labelRate = o => o.rate==null?'Chốt sau':vnd(o.rate)+(o.rateMode==='percent' && Number.isInteger(o.rateBps)?' ('+percent(o.rateBps)+'%)':'')
   const parseMoney = s => {
     if(!s)return null
@@ -113,7 +164,7 @@
         <div class="of-guide">
           <div class="of-ready"><b>${n}</b><span>shipper rảnh</span></div>
           <div class="grow">${n?'Có thể chọn một shipper rảnh để giao thẳng, hoặc để ai nhận trước trên trang chấm công sẽ giữ đơn.':'Cần có ít nhất một shipper vào ca và báo rảnh để tạo đơn.'}
-            ${n?'<p class="small">Để nhận thông báo khi khóa màn hình, shipper cần bật thông báo trên trang chấm công và dùng thiết bị, trình duyệt có hỗ trợ. Muốn báo qua Zalo, bạn tự sao chép tin rồi dán vào nhóm.</p>':tab('board','Mở Điều phối')}</div>
+            ${n?'<p class="small">Dán tin Fanpage/Zalo vào form tạo đơn để điền SĐT và khu vực. Tự nhận tin từ app Meta/Zalo OA chưa bật — cần khóa riêng, hỏi trước khi mở. Shipper bật báo nền trên trang chấm công để nhận đơn mới khi khóa màn hình.</p>':tab('board','Mở Điều phối')}</div>
         </div>
         ${data.offers.length?`<div class="fl-filters">
           <label class="fl-search">${icon('search',16)}<input id="offer-search" type="search" aria-label="Tìm đơn ngoài" placeholder="Mã, khu vực, nội dung, SĐT, shipper" maxlength="80" autocomplete="off"></label>
@@ -231,6 +282,12 @@
           </div>
         </div>
         </div>
+        <details class="of-paste"${editing?'':' open'}>
+          <summary>Dán tin Fanpage / Zalo</summary>
+          <p class="small">Sao chép tin khách rồi dán. Ứng dụng điền SĐT, khu vực và hàng cần mua. Bạn kiểm tra rồi mới tạo đơn. Chưa kết nối Fanpage hay Zalo OA tự kéo tin — việc đó cần app secret, hỏi trước vì Meta/Zalo có thể tính phí xét duyệt.</p>
+          <textarea id="offer-paste" rows="4" maxlength="2000" placeholder="Ví dụ, Zalo: lấy chợ Giồng Riềng giao bến xe. Gửi 0912 345 678 nhận 0987 654 321. Mua 2kg gạo."></textarea>
+          <button type="button" class="btn sm" id="offer-parse">Điền vào đơn</button>
+        </details>
         <div class="of-entry">
           <div class="fields">
             ${field('Khu vực lấy hàng',input('from',draft.from,'Ví dụ, chợ Giồng Riềng'))}
@@ -294,8 +351,9 @@
         review.disabled=!n||(pick.value&&!assigned)
         wait.hidden=!!assigned
         info.classList.toggle('of-warn',!n)
-        info.textContent=assigned ? 'Giao thẳng cho '+assigned.name+'. Đơn hiện ngay trên trang chấm công của người đó.' :
-          n ? n+' shipper đang rảnh có thể nhận đơn.' :
+        const pushed=rows.filter(d=>d.pushOn).length
+        info.textContent=assigned ? 'Giao thẳng cho '+assigned.name+'. Đơn hiện ngay trên trang chấm công của người đó.'+(assigned.pushOn?' Máy người đó đã bật báo nền.':' Người này chưa bật báo nền.') :
+          n ? n+' shipper đang rảnh có thể nhận đơn.'+(pushed?' '+pushed+' đã bật báo nền.':' Chưa ai bật báo nền — nhắc Bật báo nền trên trang chấm công.') :
           select.value&&!scope() ? 'Nhóm cũ đã ngừng hoạt động. Hãy chọn lại nơi phát.' :
           'Chưa có shipper rảnh. Hãy chọn nhóm khác hoặc làm mới danh sách.'
       }
@@ -341,6 +399,17 @@
       choose(mode)
       select.onchange=pick.onchange=check
       check()
+      $('#offer-parse').onclick=()=>{
+        const parsed=parseInbound($('#offer-paste').value)
+        if(parsed.error)return notify(parsed.error)
+        const put=(id,value)=>{if(value)$('#offer-'+id).value=value}
+        put('from',parsed.from)
+        put('to',parsed.to)
+        put('contents',parsed.contents)
+        put('sender-phone',parsed.senderPhone)
+        put('receiver-phone',parsed.receiverPhone)
+        notify(parsed.from&&parsed.to&&parsed.senderPhone?'Đã điền từ tin '+((parsed.channel||'kênh'))+'. Hãy kiểm tra rồi xem lại đơn.':'Chưa đủ khu vực hoặc SĐT. Hãy sửa tay các ô còn trống.')
+      }
       review.onclick=()=>{
         const warn=(name,msg)=>{$('#offer-'+name).focus();notify(msg)}
         const values={}
@@ -392,7 +461,7 @@
           ${route(body)}${cost(body)}
           ${body.details?line('<b>Ghi chú riêng</b><p>'+esc(body.details)+'</p>','lock-keyhole'):''}
         </div>
-        <p>${assigned?'Xác nhận để giao đơn cho '+esc(assigned.name)+'.':'Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.'}</p>`,
+        <p>${assigned?'Xác nhận để giao đơn cho '+esc(assigned.name)+'.':'Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.'} Máy chủ gửi thông báo đẩy cho shipper đã bật báo nền.</p>`,
         body,'Tạo đơn',assigned?'Đã giao đơn cho '+assigned.name+'. Đơn đang hiện trên trang chấm công.':'Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor({...body,km:$('#offer-km')?.value||draft.km}))
       }
     }
