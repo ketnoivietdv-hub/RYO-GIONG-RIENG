@@ -409,7 +409,7 @@
         ${paid!=null?`<small>Nhận ${stamp(paid)}</small>`:p.paidAt!=null?`<small>Báo nộp ${stamp(p.paidAt)}</small>`:p.rejectedAt!=null?`<small>Trả lại ${stamp(p.rejectedAt)}</small>`:''}</div>
       <div class="sr-flag">${pill(receiptStages[state],status)}</div>
       <div class="wrap gap6 sr-actions">
-        ${state==='paid'?'':missing?tab(target,missingText):rc('settle','Xác nhận thu','btn sm primary','check')}
+        ${state==='paid'?'':missing?tab(target,missingText):state==='pending'?rc('settle','Xác nhận thu','btn sm primary','check'):''}
         ${state==='pending'?rc('reject','Chưa nhận','btn sm'):''}
       </div>
     </article>`
@@ -431,7 +431,8 @@
       const list=shown.filter(r=>r.type===type)
       if(!list.length)return ''
       const value=type==='cod'?due.cod:due.fee
-      return `<div class="rc-block"><header class="between"><strong>${label}</strong><b>${paid?'Đã nhận':'Phải nộp'} ${money(value)}</b></header>${list.map(receiptItem).join('')}</div>`
+      const head=view.stage==='missing'?'Thiếu số':paid?'Đã nhận '+money(value):'Phải nộp '+money(value)
+      return `<div class="rc-block"><header class="between"><strong>${label}</strong><b>${head}</b></header>${list.map(receiptItem).join('')}</div>`
     }).join('')
     return `<section class="card sr-section" data-driver="${esc(d.id)}">
       <header class="between wrap"><h3>${driverName(d)}</h3>
@@ -509,11 +510,12 @@
       const nPend=selected.filter(r=>r.state==='pending').length
       const nMiss=scoped.filter(r=>r.state==='missing').length
       const dueLabel=paidOnly?'đã nhận':'cần thu'
-      if(metrics)metrics.innerHTML=`<div class="sr-metric"><small>COD ${dueLabel}</small><b>${money(sum('cod'))}</b></div>
+      if(metrics)metrics.innerHTML=view.stage==='missing'
+        ? `${groups.size?`<div class="sr-metric"><small>Shipper</small><b>${groups.size}</b></div>`:''}<div class="sr-metric"><small>Thiếu số liệu</small><b>${selected.length}</b></div>`
+        : `<div class="sr-metric"><small>COD ${dueLabel}</small><b>${money(sum('cod'))}</b></div>
         <div class="sr-metric"><small>Phí ${dueLabel}</small><b>${money(sum('outside'))}</b></div>
         ${groups.size?`<div class="sr-metric"><small>Shipper</small><b>${groups.size}</b></div>`:''}
-        ${nPend?`<div class="sr-metric"><small>Chờ xác nhận</small><b>${nPend}</b></div>`:''}
-        ${view.stage==='missing'?`<div class="sr-metric"><small>Thiếu số liệu</small><b>${selected.length}</b></div>`:''}`
+        ${nPend?`<div class="sr-metric"><small>Chờ xác nhận</small><b>${nPend}</b></div>`:''}`
       if(!selected.length){
         const missHint=view.stage==='open'&&nMiss
         list.innerHTML=`<div class="card empty">${icon('circle-check',28)}<h3>${!rows.length?'Chưa có khoản cần đối soát':missHint?'Không có khoản cần thu':'Không có khoản phù hợp'}</h3>
