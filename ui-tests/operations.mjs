@@ -207,6 +207,9 @@ async function test(){
 
   await fleet('refresh')
   await tab('receipts')
+  assert(a.$('[data-receipt=chot]'))
+  assert(a.text('#rc-list').includes('Phải nộp COD')&&a.text('#rc-list').includes('Phải nộp phí'))
+  assert(!a.text('#rc-metrics').includes('Thiếu số liệu'))
   await a.click('[data-receipt=pending]')
   const cod='[data-receipt-kind=cod]',outside='[data-receipt-kind=outside]'
   assert.equal(a.$(cod).dataset.receiptState,'pending')

@@ -56,6 +56,12 @@
 .rc-amt{text-align:right}
 .rc-amt strong{font-size:1.02rem}
 .rc-amt small{margin:0;display:block}
+.rc-due{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px var(--sr-gap) 8px}
+.rc-due>div{padding:12px 14px;background:#f6f8fb;border:1px solid #edf1f6;border-radius:12px}
+.rc-due small{display:block;margin:0 0 4px;font-size:.78rem;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#5a6879}
+.rc-due b{display:block;font-size:clamp(1.05rem,1.6vw,1.28rem);letter-spacing:-.03em}
+.rc-due .rc-due-total b{color:#006d57}
+.rc-miss{margin:0;padding:0 var(--sr-gap) 10px;color:#8a430a}
 .rc-block+.rc-block{border-top:1px solid var(--sr-rule)}
 .rc-block>header{padding:12px var(--sr-gap) 4px;background:#fff}
 .rc-block>header strong{font-size:.82rem;letter-spacing:.03em;text-transform:uppercase;color:#5a6879}
@@ -118,6 +124,7 @@
  .sr-metric .badge-icon{height:31px;width:31px;border-radius:10px}
  .sr-metric .badge-icon svg{width:17px}
  .sr-board :is(.small,small){font-size:.8125rem}
+ .rc-due{grid-template-columns:1fr;padding-inline:var(--sr-gap)}
  .sr-section .rc-subtotals{width:100%;font-size:.825rem;justify-content:space-between}
  .rc-subtotals b{display:block;margin-left:0;font-size:.94rem}
  .sr-section .rc-entry{align-items:flex-start}
