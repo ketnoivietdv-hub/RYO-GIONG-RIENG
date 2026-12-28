@@ -9,6 +9,15 @@
 .fl-tabs .fl-tab[data-id=offers].selected{background:#005c4d}
 .fl-toolbar .fl-top-actions{justify-content:flex-end;flex:1}
 .ops-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.23fr);gap:14px}
+.op-day{gap:16px}
+.op-day-counts,.op-day-money{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.op-day-money{grid-template-columns:repeat(2,minmax(0,1fr))}
+.op-day-tile{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px 18px}
+.op-day-tile:hover{border-color:#8bceb9}
+.op-day-tile strong{font-size:clamp(1.35rem,2.2vw,1.85rem);letter-spacing:-.6px;line-height:1.2}
+.op-day-total{margin:4px 0 0;font-size:clamp(1.4rem,2.4vw,1.95rem);font-weight:700;letter-spacing:-.7px}
+.op-day-split{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.94rem;color:#546579}
+.op-day-split span{font-variant-numeric:tabular-nums}
 .ops-stat{display:flex;gap:14px;align-items:center;padding:17px;min-width:0;text-align:left}
 .ops-stat:hover{border-color:#8bceb9}
 .ops-stat strong{display:block;margin:3px 0;font-size:clamp(1.15rem,2.1vw,1.68rem);font-weight:700;letter-spacing:-.8px;line-height:1.35;overflow-wrap:anywhere}
@@ -37,7 +46,7 @@
  .ops-stat{align-items:flex-start;gap:8px;flex-direction:column;padding:14px}
 }
 @container operation (max-width:735px){
- .ops-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .ops-stats,.op-day-counts,.op-day-money{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .ops-stat{flex-direction:row}
  .fl-toolbar .fl-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
  .fl-tabs .fl-tab{gap:5px}
@@ -50,7 +59,8 @@
  .fl-toolbar .fl-tabs{gap:3px;padding:5px}
  .fl-tabs .fl-tab{font-size:.875rem;padding:7px 2px;min-height:43px}
  .fl-tab svg,.ops-stat .badge-icon{display:none}
- .ops-stat{padding:12px;overflow-wrap:anywhere}
+ .ops-stat,.op-day-tile{padding:12px;overflow-wrap:anywhere}
+ .op-day-counts,.op-day-money{grid-template-columns:1fr}
  .ops-stat strong{font-size:1.2rem}
  .ops-stat small{font-size:.81rem}
  .ops-focus{padding:12px;font-size:.875rem}

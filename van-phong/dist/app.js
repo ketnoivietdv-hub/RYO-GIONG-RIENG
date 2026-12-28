@@ -382,6 +382,7 @@ function settings(){
 function help(){
  const sections=[
  ['Báo đơn mới','Shipper đăng nhập, mở Báo đơn mới, chọn Bật chuông để nghe khi trang mở. Để nhận thông báo khi khóa màn hình, chọn Bật báo nền, cho phép thông báo rồi bấm Gửi thử. Dùng Chrome trên Android hoặc thêm trang vào Màn hình chính từ Safari trên iPhone từ iOS 16.4. Thông báo có thể đến trễ, luôn mở trang để kiểm tra trước khi đi giao.'],
+ ['Tổng quan điều hành','Trong Điều hành, mở Tổng quan để xem hôm nay: đơn app Ryo, đơn văn phòng giao ngoài, đơn shipper tự đi, tiền đã thu (COD và phí) và số còn phải thu.','glance','Xem tổng quan hôm nay'],
  ['Đối soát hai bên','Shipper chỉ báo đã nộp sau khi giao tiền. Mở Đối soát để kiểm tra khoản đang chờ. Xác nhận khi đã nhận đủ, hoặc trả về để hai bên kiểm tra. Hệ thống không chuyển tiền.','receipts','Xem đối soát'],
  ['Ca làm việc','Tạo ca trống theo khung giờ, đặt tên ca (Ca sáng, Ca tối), rồi gắn shipper khi cần, hoặc duyệt ca do shipper đăng ký. Lịch dự kiến tách riêng với giờ thực tế vào và kết thúc ca.','shifts','Xem ca'],
  ['Sổ thu chi','Nhập từng khoản thực thu, thực chi. COD là tiền thu hộ. Phần phân tích đơn và dự tính công được tính riêng để tránh cộng trùng.','cashbook','Thu chi và tổng kết'],
@@ -616,7 +617,7 @@ function render(){
  const convo=$('.conversation');if(convo)convo.scrollTop=convo.scrollHeight
 }
 function go(k,update=true){
- const sub=['commission','outside','teams','offers','receipts','shifts','cashbook','history','orders','payroll'].includes(k)
+ const sub=['commission','outside','teams','offers','receipts','shifts','cashbook','history','orders','payroll','glance'].includes(k)
  if(!sub&&!Object.hasOwn(pages,k))k='home'
  if(update&&location.hash!=='#'+k)history.pushState(null,'','#'+k)
  if(sub)k='fleet'
