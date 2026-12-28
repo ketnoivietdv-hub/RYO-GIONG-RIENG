@@ -414,22 +414,49 @@
       </div>
     </article>`
   }
+  function owedOf(d){
+    const all=receiptRows(d)
+    const numbered=all.filter(r=>r.state==='due'||r.state==='pending')
+    return {cod:totalOf(numbered,'cod'),fee:totalOf(numbered,'outside'),miss:all.filter(r=>r.state==='missing').length}
+  }
   function receiptGroup(group,view){
     const d=group.d,rows=group.rows,shown=rows.slice(0,view.perPerson)
+    const owed=owedOf(d)
+    const paid=view.stage==='paid'
+    const canChot=view.stage==='open'&&owed.cod+owed.fee>0
+    const due=paid
+      ? {cod:rows.filter(r=>r.type==='cod').reduce((n,r)=>n+(r.amount??0),0),fee:rows.filter(r=>r.type==='outside').reduce((n,r)=>n+(r.amount??0),0)}
+      : {cod:owed.cod,fee:owed.fee}
     const blocks=[['cod','COD'],['outside','Phí']].map(([type,label])=>{
       const list=shown.filter(r=>r.type===type)
       if(!list.length)return ''
-      const paid=view.stage==='paid'
-      const value=paid?list.reduce((n,r)=>n+(r.amount??0),0):totalOf(rows,type)
-      return `<div class="rc-block"><header class="between"><strong>${label}</strong><b>${paid?'Đã nhận':'Còn thu'} ${money(value)}</b></header>${list.map(receiptItem).join('')}</div>`
+      const value=type==='cod'?due.cod:due.fee
+      return `<div class="rc-block"><header class="between"><strong>${label}</strong><b>${paid?'Đã nhận':'Phải nộp'} ${money(value)}</b></header>${list.map(receiptItem).join('')}</div>`
     }).join('')
-    return `<section class="card sr-section">
-      <header class="between wrap"><h3>${driverName(d)}</h3><small>${rows.length} khoản</small></header>
+    return `<section class="card sr-section" data-driver="${esc(d.id)}">
+      <header class="between wrap"><h3>${driverName(d)}</h3>
+        ${canChot?rc('chot','Chốt '+money(owed.cod+owed.fee),'btn primary','check'):`<small>${rows.length} khoản</small>`}</header>
+      ${view.stage==='missing'?'':`<div class="rc-due">
+        <div><small>Phải nộp COD</small><b>${money(due.cod)}</b></div>
+        <div><small>Phải nộp phí</small><b>${money(due.fee)}</b></div>
+        <div class="rc-due-total"><small>${paid?'Đã nhận':'Tổng nộp'}</small><b>${money(due.cod+due.fee)}</b></div>
+      </div>`}
+      ${view.stage==='open'&&owed.miss?`<p class="small rc-miss">${owed.miss} khoản thiếu số liệu, không gộp vào số trên.</p>`:''}
       ${blocks}
       ${rows.length>view.perPerson?rc('expand','Xem thêm các khoản · Còn '+(rows.length-view.perPerson),'link sr-expand','chevron-down'):''}
     </section>`
   }
 
+  function receiptChot(root,write,d,cod,fee){
+    const total=cod+fee
+    confirmation(root,'rc-confirm',write,'Chốt thu với '+d.name+'?',
+      `<div class="sr-check"><div class="between"><span>COD phải nộp</span><b>${money(cod)}</b></div>
+      <div class="between"><span>Phí phải nộp</span><b>${money(fee)}</b></div>
+      <div class="between"><span>Tổng</span><b>${money(total)}</b></div>
+      <p class="small">Khoản thiếu số liệu không chốt. Chỉ ghi sổ, không chuyển tiền.</p></div>`,
+      {action:'collectDue',id:d.id,version:d.version,expectedCod:cod,expectedFee:fee},
+      'Chốt '+money(total),'Đã chốt '+money(total)+' của '+d.name+'.')
+  }
   function receiptConfirm(root,write,row,reject){
     const {d,p,type,at,amount}=row
     const action=reject?'rejectPayment':type==='cod'?'settle':'outsideCollect'
@@ -486,7 +513,7 @@
         <div class="sr-metric"><small>Phí ${dueLabel}</small><b>${money(sum('outside'))}</b></div>
         ${groups.size?`<div class="sr-metric"><small>Shipper</small><b>${groups.size}</b></div>`:''}
         ${nPend?`<div class="sr-metric"><small>Chờ xác nhận</small><b>${nPend}</b></div>`:''}
-        ${view.stage==='open'&&nMiss||view.stage==='missing'?`<div class="sr-metric"><small>Thiếu số liệu</small><b>${view.stage==='missing'?selected.length:nMiss}</b></div>`:''}`
+        ${view.stage==='missing'?`<div class="sr-metric"><small>Thiếu số liệu</small><b>${selected.length}</b></div>`:''}`
       if(!selected.length){
         const missHint=view.stage==='open'&&nMiss
         list.innerHTML=`<div class="card empty">${icon('circle-check',28)}<h3>${!rows.length?'Chưa có khoản cần đối soát':missHint?'Không có khoản cần thu':'Không có khoản phù hợp'}</h3>
@@ -522,6 +549,13 @@
       if(cmd==='csv')return csv('Cong-no-shipper-'+today,[['Shipper','Loại khoản','Mã đơn','Mã chuyến ngoài','Số đơn','Hoàn tất','Bên thu','COD','Phí ngoài','COD còn thu','Phí ngoài còn thu','Trạng thái','Báo nộp lúc','Trả lại yêu cầu lúc','Đã nhận lúc'],
         ...selected.map(r=>[r.d.name,types[r.type],r.ref,r.type==='outside'?r.p.id:'',r.type==='outside'?r.p.count:1,stamp(r.at),collecting(r),r.type==='cod'?r.amount:'',r.type==='outside'?r.amount:'',
           r.type==='cod'?(r.paid==null?r.amount:0):'',r.type==='outside'?(r.paid==null?r.amount:0):'',receiptStages[r.state],stamp(r.p.paidAt),stamp(r.p.rejectedAt),stamp(r.paid)])])
+      if(cmd==='chot'){
+        const d=drivers.find(x=>x.id===b.closest('[data-driver]')?.dataset.driver)
+        if(!d)return notify('Hãy làm mới công nợ và kiểm tra lại.')
+        const owed=owedOf(d)
+        if(!owed.cod&&!owed.fee)return notify('Không còn khoản có số để chốt.')
+        return receiptChot(root,write,d,owed.cod,owed.fee)
+      }
       if(cmd!=='settle'&&cmd!=='reject')return
       const row=rows[Number(b.closest('[data-receipt-id]')?.dataset.receiptId)]
       if(!row||row.paid!=null||row.missing||(cmd==='reject'&&row.state!=='pending'))return notify('Hãy làm mới công nợ và kiểm tra lại.')

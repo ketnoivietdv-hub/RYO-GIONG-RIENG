@@ -344,6 +344,30 @@ test('batch rate is all or nothing, applies only to specified unpriced positive 
   assert.equal(race.find(r=>r.status==='rejected').reason.status,409)
 })
 
+test('collectDue chốt numbered COD and phí together, skips missing, one version bump',async()=>{
+  const {b,d,code}=await onDuty()
+  let cur=(await admin(b,d,'assign',info)).drivers[0]
+  cur=(await admin(b,cur,'done',{ref:info.ref})).drivers[0]
+  cur=(await admin(b,cur,'status',{status:'outside'})).drivers[0]
+  cur=(await admin(b,cur,'status',{status:'free',count:2})).drivers[0]
+  const trip=cur.outside[0].id
+  await lost(self(b,code,cur,'collectDue',{expectedCod:info.cod,expectedFee:4000}),403)
+  await lost(admin(b,cur,'collectDue',{expectedCod:info.cod,expectedFee:4000}),409)
+  cur=(await admin(b,cur,'outsideRate',{trip,rate:2000,count:2})).drivers[0]
+  await lost(admin(b,cur,'collectDue',{expectedCod:info.cod,expectedFee:0}),409)
+  await lost(admin(b,cur,'collectDue',{expectedCod:0,expectedFee:4000}),409)
+  const before=cur.version
+  const done=(await admin(b,cur,'collectDue',{expectedCod:info.cod,expectedFee:4000},instant+400)).drivers[0]
+  assert.equal(done.version,before+1)
+  assert.equal(done.orders[0].settled,instant+400)
+  assert.equal(done.outside[0].collected,instant+400)
+  await lost(admin(b,done,'collectDue',{expectedCod:0,expectedFee:0}),409)
+  const audit=(await admin(b,null,'list')).audit
+  assert.equal(audit[0].action,'collectDue')
+  assert.equal(audit[0].amount,94000)
+  assert.equal(audit[0].count,2)
+})
+
 test('older snapshots with no outside array keep current outside start time without inventing trips',async()=>{
   const {b,d,code}=await onDuty()
   const start=(await self(b,code,d,'status',{status:'outside'},instant+4)).driver

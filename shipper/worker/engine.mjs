@@ -122,7 +122,7 @@ function money(value) {
 }
 
 const STATES = new Set(['off', 'free', 'ryo', 'outside', 'break'])
-const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'purge', 'rotate', 'assign', 'cancel', 'edit', 'erase', 'settle', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect', 'outsideDrop'])
+const ADMIN_ACTIONS = new Set(['list', 'add', 'disable', 'enable', 'purge', 'rotate', 'assign', 'cancel', 'edit', 'erase', 'settle', 'collectDue', 'status', 'done', 'outsideRate', 'outsideAll', 'outsideCollect', 'outsideDrop'])
 const COMMISSION_ACTIONS = new Set(['managerSave', 'pricingSave', 'shareAssign', 'shareSettle'])
 const PRICE_ACTIONS = new Set(['outsideRate', 'outsideAll', 'outsideCollect'])
 const DRIVER_ACTIONS = new Set(['me', 'status', 'done'])
@@ -483,6 +483,19 @@ function changeOutside(driver, body, now, rates=DEFAULT_OUTSIDE_RATES) {
   }
 }
 
+function collectDue(driver, body, now) {
+  const orders = driver.orders.filter(o => o.state === 'done' && o.settled == null && o.cod > 0 && o.fee != null)
+  const trips = driver.outside.filter(t => t.collected == null && t.count > 0 && Number.isSafeInteger(t.rate) && t.rate > 0)
+  const cod = orders.reduce((n, o) => n + o.cod, 0)
+  const fees = trips.reduce((n, t) => n + t.rate * t.count, 0)
+  if (!orders.length && !trips.length) fail(409, 'Không còn khoản có số để chốt với shipper này.')
+  if (cod !== money(body.expectedCod) || fees !== money(body.expectedFee))
+    fail(409, 'Số tiền đã thay đổi. Hãy tải lại rồi chốt lại.')
+  for (const o of orders) o.settled = now
+  for (const t of trips) t.collected = now
+  return {cod, fees, count: orders.length + trips.length}
+}
+
 function changeStatus(drivers, driver, body, now, by, managers, rates=DEFAULT_OUTSIDE_RATES) {
   if(driver.offerRef)fail(409,'Hãy hoàn tất hoặc hủy đơn đang giao ở mục Tạo đơn.')
   const next = body.action === 'assign' ? 'ryo' : body.status
@@ -558,7 +571,7 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
   }
   if (!driver) fail(404, 'Không tìm thấy tài xế.')
   if (body.version !== driver.version) conflict()
-  if (!driver.enabled && !['enable', 'edit', 'erase', 'settle', 'outsideRate', 'outsideAll', 'outsideCollect', 'outsideDrop'].includes(body.action))
+  if (!driver.enabled && !['enable', 'edit', 'erase', 'settle', 'collectDue', 'outsideRate', 'outsideAll', 'outsideCollect', 'outsideDrop'].includes(body.action))
     fail(409, 'Tài xế đã bị tạm khóa. Hãy mở lại tài khoản trước.')
   driver.version++
   switch (body.action) {
@@ -586,6 +599,9 @@ async function mutate(drivers, driver, body, now, by, managers, rates=DEFAULT_OU
     case 'outsideAll':
     case 'outsideCollect':
       changeOutside(driver, body, now, rates)
+      break
+    case 'collectDue':
+      collectDue(driver, body, now)
       break
     case 'done':
     case 'cancel':
@@ -1442,6 +1458,13 @@ function auditOperation(ledger,body,now,by,driver,team,details={}) {
     entry.count=rows.reduce((n,t)=>n+t.count,0)
     if (rows.every(t=>t.rate!=null)) entry.amount=rows.reduce((n,t)=>n+t.rate*t.count,0)
     if(action==='outsideCollect')entry.paymentKind='outside'
+  } else if (driver && action==='collectDue') {
+    const orders=driver.orders.filter(o=>o.settled===now)
+    const trips=driver.outside.filter(t=>t.collected===now)
+    entry.count=orders.length+trips.length
+    entry.amount=orders.reduce((n,o)=>n+(o.cod||0),0)+trips.reduce((n,t)=>n+t.rate*t.count,0)
+    if(orders.length&&!trips.length)entry.paymentKind='cod'
+    else if(trips.length&&!orders.length)entry.paymentKind='outside'
   } else if (driver && action==='outsideDrop') {
     if(details.trip)entry.trip=details.trip
     if(details.ref)entry.ref=details.ref
@@ -1527,12 +1550,12 @@ export async function dispatch(body, admin, bucket, now = Date.now()) {
       changeCommission(ledger, body, now)
       ledger.commissionVersion++
     } else {
-      if (PRICE_ACTIONS.has(body.action) && body.commissionVersion !== undefined &&
+      if ((PRICE_ACTIONS.has(body.action) || body.action==='collectDue') && body.commissionVersion !== undefined &&
           body.commissionVersion !== commissionVersion) conflict()
       issued = await mutate(drivers, driver, body, now, isAdmin ? 'admin' : 'driver', managers, officeRates(ledger), ledger.teams)
-      if (PRICE_ACTIONS.has(body.action)){
+      if (PRICE_ACTIONS.has(body.action) || (body.action==='collectDue' && driver.outside.some(t=>t.collected===now))){
         ledger.commissionVersion++
-        if(body.action!=='outsideCollect'){
+        if(body.action!=='outsideCollect' && body.action!=='collectDue'){
           const ids=new Set(body.action==='outsideRate'?[body.trip]:body.trips)
           const refs=new Map(driver.outside.filter(t=>t.offerRef&&ids.has(t.id)).map(t=>[t.offerRef,t]))
           for(const o of ledger.offers)if(refs.has(o.ref)&&o.driverId===driver.id)

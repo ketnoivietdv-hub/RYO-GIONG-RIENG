@@ -318,7 +318,7 @@
     }
     function auditPanel(events) {
       if(!events.length)return ''
-      const titles={offerPost:'Tạo đơn',offerEdit:'Sửa đơn ngoài',offerDelete:'Xóa đơn ngoài',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn',erase:'Xóa đơn Ryo',add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở khóa shipper',remove:'Xóa shipper khỏi nhóm',outsideDrop:'Xóa chuyến ngoài',shiftOpen:'Tạo ca trống',shiftAssign:'Gắn shipper vào ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca'}
+      const titles={offerPost:'Tạo đơn',offerEdit:'Sửa đơn ngoài',offerDelete:'Xóa đơn ngoài',offerWithdraw:'Thu hồi đơn ngoài',offerFinish:'Giao xong đơn ngoài',offerCancel:'Hủy đơn ngoài',teamCreate:'Chủ cấp mã',teamSave:'Chủ sửa quyền',teamRevoke:'Chủ thu hồi',teamRotate:'Chủ cấp mã mới',status:'Đổi trạng thái',assign:'Giao đơn',done:'Hoàn tất đơn',cancel:'Hủy đơn',erase:'Xóa đơn Ryo',add:'Thêm shipper',disable:'Khóa shipper',enable:'Mở khóa shipper',remove:'Xóa shipper khỏi nhóm',outsideDrop:'Xóa chuyến ngoài',collectDue:'Chốt thu shipper',shiftOpen:'Tạo ca trống',shiftAssign:'Gắn shipper vào ca',shiftCreate:'Xếp ca',shiftApprove:'Duyệt ca',shiftReject:'Từ chối ca',shiftCancel:'Hủy ca'}
       const permissions={broadcast:'Tạo đơn ngoài',assign:'Giao đơn',status:'Đổi trạng thái',done:'Hoàn tất',cancel:'Hủy',shift:'Sắp ca',crew:'Shipper'}
       const lineFor=a=>{
         if(a.driverName){
