@@ -77,6 +77,9 @@
 .sr-board .sr-expand{display:flex;width:100%;border-top:1px solid var(--sr-rule);justify-content:center;min-height:48px}
 .sr-check{padding:15px 17px;background:#f4f8fa;border-radius:13px;line-height:1.6}
 .sr-check b{color:#006e59;font-size:1.15rem}
+.sh-suggest{display:grid;gap:8px;padding:10px 12px;background:#f7faf9;border:1px solid var(--sr-rule,#edf1f6);border-radius:12px}
+.sh-suggest small{color:#5a6879;font-weight:600}
+.sh-suggest .chip{min-height:38px}
 #sh-preview .notice{color:#15594b;background:#eaf8f4}
 #sh-editor .field>span{font-size:.875rem}
 #sh-editor .fields{grid-template-columns:repeat(2,minmax(0,1fr))}

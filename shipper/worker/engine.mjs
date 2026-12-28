@@ -157,7 +157,8 @@ function publicDriver(driver) {
   const { id, name, enabled, version, status, since, events, orders, outside } = driver
   return { id, name, enabled, version, status, since, events, orders, outside,
     ...(driver.username ? {username: driver.username} : {}),
-    ...(driver.offerRef?{offerRef:driver.offerRef}:{}) }
+    ...(driver.offerRef?{offerRef:driver.offerRef}:{}),
+    ...(driver.devices?.length?{pushOn:true}:{}) }
 }
 
 function completedToday(driver, now) {

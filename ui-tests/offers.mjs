@@ -128,6 +128,7 @@ async function run(){
   assert($('#offer-priority').checked)
   assert($('#offer-driver'))
   assert.equal($('#offer-driver').value,'')
+  assert.match($('#offer-eligible').textContent,/Chưa ai bật báo nền/)
   fill('#offer-paste','Zalo\nLấy chợ Giồng Riềng\nGiao bến xe\nGửi 0912 000 111 nhận 0987 000 222\nMua 2kg gạo, 1 lốc sữa')
   await click('#offer-parse')
   assert.equal($('#offer-from').value,'chợ Giồng Riềng')

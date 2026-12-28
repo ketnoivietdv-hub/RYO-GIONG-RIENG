@@ -351,8 +351,9 @@
         review.disabled=!n||(pick.value&&!assigned)
         wait.hidden=!!assigned
         info.classList.toggle('of-warn',!n)
-        info.textContent=assigned ? 'Giao thẳng cho '+assigned.name+'. Đơn hiện ngay trên trang chấm công của người đó.' :
-          n ? n+' shipper đang rảnh có thể nhận đơn.' :
+        const pushed=rows.filter(d=>d.pushOn).length
+        info.textContent=assigned ? 'Giao thẳng cho '+assigned.name+'. Đơn hiện ngay trên trang chấm công của người đó.'+(assigned.pushOn?' Máy người đó đã bật báo nền.':' Người này chưa bật báo nền.') :
+          n ? n+' shipper đang rảnh có thể nhận đơn.'+(pushed?' '+pushed+' đã bật báo nền.':' Chưa ai bật báo nền — nhắc Bật báo nền trên trang chấm công.') :
           select.value&&!scope() ? 'Nhóm cũ đã ngừng hoạt động. Hãy chọn lại nơi phát.' :
           'Chưa có shipper rảnh. Hãy chọn nhóm khác hoặc làm mới danh sách.'
       }
@@ -460,7 +461,7 @@
           ${route(body)}${cost(body)}
           ${body.details?line('<b>Ghi chú riêng</b><p>'+esc(body.details)+'</p>','lock-keyhole'):''}
         </div>
-        <p>${assigned?'Xác nhận để giao đơn cho '+esc(assigned.name)+'.':'Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.'}</p>`,
+        <p>${assigned?'Xác nhận để giao đơn cho '+esc(assigned.name)+'.':'Người nhận thành công đầu tiên trên trang chấm công sẽ giữ đơn.'} Máy chủ gửi thông báo đẩy cho shipper đã bật báo nền.</p>`,
         body,'Tạo đơn',assigned?'Đã giao đơn cho '+assigned.name+'. Đơn đang hiện trên trang chấm công.':'Đã tạo đơn và gửi tới shipper. Bạn có thể sao chép tin để gửi vào nhóm Zalo.',()=>editor({...body,km:$('#offer-km')?.value||draft.km}))
       }
     }

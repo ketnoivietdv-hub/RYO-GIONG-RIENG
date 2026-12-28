@@ -65,6 +65,7 @@
       <div class="row"><span class="initials">${esc(initials)}</span><div class="grow"><h3>${esc(d.name)}</h3>${stateTime}</div>${menu}</div>
       ${window.ryoCommission?.roster?.(d,rosterManagers)||''}
       <div class="wrap fl-state"><span class="pill fl-${st}"><i class="dot"></i>${states[st]}</span>
+      ${d.pushOn?'<span class="pill">Báo nền</span>':''}
       ${d.offerRef?'<b>'+esc(d.offerRef)+'</b>':live?'<b>'+esc(live.ref)+'</b>':st==='ryo'?'<small>Chưa ghi mã đơn</small>':''}</div>
       ${live?`<div class="small fl-values">Cước ${money(live.fee)} · COD ${money(live.cod)}</div>`:''}
       ${trips.length?`<div class="small fl-values">Hôm nay · ${outsideCount} đơn ngoài${outsideDebt?' · Còn thu '+money(outsideDebt):''}${missingRate?' · '+missingRate+' đơn chưa tính phí':''}${trips.some(t=>!t.count)?' · Có chuyến 0 đơn':''}</div>`:''}
