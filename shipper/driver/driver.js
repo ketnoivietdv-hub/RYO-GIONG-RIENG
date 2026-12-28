@@ -451,6 +451,7 @@
     pending=null;unsure=false
     const s=me.status, active=!!me.active?.ref, off=s==='off'
     $('board').hidden=false;$('logout').hidden=false;$('login').hidden=true;$('conflict').hidden=true
+    $('board').dataset.panel=panel
     $('driverName').textContent=me.name
     $('board').dataset.mode=s
     $('count').textContent=String(me.today)
@@ -474,14 +475,14 @@
     return arrived
   }
   function checkCount(){
-    const str=$('tripCount').value
+    const str=$('tripCount').value.trim()
     const n=Number(str)
     const valid=/^\d{1,2}$/.test(str)&&Number.isInteger(n)&&n>=0&&n<=30
     $('minus').disabled=valid&&n===0
     $('plus').disabled=valid&&n===30
     $('confirm').disabled=!valid
-    $('confirm').textContent=valid&&n===0?'Xác nhận hủy':'Xác nhận'
-    $('tripHint').textContent=!valid?'Nhập số nguyên từ 0 đến 30.':n===0?'Chuyến này sẽ được ghi nhận là đã hủy, không cộng đơn hoàn tất.':'Chọn từ 1 đến 30 đơn. Chỉ chọn 0 khi hủy chuyến.'
+    $('confirm').textContent=!valid?'Nhập số đơn':n===0?'Xác nhận hủy':'Ghi '+n+' đơn'
+    $('tripHint').textContent=!str?'Nhập số đơn vừa giao trong chuyến này (0 nếu hủy).':!valid?'Nhập số nguyên từ 0 đến 30.':n===0?'Chuyến này sẽ được ghi nhận là đã hủy, không cộng đơn hoàn tất.':'Ghi '+n+' đơn của chuyến vừa xong, không phải cả ngày.'
     $('tripHint').classList.toggle('warning-text',!valid||n===0)
     return valid?n:null
   }
@@ -494,15 +495,14 @@
     $('confirm').classList.remove('end')
     $('trip').hidden=!counting
     $('confirm').disabled=false
-    if(counting){$('tripCount').value='1';checkCount()}
     if(typeof $('review').showModal!=='function'){
       if(counting){
-        const raw=window.prompt(body+' Nhập số đơn hoàn tất từ 1 đến 30. Nhập 0 khi hủy chuyến.','1')
+        const raw=window.prompt(body+' Nhập số đơn vừa giao từ 0 đến 30. Để trống rồi hủy nếu chưa xong.','')
         if(raw===null)return
         $('tripCount').value=raw
         const count=checkCount()
         if(count===null){tell('Nhập số nguyên từ 0 đến 30.');return}
-        if(window.confirm(count?'Xác nhận đã giao '+count+' đơn ngoài?':'Xác nhận ghi nhận chuyến đã hủy?'))callback(count)
+        if(window.confirm(count?'Xác nhận ghi '+count+' đơn chuyến này?':'Xác nhận ghi nhận chuyến đã hủy?'))callback(count)
         return
       }
       if(window.confirm(title+'\n\n'+body))callback()
@@ -510,6 +510,7 @@
     }
     $('reviewTitle').textContent=title;$('reviewBody').textContent=body
     $('confirm').textContent=yes;ask=callback
+    if(counting){$('tripCount').value='';checkCount()}
     $('review').showModal()
   }
   function acceptLatest(){
@@ -593,7 +594,11 @@
       const arrived=display(result)
       refreshBook=panel!=='work'&&!forBook&&(!book||book.driverVersion!==me.version||result.now-bookTime>=30000)
       if(forBook&&work)reconcile=true
-      if(work)tell(({
+      if(work){
+        const n=extra.count
+        tell(action==='status'&&Number.isInteger(n)
+          ?(n?'Đã ghi '+n+' đơn chuyến này. Hôm nay tổng '+(d.outsideToday??0)+' đơn ngoài.':'Đã ghi nhận hủy chuyến. Không cộng đơn.')
+          :({
         reportPaid:'Đã báo nộp tiền. Vui lòng chờ văn phòng xác nhận.',
         shiftRequest:'Đã đăng ký ca. Vui lòng chờ văn phòng duyệt.',
         shiftCancel:'Đã rút đăng ký ca.',
@@ -602,6 +607,7 @@
         offerFinish:'Đã ghi nhận 1 đơn ngoài. Bạn đã trở lại trạng thái rảnh.',
         offerCancel:'Đã hủy đơn. Không tính phí cho chuyến này.'
       })[action]||'Đã cập nhật trạng thái.',true)
+      }
       else if(afterConflict||closedReview)tell(afterConflict||closedReview)
       else if(arrived&&!signing&&!document.hidden&&!$('review').open){
         tell('Có '+arrived+' đơn ngoài mới. Chỉ thao tác khi đã dừng xe.',true)
@@ -624,7 +630,12 @@
     if(!me||pending||unsure||request||me.active?.ref||currentOffer)return
     if(me.status==='off' && status!=='free'||status==='ryo'&&me.status!=='free')return
     const payload={id:me.id,version:me.version,status,...(ref?{ref}:{})}
-    if(me.status==='outside')return confirmChange('Kết thúc chuyến ngoài?','Sau khi xác nhận, trạng thái của bạn sẽ là “'+labels[status]+'”. Chỉ tính đơn trong chuyến vừa xong.','Xác nhận',count=>send('status',{...payload,count}),true)
+    if(me.status==='outside'){
+      const elapsed=Math.max(0,vnNow()-me.since)
+      let body='Nhập số đơn vừa giao trong chuyến này, không phải cả ngày. Sau xác nhận, trạng thái là “'+labels[status]+'”.'
+      if(elapsed>=45*60000)body='Chuyến này đã '+span(elapsed)+'. '+body
+      return confirmChange('Kết thúc chuyến ngoài?',body,'Nhập số đơn',count=>send('status',{...payload,count}),true)
+    }
     const submit=()=>send('status',payload)
     if(status==='off')return confirmChange('Kết thúc ca?','Bạn sẽ ngừng nhận đơn cho đến khi vào ca trở lại.','Kết thúc ca',submit)
     if(status==='ryo'&&!ref)return confirmChange('Báo bận không kèm mã đơn?','Chuyến này sẽ không được tính vào số đơn hoàn tất.','Báo bận',submit)

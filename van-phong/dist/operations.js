@@ -34,6 +34,7 @@
   for(const d of late)issues.unshift(['focus','timer',d.name+' · '+Math.floor((now-d.since)/60000)+' phút','Đang đi đơn ngoài từ '+clock(d.since)+'. Kiểm tra khi shipper đã dừng xe.',d.id])
   const today=date(now)
   let ryoDone=0,dispatched=0,walked=0,gotCod=0,gotFee=0,walkedGot=0,dispatchedGot=0,walkedDue=0,dispatchedDue=0,walkedMiss=0,walkedMissToday=0
+  const walkedBy=new Map()
   for(const d of drivers){
     for(const o of d.orders||[]){
       if(o.state==='done'&&date(o.closed)===today)ryoDone++
@@ -44,7 +45,10 @@
       const fee=t.rate>0&&n?t.rate*n:0
       const self=!t.offerRef
       if(n&&date(t.end)===today){
-        if(self)walked+=n
+        if(self){
+          walked+=n
+          walkedBy.set(d.name,(walkedBy.get(d.name)||0)+n)
+        }
         else dispatched+=n
       }
       if(t.collected!=null&&date(t.collected)===today&&fee){
@@ -62,7 +66,8 @@
       }
     }
   }
-  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,walkedMissToday,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
+  const walkedWho=[...walkedBy].map(([name,n])=>name+' '+n).join(' · ')
+  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,walkedWho,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,walkedMissToday,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
  }
  function watch(data){
   snapshot={data,stats:summarize(data)}
@@ -76,7 +81,7 @@
   </button>`
   return `<div class="ops-stats">
     ${block('Shipper rảnh',s.free+' / '+s.roster.length,'trong ca','filter','free','user-round','green')}
-    ${block('Đang đi ngoài',s.outside.length,s.late.length?s.late.length+' chuyến từ 45 phút':'Theo trạng thái báo','filter','outside','route','orange')}
+    ${block('Đang đi ngoài',s.outside.length,s.outside.length?(s.late.length?s.late.length+' chuyến từ 45 phút · ':'')+'Chưa ghi số đến khi Rảnh':'Không ai đang đi','filter','outside','route','orange')}
     ${block('Đơn hôm nay',String(s.ryoDone+s.dispatched+s.walked),'Ryo '+s.ryoDone+' · VP giao '+s.dispatched+' · Tự đi '+s.walked,'tab','glance','package-check','blue')}
     ${block('Còn thu',amount(s.cod+s.fees),'COD '+amount(s.cod)+' · Phí '+amount(s.fees),'tab','receipts','file-check','purple')}
    </div>${s.issues.length?`<button class="ops-focus" data-fleet="attention" type="button">${icon('bell-ring',19)}<span class="grow"><b>${esc(s.issues[0][2])}</b>${s.issues.length>1?' · Còn '+(s.issues.length-1)+' mục cần xem':''}</span> Xem ${icon('arrow-right',16)}</button>`:''}`
@@ -96,7 +101,7 @@
     <div class="op-day-counts">
       ${tile('Đơn app Ryo',s.ryoDone,'Giao xong trên app Ryo','tab','orders','package')}
       ${tile('Đơn văn phòng giao ngoài',s.dispatched,s.dispatched||s.dispatchedDue?'Phí VP còn thu '+amount(s.dispatchedDue):'Tạo đơn, shipper nhận','tab','offers','send')}
-      ${tile('Đơn shipper tự đi',s.walked,(s.walked||s.walkedDue||s.walkedMissToday?'Phí còn thu '+amount(s.walkedDue)+(s.walkedMissToday?' · '+s.walkedMissToday+' đơn hôm nay chưa chốt phí':''):'Bấm Đi đơn ngoài, về Rảnh ghi số đơn'),'tab','outside','route')}
+      ${tile('Đơn shipper tự đi',s.walked,(s.walked||s.walkedDue||s.walkedMissToday?(s.walkedWho?s.walkedWho+' · ':'')+'Phí còn thu '+amount(s.walkedDue)+(s.walkedMissToday?' · '+s.walkedMissToday+' đơn hôm nay chưa chốt phí':''):'Bấm Đi đơn ngoài, về Rảnh ghi số đơn'),'tab','outside','route')}
     </div>
     <div class="op-day-money">
       <section class="card pad stack">

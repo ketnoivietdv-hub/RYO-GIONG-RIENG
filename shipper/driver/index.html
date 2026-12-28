@@ -74,7 +74,7 @@
         <button class="action main" id="enter" type="submit">Đăng nhập</button>
       </form>
     </section>
-    <section id="board" hidden>
+    <section id="board" hidden data-panel="work">
       <nav id="panels" aria-label="Công việc của tôi">
         <button type="button" data-panel="work" aria-pressed="true"><svg aria-hidden="true"><use href="#box"/></svg>Giao đơn<span id="newCount" hidden></span></button>
         <button type="button" data-panel="shifts" aria-pressed="false"><svg aria-hidden="true"><use href="#cal-icon"/></svg>Ca trực</button>
@@ -229,13 +229,13 @@
   <h2 id="reviewTitle"></h2>
   <p id="reviewBody"></p>
   <div id="trip" hidden>
-    <label for="tripCount">Số đơn ngoài đã hoàn tất</label>
+    <label for="tripCount">Số đơn vừa giao trong chuyến này</label>
     <div class="stepper">
       <button type="button" class="action" id="minus" aria-label="Bớt một đơn">−</button>
-      <input type="number" inputmode="numeric" id="tripCount" min="0" max="30" step="1" required value="1">
+      <input type="number" inputmode="numeric" id="tripCount" min="0" max="30" step="1" required value="" placeholder="Nhập số">
       <button type="button" class="action" id="plus" aria-label="Thêm một đơn">+</button>
     </div>
-    <small id="tripHint" role="status">Chọn từ 1 đến 30 đơn. Chỉ chọn 0 khi hủy chuyến.</small>
+    <small id="tripHint" role="status">Nhập số đơn của chuyến vừa xong, không phải cả ngày. 0 nếu hủy.</small>
   </div>
   <div class="choices"><button type="button" class="action" id="cancel">Quay lại</button><button type="button" class="action main" id="confirm">Xác nhận</button></div>
 </dialog>
