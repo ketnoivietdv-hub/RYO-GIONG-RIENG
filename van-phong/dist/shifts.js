@@ -359,7 +359,7 @@
   }
 
   const receiptStages={open:'Cần thu',pending:'Chờ xác nhận',due:'Chưa nộp',missing:'Thiếu số liệu',paid:'Đã nhận',all:'Tất cả'}
-  const types={all:'COD và phí ngoài',cod:'Thu hộ COD',outside:'Phí đơn ngoài'}
+  const types={all:'COD và phí',cod:'Thu hộ COD',outside:'Phí'}
   function receiptRows(d){
     const result=[]
     for(const o of d.orders||[]){
@@ -382,7 +382,7 @@
     return `<div id="rc-board" class="stack sr-board">
       <section class="card pad stack">
         <div class="between wrap">
-          <h2>Công nợ shipper</h2>
+          <h2>Thu từ shipper</h2>
           <div class="wrap">${refresh}${rc('csv','CSV','btn sm','download')}</div>
         </div>
         <div class="wrap gap6" id="rc-ranges">${rc('open','Cần thu','chip')}${rc('pending','Chờ xác nhận','chip')}${rc('missing','Thiếu số liệu','chip')}${rc('paid','Đã nhận','chip')}${rc('today','Hôm nay','chip')}</div>
@@ -391,7 +391,7 @@
           ${field('Khoản',choices('rc-type',types))}
           ${field('Xem',choices('rc-stage',receiptStages))}
         </div>
-        <p class="small" id="rc-metrics"></p>
+        <div class="sr-metrics" id="rc-metrics"></div>
       </section>
       <div id="rc-list" class="stack"></div>
     </div>`
@@ -403,7 +403,7 @@
     const missingText=type==='cod'?'Bổ sung COD':'Chốt phí'
     const hint=type==='outside'&&p.rate!=null?`${p.count} × ${money(p.rate)} · ${collecting(row)}`:type==='outside'?collecting(row):''
     return `<article class="sr-row rc-row" data-receipt-id="${index}" data-driver="${esc(row.d.id)}" data-receipt-kind="${type}" data-receipt-state="${state}">
-      <span class="rc-kind">${type==='cod'?'COD':'Phí ngoài'}</span>
+      <span class="rc-kind">${type==='cod'?'COD':'Phí'}</span>
       <div class="sr-who"><strong>${esc(receiptLabel(row))}</strong><small>${stamp(at)}${hint?' · '+esc(hint):''}</small></div>
       <div class="rc-amt"><strong>${missing?'Chưa có số':money(amount)}</strong>
         ${paid!=null?`<small>Nhận ${stamp(paid)}</small>`:p.paidAt!=null?`<small>Báo nộp ${stamp(p.paidAt)}</small>`:p.rejectedAt!=null?`<small>Trả lại ${stamp(p.rejectedAt)}</small>`:''}</div>
@@ -416,7 +416,7 @@
   }
   function receiptGroup(group,view){
     const d=group.d,rows=group.rows,shown=rows.slice(0,view.perPerson)
-    const blocks=[['cod','COD'],['outside','Phí ngoài']].map(([type,label])=>{
+    const blocks=[['cod','COD'],['outside','Phí']].map(([type,label])=>{
       const list=shown.filter(r=>r.type===type)
       if(!list.length)return ''
       const paid=view.stage==='paid'
@@ -464,7 +464,7 @@
       }
       const list=$('#rc-list'),metrics=$('#rc-metrics')
       if(view.from&&view.to&&view.from>view.to){
-        selected=[];if(metrics)metrics.textContent=''
+        selected=[];if(metrics)metrics.innerHTML=''
         list.innerHTML='<div class="fl-alert">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</div>'
         return
       }
@@ -481,12 +481,12 @@
       const sum=type=>paidOnly?selected.filter(r=>r.type===type).reduce((total,r)=>total+(r.amount??0),0):totalOf(selected,type)
       const nPend=selected.filter(r=>r.state==='pending').length
       const nMiss=scoped.filter(r=>r.state==='missing').length
-      const bits=[groups.size?groups.size+' shipper':'',selected.length?selected.length+' khoản':'']
-      bits.push('COD '+money(sum('cod')),'phí ngoài '+money(sum('outside')))
-      if(nPend)bits.push(nPend+' chờ xác nhận')
-      if(view.stage==='open'&&nMiss)bits.push(nMiss+' thiếu số liệu')
-      else if(view.stage==='missing')bits.push(selected.length+' thiếu số liệu')
-      if(metrics)metrics.textContent=bits.filter(Boolean).join(' · ')
+      const dueLabel=paidOnly?'đã nhận':'cần thu'
+      if(metrics)metrics.innerHTML=`<div class="sr-metric"><small>COD ${dueLabel}</small><b>${money(sum('cod'))}</b></div>
+        <div class="sr-metric"><small>Phí ${dueLabel}</small><b>${money(sum('outside'))}</b></div>
+        ${groups.size?`<div class="sr-metric"><small>Shipper</small><b>${groups.size}</b></div>`:''}
+        ${nPend?`<div class="sr-metric"><small>Chờ xác nhận</small><b>${nPend}</b></div>`:''}
+        ${view.stage==='open'&&nMiss||view.stage==='missing'?`<div class="sr-metric"><small>Thiếu số liệu</small><b>${view.stage==='missing'?selected.length:nMiss}</b></div>`:''}`
       if(!selected.length){
         const missHint=view.stage==='open'&&nMiss
         list.innerHTML=`<div class="card empty">${icon('circle-check',28)}<h3>${!rows.length?'Chưa có khoản cần đối soát':missHint?'Không có khoản cần thu':'Không có khoản phù hợp'}</h3>

@@ -32,8 +32,23 @@
   if(unpriced)issues.push(['outside','tags',unpriced+' chuyến chưa chốt phí','Bổ sung phí trước khi thu và chia hoa hồng.'])
   if(missing)issues.push(['orders','file-pen-line',missing+' đơn thiếu số tiền','Nhập đủ cước và COD còn thiếu.'])
   for(const d of late)issues.unshift(['focus','timer',d.name+' · '+Math.floor((now-d.since)/60000)+' phút','Đang đi đơn ngoài từ '+clock(d.since)+'. Kiểm tra khi shipper đã dừng xe.',d.id])
-  const finished=orders.filter(o=>o.state==='done'&&date(o.closed)===date(now)).length+trips.reduce((n,t)=>n+(date(t.end)===date(now)?t.count:0),0)
-  return {issues,roster,free,outside,late,finished,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
+  const today=date(now)
+  let ryoDone=0,dispatched=0,walked=0,gotCod=0,gotFee=0
+  for(const d of drivers){
+    for(const o of d.orders||[]){
+      if(o.state==='done'&&date(o.closed)===today)ryoDone++
+      if(o.settled!=null&&date(o.settled)===today)gotCod+=o.cod||0
+    }
+    for(const t of d.outside||[]){
+      const n=t.count>0?t.count:0
+      if(n&&date(t.end)===today){
+        if(t.offerRef)dispatched+=n
+        else walked+=n
+      }
+      if(t.collected!=null&&date(t.collected)===today&&t.rate>0&&n)gotFee+=t.rate*t.count
+    }
+  }
+  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,gotCod,gotFee,got:gotCod+gotFee,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
  }
  function watch(data){
   snapshot={data,stats:summarize(data)}
@@ -48,10 +63,43 @@
   return `<div class="ops-stats">
     ${block('Shipper rảnh',s.free+' / '+s.roster.length,'trong ca','filter','free','user-round','green')}
     ${block('Đang đi ngoài',s.outside.length,s.late.length?s.late.length+' chuyến từ 45 phút':'Theo trạng thái báo','filter','outside','route','orange')}
-    ${block('Giao xong hôm nay',s.finished,'Ryo và đơn ngoài','tab','cashbook','package-check','blue')}
-    ${block('Phí ngoài còn thu',amount(s.fees),'COD riêng · '+amount(s.cod),'tab','receipts','file-check','purple')}
+    ${block('Đơn hôm nay',String(s.ryoDone+s.dispatched+s.walked),'Ryo '+s.ryoDone+' · VP giao '+s.dispatched+' · Tự đi '+s.walked,'tab','glance','package-check','blue')}
+    ${block('Còn thu',amount(s.cod+s.fees),'COD '+amount(s.cod)+' · Phí '+amount(s.fees),'tab','receipts','file-check','purple')}
    </div>${s.issues.length?`<button class="ops-focus" data-fleet="attention" type="button">${icon('bell-ring',19)}<span class="grow"><b>${esc(s.issues[0][2])}</b>${s.issues.length>1?' · Còn '+(s.issues.length-1)+' mục cần xem':''}</span> Xem ${icon('arrow-right',16)}</button>`:''}`
  }
+ function dayBoard(data){
+  const s=snapshot?.data===data?snapshot.stats:summarize(data)
+  const tile=(title,value,note,action,id,glyph)=>`<button type="button" class="card op-day-tile" data-fleet="${action}" data-id="${id}">
+    <span class="badge-icon blue">${icon(glyph,20)}</span><small>${esc(title)}</small><strong>${esc(String(value))}</strong><small>${esc(note)}</small>
+  </button>`
+  return `<div id="op-day-board" class="stack op-day">
+    <section class="card pad stack">
+      <div class="between wrap">
+        <div><h2>Tổng quan hôm nay</h2><p class="small">${niceDay(date(data.now))} · Giờ Việt Nam</p></div>
+        ${link('receipts','Đối soát','file-check','btn sm')}
+      </div>
+    </section>
+    <div class="op-day-counts">
+      ${tile('Đơn app Ryo',s.ryoDone,'Giao xong trên app Ryo','tab','orders','package')}
+      ${tile('Đơn văn phòng giao ngoài',s.dispatched,'Tạo đơn, shipper nhận','tab','offers','send')}
+      ${tile('Đơn shipper tự đi',s.walked,'Bấm Đi đơn ngoài','tab','outside','route')}
+    </div>
+    <div class="op-day-money">
+      <section class="card pad stack">
+        <h3>Đã thu từ shipper hôm nay</h3>
+        <p class="op-day-total">${amount(s.got)}</p>
+        <div class="op-day-split"><span>COD ${amount(s.gotCod)}</span><span>Phí ${amount(s.gotFee)}</span></div>
+      </section>
+      <section class="card pad stack">
+        <h3>Còn phải thu</h3>
+        <p class="op-day-total">${amount(s.cod+s.fees)}</p>
+        <div class="op-day-split"><span>COD ${amount(s.cod)}</span><span>Phí ${amount(s.fees)}</span></div>
+        ${link('receipts','Mở Đối soát','file-check','btn sm primary')}
+      </section>
+    </div>
+  </div>`
+ }
+ function dayInit(){}
  function tasks(data){
   const list=summarize(data).issues
   return list.map(([key,glyph,text,note,id])=>`<button type="button" class="ops-task" data-fleet="${id?'focus':'tab'}" data-id="${esc(id||key)}">
@@ -132,5 +180,5 @@
   el('archives').onclick=()=>archives({action:'archiveList'},el('archives'))
   draw()
  }
- globalThis.ryoOps={watch,forget,bell,show,overview:cards,history:{render,init}}
+ globalThis.ryoOps={watch,forget,bell,show,overview:cards,day:{render:(_,__,data)=>dayBoard(data),init:dayInit},history:{render,init}}
 })()
