@@ -70,6 +70,7 @@ async function test(){
  a.fill('#fl-count',2);await f('saveStatus');assert.equal((await driverState()).outside[0].count,2);assert.equal((await driverState()).status,'free')
  console.log('Office add, code copy, ready → outside → 2 trips, count validation OK')
  signin('Nam thử',code);await dc('paste');await dc('enter');assert.equal(d.$('#driverName').textContent,'Nam thử');assert.equal(d.$('#outsideCount').textContent,'2')
+ assert.equal(d.$('#board').dataset.panel,'work')
  assert(!d.w.document.body.textContent.includes('Đổi trạng thái'))
  assert(!d.w.document.body.textContent.includes('Đơn tự tìm'))
  assert(!d.w.document.body.textContent.includes('Đơn ngoài chờ nhận'))

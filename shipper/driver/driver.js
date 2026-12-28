@@ -451,6 +451,7 @@
     pending=null;unsure=false
     const s=me.status, active=!!me.active?.ref, off=s==='off'
     $('board').hidden=false;$('logout').hidden=false;$('login').hidden=true;$('conflict').hidden=true
+    $('board').dataset.panel=panel
     $('driverName').textContent=me.name
     $('board').dataset.mode=s
     $('count').textContent=String(me.today)
