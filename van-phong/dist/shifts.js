@@ -426,7 +426,8 @@
   }
   const totalOf=(rows,type)=>rows.reduce((acc,row)=>acc+(row.type===type&&row.paid==null?(row.amount??0):0),0)
   const collecting=r=>r.type==='outside'&&r.p.share?.flow==='manager'?'Quản lý thu · '+r.p.share.name:'Văn phòng thu'
-  const receiptLabel=r=>r.ref||r.p.count+' đơn tự nhận'
+  const receiptLabel=r=>r.ref||r.p.count+' đơn tự đi'
+  const feeKind=r=>r.ref?'Phí VP giao':'Phí tự đi'
   function receiptRender(drivers,now){
     return `<div id="rc-board" class="stack sr-board">
       <section class="card pad stack">
@@ -452,7 +453,7 @@
     const missingText=type==='cod'?'Bổ sung COD':'Chốt phí'
     const hint=type==='outside'&&p.rate!=null?`${p.count} × ${money(p.rate)} · ${collecting(row)}`:type==='outside'?collecting(row):''
     return `<article class="sr-row rc-row" data-receipt-id="${index}" data-driver="${esc(row.d.id)}" data-receipt-kind="${type}" data-receipt-state="${state}">
-      <span class="rc-kind">${type==='cod'?'COD':'Phí'}</span>
+      <span class="rc-kind">${type==='cod'?'COD':feeKind(row)}</span>
       <div class="sr-who"><strong>${esc(receiptLabel(row))}</strong><small>${stamp(at)}${hint?' · '+esc(hint):''}</small></div>
       <div class="rc-amt"><strong>${missing?'Chưa có số':money(amount)}</strong>
         ${paid!=null?`<small>Nhận ${stamp(paid)}</small>`:p.paidAt!=null?`<small>Báo nộp ${stamp(p.paidAt)}</small>`:p.rejectedAt!=null?`<small>Trả lại ${stamp(p.rejectedAt)}</small>`:''}</div>
@@ -463,10 +464,14 @@
       </div>
     </article>`
   }
+  const feeRows=(rows,self)=>rows.filter(r=>r.type==='outside'&&!r.ref===self)
+  const sumAmt=(rows,unpaid)=>rows.reduce((n,r)=>n+(unpaid&&r.paid!=null?0:r.amount??0),0)
   function owedOf(d){
     const all=receiptRows(d)
     const numbered=all.filter(r=>r.state==='due'||r.state==='pending')
-    return {cod:totalOf(numbered,'cod'),fee:totalOf(numbered,'outside'),miss:all.filter(r=>r.state==='missing').length}
+    const feeSelf=sumAmt(feeRows(numbered,true),true)
+    const feeOffice=sumAmt(feeRows(numbered,false),true)
+    return {cod:totalOf(numbered,'cod'),fee:feeSelf+feeOffice,feeSelf,feeOffice,miss:all.filter(r=>r.state==='missing').length}
   }
   function receiptGroup(group,view){
     const d=group.d,rows=group.rows,shown=rows.slice(0,view.perPerson)
@@ -474,13 +479,13 @@
     const paid=view.stage==='paid'
     const canChot=view.stage==='open'&&owed.cod+owed.fee>0
     const due=paid
-      ? {cod:rows.filter(r=>r.type==='cod').reduce((n,r)=>n+(r.amount??0),0),fee:rows.filter(r=>r.type==='outside').reduce((n,r)=>n+(r.amount??0),0)}
-      : {cod:owed.cod,fee:owed.fee}
-    const blocks=[['cod','COD'],['outside','Phí']].map(([type,label])=>{
-      const list=shown.filter(r=>r.type===type)
+      ? {cod:sumAmt(rows.filter(r=>r.type==='cod')),feeSelf:sumAmt(feeRows(rows,true)),feeOffice:sumAmt(feeRows(rows,false))}
+      : {cod:owed.cod,feeSelf:owed.feeSelf,feeOffice:owed.feeOffice}
+    due.fee=due.feeSelf+due.feeOffice
+    const blocks=[['COD',r=>r.type==='cod',due.cod],['Phí tự đi',r=>r.type==='outside'&&!r.ref,due.feeSelf],['Phí VP giao',r=>r.type==='outside'&&r.ref,due.feeOffice]].map(([label,pick,value])=>{
+      const list=shown.filter(pick)
       if(!list.length)return ''
-      const value=type==='cod'?due.cod:due.fee
-      const head=view.stage==='missing'?'Thiếu số':paid?'Đã nhận '+money(value):'Phải nộp '+money(value)
+      const head=view.stage==='missing'?'Thiếu số':(paid?'Đã nhận ':'Phải nộp ')+money(value)
       return `<div class="rc-block"><header class="between"><strong>${label}</strong><b>${head}</b></header>${list.map(receiptItem).join('')}</div>`
     }).join('')
     return `<section class="card sr-section" data-driver="${esc(d.id)}">
@@ -488,7 +493,8 @@
         ${canChot?rc('chot','Chốt '+money(owed.cod+owed.fee),'btn primary','check'):`<small>${rows.length} khoản</small>`}</header>
       ${view.stage==='missing'?'':`<div class="rc-due">
         <div><small>Phải nộp COD</small><b>${money(due.cod)}</b></div>
-        <div><small>Phải nộp phí</small><b>${money(due.fee)}</b></div>
+        <div><small>Phí tự đi</small><b>${money(due.feeSelf)}</b></div>
+        <div><small>Phí VP giao</small><b>${money(due.feeOffice)}</b></div>
         <div class="rc-due-total"><small>${paid?'Đã nhận':'Tổng nộp'}</small><b>${money(due.cod+due.fee)}</b></div>
       </div>`}
       ${view.stage==='open'&&owed.miss?`<p class="small rc-miss">${owed.miss} khoản thiếu số liệu, không gộp vào số trên.</p>`:''}
@@ -562,7 +568,8 @@
       if(metrics)metrics.innerHTML=view.stage==='missing'
         ? `${groups.size?`<div class="sr-metric"><small>Shipper</small><b>${groups.size}</b></div>`:''}<div class="sr-metric"><small>Thiếu số liệu</small><b>${selected.length}</b></div>`
         : `<div class="sr-metric"><small>COD ${dueLabel}</small><b>${money(sum('cod'))}</b></div>
-        <div class="sr-metric"><small>Phí ${dueLabel}</small><b>${money(sum('outside'))}</b></div>
+        <div class="sr-metric"><small>Phí tự đi ${dueLabel}</small><b>${money(sumAmt(feeRows(selected,true),!paidOnly))}</b></div>
+        <div class="sr-metric"><small>Phí VP giao ${dueLabel}</small><b>${money(sumAmt(feeRows(selected,false),!paidOnly))}</b></div>
         ${groups.size?`<div class="sr-metric"><small>Shipper</small><b>${groups.size}</b></div>`:''}
         ${nPend?`<div class="sr-metric"><small>Chờ xác nhận</small><b>${nPend}</b></div>`:''}`
       if(!selected.length){

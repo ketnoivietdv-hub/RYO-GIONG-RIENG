@@ -33,7 +33,7 @@
   if(missing)issues.push(['orders','file-pen-line',missing+' đơn thiếu số tiền','Nhập đủ cước và COD còn thiếu.'])
   for(const d of late)issues.unshift(['focus','timer',d.name+' · '+Math.floor((now-d.since)/60000)+' phút','Đang đi đơn ngoài từ '+clock(d.since)+'. Kiểm tra khi shipper đã dừng xe.',d.id])
   const today=date(now)
-  let ryoDone=0,dispatched=0,walked=0,gotCod=0,gotFee=0
+  let ryoDone=0,dispatched=0,walked=0,gotCod=0,gotFee=0,walkedGot=0,dispatchedGot=0,walkedDue=0,dispatchedDue=0,walkedMiss=0
   for(const d of drivers){
     for(const o of d.orders||[]){
       if(o.state==='done'&&date(o.closed)===today)ryoDone++
@@ -41,14 +41,25 @@
     }
     for(const t of d.outside||[]){
       const n=t.count>0?t.count:0
+      const fee=t.rate>0&&n?t.rate*n:0
+      const self=!t.offerRef
       if(n&&date(t.end)===today){
-        if(t.offerRef)dispatched+=n
-        else walked+=n
+        if(self)walked+=n
+        else dispatched+=n
       }
-      if(t.collected!=null&&date(t.collected)===today&&t.rate>0&&n)gotFee+=t.rate*t.count
+      if(t.collected!=null&&date(t.collected)===today&&fee){
+        gotFee+=fee
+        if(self)walkedGot+=fee
+        else dispatchedGot+=fee
+      }
+      if(!t.collected&&fee){
+        if(self)walkedDue+=fee
+        else dispatchedDue+=fee
+      }
+      if(!t.collected&&n&&t.rate==null&&self)walkedMiss+=n
     }
   }
-  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,gotCod,gotFee,got:gotCod+gotFee,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
+  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
  }
  function watch(data){
   snapshot={data,stats:summarize(data)}
@@ -81,20 +92,20 @@
     </section>
     <div class="op-day-counts">
       ${tile('Đơn app Ryo',s.ryoDone,'Giao xong trên app Ryo','tab','orders','package')}
-      ${tile('Đơn văn phòng giao ngoài',s.dispatched,'Tạo đơn, shipper nhận','tab','offers','send')}
-      ${tile('Đơn shipper tự đi',s.walked,'Bấm Đi đơn ngoài','tab','outside','route')}
+      ${tile('Đơn văn phòng giao ngoài',s.dispatched,'Tạo đơn, shipper nhận · phí còn '+amount(s.dispatchedDue),'tab','offers','send')}
+      ${tile('Đơn shipper tự đi',s.walked,(s.walked||s.walkedDue||s.walkedMiss?'Phí còn thu '+amount(s.walkedDue)+(s.walkedMiss?' · '+s.walkedMiss+' đơn chưa chốt phí':''):'Bấm Đi đơn ngoài, về Rảnh ghi số đơn'),'tab','outside','route')}
     </div>
     <div class="op-day-money">
       <section class="card pad stack">
         <h3>Đã thu từ shipper hôm nay</h3>
         <p class="op-day-total">${amount(s.got)}</p>
-        <div class="op-day-split"><span>COD ${amount(s.gotCod)}</span><span>Phí ${amount(s.gotFee)}</span></div>
+        <div class="op-day-split"><span>COD ${amount(s.gotCod)}</span><span>Phí tự đi ${amount(s.walkedGot)}</span><span>Phí VP giao ${amount(s.dispatchedGot)}</span></div>
       </section>
       <section class="card pad stack">
         <h3>Còn phải thu</h3>
         <p class="op-day-total">${amount(s.cod+s.fees)}</p>
-        <div class="op-day-split"><span>COD ${amount(s.cod)}</span><span>Phí ${amount(s.fees)}</span></div>
-        ${link('receipts','Mở Đối soát','file-check','btn sm primary')}
+        <div class="op-day-split"><span>COD ${amount(s.cod)}</span><span>Phí tự đi ${amount(s.walkedDue)}</span><span>Phí VP giao ${amount(s.dispatchedDue)}</span></div>
+        <div class="wrap gap6">${link('receipts','Mở Đối soát','file-check','btn sm primary')}${link('outside','Đơn ngoài','route','btn sm')}</div>
       </section>
     </div>
   </div>`

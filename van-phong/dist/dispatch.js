@@ -56,10 +56,13 @@
     else if (st==='off') actions = buttonFor('start','Vào ca','clock','btn sm soft')
     else actions = (st==='free' ? buttonFor('assign','Giao đơn','package','btn sm primary') : buttonFor('ready','Báo rảnh','check','btn sm soft'))+buttonFor('status','Đổi trạng thái','refresh-cw')
     const trips = (d.outside||[]).filter(t=>local(t.end).slice(0,10)===local(now).slice(0,10))
-    const outsideCount=trips.reduce((n,t)=>n+t.count,0)
+    const walked=trips.filter(t=>!t.offerRef).reduce((n,t)=>n+t.count,0)
+    const sent=trips.filter(t=>t.offerRef).reduce((n,t)=>n+t.count,0)
     const missingRate=trips.filter(t=>t.rate==null).reduce((n,t)=>n+t.count,0)
-    const outsideDebt=trips.filter(t=>!t.collected&&t.rate).reduce((n,t)=>n+t.count*t.rate,0)
+    const walkedDebt=trips.filter(t=>!t.offerRef&&!t.collected&&t.rate).reduce((n,t)=>n+t.count*t.rate,0)
+    const sentDebt=trips.filter(t=>t.offerRef&&!t.collected&&t.rate).reduce((n,t)=>n+t.count*t.rate,0)
     const debt = d.orders.filter(due).reduce((v,o)=>v+o.cod,0)
+    const todayBits=[walked?walked+' đơn tự đi':'',sent?sent+' đơn VP':'',walkedDebt?'phí tự đi còn '+money(walkedDebt):'',sentDebt?'phí VP còn '+money(sentDebt):'',missingRate?missingRate+' đơn chưa chốt phí':'',trips.some(t=>!t.count)?'Có chuyến 0 đơn':''].filter(Boolean)
     return `<article class="card fl-driver${st==='outside'&&now-d.since>=2700000?' flagged':''}">
       ${st==='outside'&&now-d.since>=2700000?'<div class="ops-flag">'+icon('timer',16)+'Cần kiểm tra · '+duration(now-d.since)+'</div>':''}
       <div class="row"><span class="initials">${esc(initials)}</span><div class="grow"><h3>${esc(d.name)}</h3>${stateTime}</div>${menu}</div>
@@ -68,7 +71,7 @@
       ${d.pushOn?'<span class="pill">Báo nền</span>':''}
       ${d.offerRef?'<b>'+esc(d.offerRef)+'</b>':live?'<b>'+esc(live.ref)+'</b>':st==='ryo'?'<small>Chưa ghi mã đơn</small>':''}</div>
       ${live?`<div class="small fl-values">Cước ${money(live.fee)} · COD ${money(live.cod)}</div>`:''}
-      ${trips.length?`<div class="small fl-values">Hôm nay · ${outsideCount} đơn ngoài${outsideDebt?' · Còn thu '+money(outsideDebt):''}${missingRate?' · '+missingRate+' đơn chưa tính phí':''}${trips.some(t=>!t.count)?' · Có chuyến 0 đơn':''}</div>`:''}
+      ${todayBits.length?`<div class="small fl-values">Hôm nay · ${todayBits.join(' · ')}</div>`:''}
       ${debt?button('debt','Còn phải nộp COD '+money(debt),'package','link fl-debt',d.id):''}
       <div class="wrap fl-actions">${actions}</div>
     </article>`

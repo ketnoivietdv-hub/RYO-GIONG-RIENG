@@ -56,7 +56,7 @@
 .rc-amt{text-align:right}
 .rc-amt strong{font-size:1.02rem}
 .rc-amt small{margin:0;display:block}
-.rc-due{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px var(--sr-gap) 8px}
+.rc-due{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px var(--sr-gap) 8px}
 .rc-due>div{padding:12px 14px;background:#f6f8fb;border:1px solid #edf1f6;border-radius:12px}
 .rc-due small{display:block;margin:0 0 4px;font-size:.78rem;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#5a6879}
 .rc-due b{display:block;font-size:clamp(1.05rem,1.6vw,1.28rem);letter-spacing:-.03em}
