@@ -35,21 +35,22 @@ const btn=(key,txt,cls='btn sm',id='',trip='')=>`<button type="button" data-ox="
 let filter={},lastDay=''
 function render(drivers,now){
   const today=dt(now)
-  if(lastDay!==today){filter={from:today,to:today,id:'',kind:''};lastDay=today}
+  if(lastDay!==today){filter={from:today,to:today,id:'',kind:'',origin:''};lastDay=today}
   if(!drivers.some(d=>d.id===filter.id))filter.id=''
   return `<div id="ox" class="stack">
    <section class="card pad stack">
-   <div class="between wrap"><div><h2>Đối soát đơn ngoài</h2><p class="small">Theo ngày kết thúc chuyến · Giờ Việt Nam · Dữ liệu lúc ${time(now)}</p></div>
-   <div class="wrap"><button type="button" data-fleet="refresh" class="btn sm">${icon('refresh-cw',16)} Làm mới</button><button type="button" data-fleet="tab" data-id="commission" class="btn sm">Hoa hồng</button>${btn('csv','Xuất CSV','btn sm primary')}</div></div>
+   <div class="between wrap"><div><h2>Đơn ngoài</h2><p class="small">Số đơn và phí · Tách shipper tự đi với đơn văn phòng phát · Ngày kết thúc chuyến · ${time(now)}</p></div>
+   <div class="wrap"><button type="button" data-fleet="refresh" class="btn sm">${icon('refresh-cw',16)} Làm mới</button><button type="button" data-fleet="tab" data-id="receipts" class="btn sm">Đối soát</button><button type="button" data-fleet="tab" data-id="commission" class="btn sm">Hoa hồng</button>${btn('csv','Xuất CSV','btn sm primary')}</div></div>
    <div class="ox-filters">
    <label>Từ ngày<input type="date" id="ox-from" value="${filter.from}"></label>
    <label>Đến ngày<input type="date" id="ox-to" value="${filter.to}"></label>
    <label>Shipper<select id="ox-id"><option value="">Tất cả shipper</option>${drivers.map(d=>`<option value="${esc(d.id)}" ${filter.id===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
+   <label>Nguồn<select id="ox-origin">${Object.entries({'':'Tất cả nguồn',self:'Shipper tự đi',office:'Văn phòng phát'}).map(([k,v])=>`<option value="${k}" ${filter.origin===k?'selected':''}>${v}</option>`).join('')}</select></label>
    <label>Tình trạng<select id="ox-kind">${Object.entries({'':'Tất cả chuyến',rate:'Chưa tính phí',due:'Chưa thu',free:'Miễn phí',paid:'Đã thu',zero:'Không giao được'}).map(([k,v])=>`<option value="${k}" ${filter.kind===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
    <div class="wrap">${btn('today','Hôm nay','chip')}${btn('week','7 ngày qua','chip')}${btn('all','Từ đầu','chip')}</div>
    <div id="ox-live"></div></section>
    <div id="ox-body" class="stack"></div>
-   <p class="small">Số đơn do shipper hoặc điều phối viên khai báo. Kiểm tra với người giao nếu báo 0 đơn, chạy ngoài lâu hoặc quên đổi trạng thái. Phí đơn ngoài tách riêng với tiền công và tiền thu hộ.</p>
+   <p class="small">Số đơn tự đi do shipper khai khi bấm Rảnh. Số đơn VP giao lấy từ Tạo đơn. Phí tự đi dùng hai mức Bảng giá, tách COD. Kiểm tra nếu báo 0 đơn hoặc chạy ngoài lâu.</p>
   </div>`
 }
 function init(drivers,now,send,data={}){
@@ -66,13 +67,14 @@ function init(drivers,now,send,data={}){
     const open=trips.filter(pending),ready=trips.filter(due)
     const actions=`<div class="wrap gap6">${open.length?btn('rate1',vnd(feeRates.low).replace(' ₫',' đ/đơn'),'btn sm',d.id)+btn('rate2',vnd(feeRates.high).replace(' ₫',' đ/đơn'),'btn sm',d.id):''}
     ${ready.length?btn('collect','Ghi đã thu '+vnd(sum(ready,cost)),'btn primary sm',d.id):''}</div>`
+    const selfN=sum(trips.filter(t=>!t.offerRef),t=>t.count),offN=sum(trips.filter(t=>t.offerRef),t=>t.count)
     return `<section class="card pad stack">
     <div class="between wrap"><div class="grow"><h3>${esc(d.name)} · ${sum(trips,t=>t.count)} đơn</h3>
-    <p class="small">${trips.length} chuyến · Còn thu ${vnd(sum(ready,cost))}${open.length?' · '+sum(open,t=>t.count)+' đơn chưa tính phí':''}</p></div>${actions}</div>
-    <details ${filter.id||selected.length<=3?'open':''}><summary>Xem và sửa từng chuyến</summary>${trips.map(t=>`<div class="ox-trip">
+    <p class="small">Tự đi ${selfN} đơn · VP giao ${offN} đơn · ${trips.length} chuyến · Còn thu ${vnd(sum(ready,cost))}${open.length?' · '+sum(open,t=>t.count)+' đơn chưa chốt phí':''}</p></div>${actions}</div>
+    <details ${filter.id||selected.length<=3?'open':''}><summary>Xem số đơn và phí từng chuyến</summary>${trips.map(t=>`<div class="ox-trip">
      <div><strong>${stamp(t.start)} – ${dt(t.start)===dt(t.end)?time(t.end):stamp(t.end)}</strong>
-     ${t.offerRef?'<small>Mã đơn · '+esc(t.offerRef)+' · '+esc(t.offerIssuer)+'</small>':''}
-     <small>${Math.max(0,Math.round((t.end-t.start)/60000))} phút · ${t.by==='driver'?'Shipper báo':t.by==='team'?'Quản lý · '+esc(t.teamName):'Điều phối báo'}${t.reported!=null?' · Ban đầu '+t.reported+' đơn':''}</small></div>
+     ${t.offerRef?'<small>Văn phòng phát · '+esc(t.offerRef)+' · '+esc(t.offerIssuer)+'</small>':'<small>Shipper tự đi · không có mã đơn VP</small>'}
+     <small>${Math.max(0,Math.round((t.end-t.start)/60000))} phút · ${t.by==='driver'?'Shipper báo số đơn':t.by==='team'?'Quản lý · '+esc(t.teamName):'Điều phối báo'}${t.reported!=null?' · Ban đầu '+t.reported+' đơn':''}</small></div>
      <div><strong>${t.count} đơn${t.rate&&t.count?' × '+vnd(t.rate):''}</strong><small>${amount(t)}${pct(t)?' · '+pct(t)+'% cước':''}</small>${net(t)!=null?'<small>Shipper còn '+vnd(net(t))+'</small>':''}${t.share?'<small>'+esc(t.share.name)+(t.share.amount!=null?' · Hoa hồng '+vnd(t.share.amount):t.rate>0?' · Chờ cài mức chia':'')+'</small>':''}</div>
      <div>${pill(state(t),t.collected||t.rate===0?'green':'orange')}${t.collected?'<small>'+stamp(t.collected)+'</small>':''}</div>
      <div class="wrap gap6">${!t.collected&&!t.share?.settled?btn('edit','Sửa chuyến','btn sm',d.id,t.id)+btn('drop','Xóa chuyến','btn sm danger',d.id,t.id):''}${due(t)?btn('one','Đã thu','btn sm',d.id,t.id):''}</div>
@@ -86,18 +88,20 @@ function init(drivers,now,send,data={}){
     $('#ox-live').innerHTML=active.length?line('<b>Đang đi đơn ngoài</b> · '+active.map(d=>esc(d.name)+' ('+Math.max(0,Math.floor((now-d.since)/60000))+' phút)').join(', ')+'. Chưa tính số đơn đến khi kết thúc chuyến.','clock'):''
     selected=[]
     if(!filter.from||!filter.to||filter.from>filter.to){body.innerHTML=line('Hãy chọn khoảng ngày hợp lệ.');return}
-    selected=people.map(d=>({d,trips:(d.outside||[]).filter(t=>dt(t.end)>=filter.from&&dt(t.end)<=filter.to&&(!filter.kind||filter.kind===kind(t))).sort((a,b)=>b.end-a.end)})).filter(g=>g.trips.length)
+    const originOf=t=>t.offerRef?'office':'self'
+    selected=people.map(d=>({d,trips:(d.outside||[]).filter(t=>dt(t.end)>=filter.from&&dt(t.end)<=filter.to&&(!filter.kind||filter.kind===kind(t))&&(!filter.origin||filter.origin===originOf(t))).sort((a,b)=>b.end-a.end)})).filter(g=>g.trips.length)
     const trips=selected.flatMap(g=>g.trips)
-    const total=sum(trips,t=>t.count), missing=sum(trips.filter(pending),t=>t.count)
-    const cards=[['Đơn ngoài',total+' đơn'],['Chưa tính phí',missing+' đơn'],['Còn phải thu',vnd(sum(trips.filter(due),cost))],['Đã thu',vnd(sum(trips.filter(t=>t.collected),cost))]]
+    const self=trips.filter(t=>!t.offerRef),office=trips.filter(t=>t.offerRef)
+    const missing=sum(trips.filter(pending),t=>t.count)
+    const cards=[['Tự đi',sum(self,t=>t.count)+' đơn'],['Phí tự đi còn thu',vnd(sum(self.filter(due),cost))],['VP giao',sum(office,t=>t.count)+' đơn'],['Phí VP còn thu',vnd(sum(office.filter(due),cost))],['Chưa chốt phí',missing+' đơn'],['Đã thu',vnd(sum(trips.filter(t=>t.collected),cost))]]
     body.innerHTML=`<div class="ox-stats">${cards.map(([name,v])=>`<div class="card"><span>${name}</span><strong>${v}</strong></div>`).join('')}</div>`+
     (missing?line('Chọn mức phí cạnh tên shipper để áp dụng cho các chuyến chưa tính phí đang hiển thị. Có thể sửa từng chuyến trước khi ghi nhận đã thu.'):'')+
-    (selected.map(card).join('')||'<section class="card pad stack"><h3>Chưa có chuyến đã kết thúc trong bộ lọc</h3><p>Shipper chọn Đi đơn ngoài khi bắt đầu. Khi quay lại, chọn Rảnh và nhập số đơn đã giao trong chuyến.</p></section>')
+    (selected.map(card).join('')||'<section class="card pad stack"><h3>Chưa có chuyến đã kết thúc trong bộ lọc</h3><p>Shipper bấm Đi đơn ngoài, khi về bấm Rảnh và ghi số đơn. Đơn văn phòng phát hiện khi Tạo đơn đã giao xong. Số đơn và phí tự đi nằm ở đây và trên Tổng quan / Đối soát.</p></section>')
   }
   function csv(){
     if(!selected.length)return notify('Không có chuyến nào trong khoảng đã chọn.')
-    const rows=[['Shipper','Bắt đầu','Kết thúc','Phút','Đơn báo ban đầu','Đơn xác nhận','Phí mỗi đơn','Tổng phí','Đã thu','Chưa thu','Trạng thái','Ghi nhận thu lúc','Người báo','Mã đơn','Người tạo','Cước khách trả shipper','Cách tính phí','Tỷ lệ phí (%)','Shipper còn lại']]
-    for(const {d,trips} of selected)for(const t of trips)rows.push([d.name,stamp(t.start),stamp(t.end),Math.round((t.end-t.start)/60000),t.reported??t.count,t.count,t.rate??'',pending(t)?'':cost(t),t.collected?cost(t):0,pending(t)?'':due(t)?cost(t):0,state(t),t.collected?stamp(t.collected):'',t.by==='admin'?'Điều phối':t.by==='team'?'Quản lý · '+t.teamName:'Shipper',t.offerRef||'',t.offerIssuer||'',t.offerFare??'',feeType(t),pct(t),net(t)??''])
+    const rows=[['Shipper','Nguồn','Bắt đầu','Kết thúc','Phút','Đơn báo ban đầu','Đơn xác nhận','Phí mỗi đơn','Tổng phí','Đã thu','Chưa thu','Trạng thái','Ghi nhận thu lúc','Người báo','Mã đơn','Người tạo','Cước khách trả shipper','Cách tính phí','Tỷ lệ phí (%)','Shipper còn lại']]
+    for(const {d,trips} of selected)for(const t of trips)rows.push([d.name,t.offerRef?'Văn phòng phát':'Shipper tự đi',stamp(t.start),stamp(t.end),Math.round((t.end-t.start)/60000),t.reported??t.count,t.count,t.rate??'',pending(t)?'':cost(t),t.collected?cost(t):0,pending(t)?'':due(t)?cost(t):0,state(t),t.collected?stamp(t.collected):'',t.by==='admin'?'Điều phối':t.by==='team'?'Quản lý · '+t.teamName:'Shipper',t.offerRef||'',t.offerIssuer||'',t.offerFare??'',feeType(t),pct(t),net(t)??''])
     const quote=s=>'"'+String(s).replace(/^\s*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"'
     giveBlob(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Ryo-don-ngoai-'+filter.from+'_'+filter.to+'.csv')
   }

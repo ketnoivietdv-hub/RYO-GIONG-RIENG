@@ -223,7 +223,7 @@
       name:'COD · '+o.ref,at:o.closed,amount:o.cod,ref:o.ref,paid:o.paidAt,received:o.settled,rejected:o.rejectedAt
     }))
     for(const t of book.outside)if(t.count>0)rows.push({
-      name:'Phí ngoài · '+(t.offerRef||t.count+' đơn tự nhận'),at:t.end,amount:t.rate==null?null:t.count*t.rate,
+      name:'Phí ngoài · '+(t.offerRef||t.count+' đơn tự đi'),at:t.end,amount:t.rate==null?null:t.count*t.rate,
       trip:t.id,paid:t.paidAt,received:t.collected,rejected:t.rejectedAt
     })
     return rows.filter(r=>r.amount!==0).map(r=>({...r,stage:r.received!=null?'closed':r.paid!=null?'waiting':'due'})).sort((a,b)=>b.at-a.at)
