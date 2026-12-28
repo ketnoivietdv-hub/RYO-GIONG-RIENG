@@ -40,16 +40,16 @@ export function loginPage(error='') {
   .hint{font-size:.9rem;color:#567}
 </style></head><body><main>
 <h1>Văn phòng Ryo Giồng Riềng</h1>
-<p>Đăng nhập bằng tên admin và mật khẩu chủ. Trang shipper không dùng khóa này.</p>
+<p>Gõ mật khẩu văn phòng. Tên admin chỉ để nhớ trên máy này, không phải tài khoản shipper.</p>
 ${note}
 <form method="post" action="/dang-nhap" autocomplete="on">
 <label for="ten_dang_nhap">Tên đăng nhập</label>
 <input id="ten_dang_nhap" name="ten_dang_nhap" type="text" value="admin" maxlength="24" autocomplete="username" spellcheck="false" autocapitalize="off">
 <label for="mat_khau">Mật khẩu</label>
-<input id="mat_khau" name="mat_khau" type="password" required minlength="8" autocomplete="current-password" autofocus>
+<input id="mat_khau" name="password" type="password" required minlength="8" maxlength="80" autocomplete="current-password" autofocus>
 <button type="submit">Vào văn phòng</button>
 </form>
-<p class="hint">Máy này nhớ đăng nhập 30 ngày. F5 hoặc đóng tab rồi mở lại không cần gõ khóa. Bấm Đăng xuất khi dùng máy chung.</p>
+<p class="hint">Máy này nhớ đăng nhập 30 ngày. F5 hoặc đóng tab rồi mở lại không cần gõ lại. Bấm Đăng xuất khi dùng máy chung.</p>
 </main></body></html>`
 }
 
@@ -107,7 +107,10 @@ export function readSession(bridge, cookieHeaderValue, now=Date.now()) {
 
 function readPassword(body) {
   const raw = Buffer.isBuffer(body) ? body.toString('utf8') : String(body||'')
-  try { return new URLSearchParams(raw).get('mat_khau') || '' } catch { return '' }
+  try {
+    const q = new URLSearchParams(raw)
+    return (q.get('mat_khau') || q.get('password') || q.get('khoa') || '').trim()
+  } catch { return '' }
 }
 
 function keyDigest(value) {
@@ -146,10 +149,15 @@ export function officeAuth({bridge, loginKey, origin}) {
         return html(200, loginPage())
       }
       if (method === 'POST') {
-        const got = keyDigest(readPassword(body))
+        const secret = readPassword(body)
+        if (!secret) {
+          if (tooSoon(remote)) return html(429, loginPage('Thử lại sau một lát.'))
+          return html(401, loginPage('Nhập mật khẩu văn phòng.'))
+        }
+        const got = keyDigest(secret)
         if (got.length !== expected.length || !timingSafeEqual(got, expected)) {
           if (tooSoon(remote)) return html(429, loginPage('Thử lại sau một lát.'))
-          return html(401, loginPage('Khóa chưa đúng.'))
+          return html(401, loginPage('Mật khẩu chưa đúng.'))
         }
         return html(302, '', {Location: origin+'/#fleet', 'Set-Cookie': cookieHeader(signSession(bridge), origin)})
       }

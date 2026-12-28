@@ -132,6 +132,7 @@ test('Phiên văn phòng ký HMAC, không tin header giả', () => {
   assert.match(loginPage('Sai'), /Tên đăng nhập/)
   assert.match(loginPage(), /autocomplete="on"/)
   assert.match(loginPage(), /minlength="8"/)
+  assert.match(loginPage(), /name="password"/)
   assert.match(loginPage(), /value="admin"/)
 })
 
@@ -183,6 +184,20 @@ test('Văn phòng bắt đăng nhập; shipper vẫn mở bằng mã', async () 
     body: Buffer.from('mat_khau=sai-mat-khau-123')
   })
   assert.equal(wrong.status, 401)
+  assert.match(await wrong.text(), /Mật khẩu chưa đúng/)
+  const blank = await request('office', '/dang-nhap', {
+    method: 'POST',
+    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
+    body: Buffer.from('ten_dang_nhap=admin')
+  })
+  assert.equal(blank.status, 401)
+  assert.match(await blank.text(), /Nhập mật khẩu văn phòng/)
+  const alias = await request('office', '/dang-nhap', {
+    method: 'POST',
+    headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
+    body: Buffer.from('ten_dang_nhap=admin&password='+encodeURIComponent(loginKey))
+  })
+  assert.equal(alias.status, 302)
   const named = await request('office', '/dang-nhap', {
     method: 'POST',
     headers: {origin: sites.office, 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin'},
