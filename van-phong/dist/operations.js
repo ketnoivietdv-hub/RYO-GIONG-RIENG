@@ -95,7 +95,7 @@
     <section class="card pad stack">
       <div class="between wrap">
         <div><h2>Tổng quan hôm nay</h2><p class="small">${niceDay(date(data.now))} · Giờ Việt Nam</p></div>
-        ${link('receipts','Đối soát','file-check','btn sm')}
+        <div class="wrap">${link('receipts','Đối soát','file-check','btn sm')}${link('report','Bảng kê','calendar-range','btn sm')}</div>
       </div>
     </section>
     <div class="op-day-counts">
@@ -113,7 +113,7 @@
         <h3>Còn phải thu</h3>
         <p class="op-day-total">${amount(s.cod+s.fees)}</p>
         <div class="op-day-split"><span>COD ${amount(s.cod)}</span><span>Phí tự đi ${amount(s.walkedDue)}</span><span>Phí VP giao ${amount(s.dispatchedDue)}</span></div>
-        <div class="wrap gap6">${link('receipts','Mở Đối soát','file-check','btn sm primary')}${link('outside','Đơn ngoài','route','btn sm')}</div>
+        <div class="wrap gap6">${link('receipts','Mở Đối soát','file-check','btn sm primary')}${link('report','Bảng kê','calendar-range','btn sm')}${link('outside','Đơn ngoài','route','btn sm')}</div>
       </section>
     </div>
   </div>`
