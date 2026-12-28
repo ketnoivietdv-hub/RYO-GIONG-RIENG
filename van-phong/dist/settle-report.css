@@ -1,0 +1,9 @@
+/* Bảng kê tuần/tháng — reuse Đối soát metrics, table of people not daily lines. */
+.st-scan{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)}
+#st-metrics .sr-metric{flex-direction:column;align-items:flex-start;gap:4px}
+#st-metrics .sr-metric b{font-size:clamp(1.05rem,1.5vw,1.3rem)}
+.st-person .rc-due{padding-top:4px}
+@media(max-width:720px){
+  .st-scan{grid-template-columns:1fr 1fr}
+  .st-scan .field:last-child{grid-column:1/-1}
+}

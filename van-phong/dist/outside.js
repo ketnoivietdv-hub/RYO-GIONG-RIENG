@@ -40,7 +40,7 @@ function render(drivers,now){
   return `<div id="ox" class="stack">
    <section class="card pad stack">
    <div class="between wrap"><div><h2>Đơn ngoài</h2><p class="small">Số đơn và phí · Tách shipper tự đi với đơn văn phòng phát · Ngày kết thúc chuyến · ${time(now)}</p></div>
-   <div class="wrap"><button type="button" data-fleet="refresh" class="btn sm">${icon('refresh-cw',16)} Làm mới</button><button type="button" data-fleet="tab" data-id="receipts" class="btn sm">Đối soát</button><button type="button" data-fleet="tab" data-id="commission" class="btn sm">Hoa hồng</button>${btn('csv','Xuất CSV','btn sm primary')}</div></div>
+   <div class="wrap"><button type="button" data-fleet="refresh" class="btn sm">${icon('refresh-cw',16)} Làm mới</button><button type="button" data-fleet="tab" data-id="receipts" class="btn sm">Đối soát</button><button type="button" data-fleet="tab" data-id="report" class="btn sm">Bảng kê</button><button type="button" data-fleet="tab" data-id="commission" class="btn sm">Hoa hồng</button>${btn('csv','Xuất CSV','btn sm primary')}</div></div>
    <div class="ox-filters">
    <label>Từ ngày<input type="date" id="ox-from" value="${filter.from}"></label>
    <label>Đến ngày<input type="date" id="ox-to" value="${filter.to}"></label>
