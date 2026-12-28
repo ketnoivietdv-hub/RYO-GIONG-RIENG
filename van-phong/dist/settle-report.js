@@ -1,4 +1,4 @@
-/* Week/month shipper settlement sheet. Read-only totals; daily chốt stays on Đối soát. */
+/* Shipper settlement sheet. Read-only totals; daily chốt stays on Đối soát. */
 ;(() => {
   'use strict'
   const dayMs=864e5
@@ -6,11 +6,13 @@
   const nice=s=>s.split('-').reverse().join('/')
   const money=n=>n.toLocaleString('vi-VN')+' ₫'
   function monthBounds(today){
-    const from=today.slice(0,7)+'-01'
-    return {from,to:today}
+    return {from:today.slice(0,7)+'-01',to:today}
   }
   function weekBounds(today,now){
     return {from:date(now-6*dayMs),to:today}
+  }
+  function dayBounds(today){
+    return {from:today,to:today}
   }
   function inRange(day,from,to){
     return !!day&&(!from||day>=from)&&(!to||day<=to)
@@ -102,12 +104,25 @@
   }
   function bounds(span,now,from,to){
     const today=date(now)
+    if(span==='day')return dayBounds(today)
     if(span==='week')return weekBounds(today,now)
     if(span==='month')return monthBounds(today)
     return {from,to}
   }
+  function caption(view){
+    if(!view.from||!view.to)return 'Giờ Việt Nam'
+    if(view.from===view.to)return nice(view.from)+' · Giờ Việt Nam'
+    return nice(view.from)+' – '+nice(view.to)+' · Giờ Việt Nam'
+  }
+  function hint(view){
+    if(view.span==='day')return 'Đang lọc một ngày. Đổi ô ngày để xem ngày khác. Tổng quan vẫn chỉ hôm nay.'
+    if(view.span==='week')return 'Tuần = 7 ngày gần nhất. Đổi ô ngày sẽ chuyển sang khoảng tự chọn.'
+    if(view.span==='month')return 'Tháng = từ mùng 1 đến hôm nay. Đổi ô ngày sẽ chuyển sang khoảng tự chọn.'
+    return 'Tự chọn từ ngày đến ngày. Ngày kết thúc phải bằng hoặc sau ngày bắt đầu. Chốt từng khoản ở Đối soát.'
+  }
   function draw(root,drivers,now,view){
     const today=date(now)
+    root.dataset.span=view.span
     if(view.from&&view.to&&view.from>view.to){
       $('#st-metrics').innerHTML=''
       $('#st-list').innerHTML='<div class="fl-alert">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</div>'
@@ -126,7 +141,7 @@
       metric('Đã thu trong kỳ',money(got))+
       (miss?metric('Thiếu số liệu',miss+' đơn'):'')+
       metric('Shipper',String(shown.length))
-    for(const b of root.querySelectorAll('[data-settle]')){
+    for(const b of root.querySelectorAll('#st-ranges [data-settle]')){
       const on=b.dataset.settle===view.span
       b.classList.toggle('active',on)
       b.setAttribute('aria-pressed',String(on))
@@ -135,10 +150,11 @@
     $('#st-to').value=view.to
     $('#st-to').max=today
     $('#st-from').max=today
-    $('#st-span').textContent=nice(view.from)+' – '+nice(view.to)+' · Giờ Việt Nam'
+    $('#st-span').textContent=caption(view)
+    $('#st-hint').textContent=hint(view)
     if(!shown.length){
       $('#st-list').innerHTML=`<div class="card empty">${icon('calendar-range',28)}<h3>${view.driver?'Shipper này không phát sinh trong kỳ đã chọn':'Kỳ này chưa có đơn để cộng sổ'}</h3>
-        <p>Chọn tuần hoặc tháng khác. Số đơn tự đi lấy khi shipper bấm Rảnh. COD và phí giống Đối soát — khoản thiếu số liệu không gộp vào cần thu.</p>
+        <p>Chọn Ngày, Tuần, Tháng hoặc Từ ngày đến ngày. Số đơn tự đi lấy khi shipper bấm Rảnh. COD và phí giống Đối soát — khoản thiếu số liệu không gộp vào cần thu.</p>
         <div class="wrap"><button type="button" class="btn sm" data-fleet="tab" data-id="receipts">Mở Đối soát</button>
         <button type="button" class="btn sm" data-fleet="tab" data-id="outside">Đơn ngoài</button></div></div>`
       return
@@ -149,17 +165,17 @@
   function render(drivers,now){
     const today=date(now)
     const week=weekBounds(today,now)
-    return `<div id="st-board" class="stack sr-board">
+    return `<div id="st-board" class="stack sr-board" data-span="week">
       <section class="card pad stack">
         <div class="between wrap">
-          <div><h2>Bảng kê tuần / tháng</h2><p class="small" id="st-span">Cộng sổ với từng shipper · không chốt tiền ở đây</p></div>
+          <div><h2>Bảng kê</h2><p class="small" id="st-span">Cộng sổ với từng shipper · không chốt tiền ở đây</p></div>
           <div class="wrap">
             <button type="button" class="btn sm" data-fleet="refresh">${icon('refresh-cw',16)} Làm mới</button>
             <button type="button" class="btn sm" data-settle="csv">${icon('download',16)} CSV</button>
             <button type="button" class="btn sm" data-fleet="tab" data-id="receipts">Đối soát ngày</button>
           </div>
         </div>
-        <div class="wrap gap6" id="st-ranges">${chip('week','Tuần này',true)}${chip('month','Tháng này',false)}</div>
+        <div class="wrap gap6" id="st-ranges">${chip('day','Ngày',false)}${chip('week','Tuần',true)}${chip('month','Tháng',false)}${chip('range','Từ ngày đến ngày',false)}</div>
         <div class="sr-filters st-scan">
           ${field('Từ ngày',`<input type="date" id="st-from" value="${week.from}" max="${today}">`)}
           ${field('Đến hết ngày',`<input type="date" id="st-to" value="${week.to}" max="${today}">`)}
@@ -167,7 +183,7 @@
             [...drivers].sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')
           }</select>`)}
         </div>
-        <p class="small">Tuần này = 7 ngày gần nhất. Tháng này = từ mùng 1. Ngày theo giờ Việt Nam, theo ngày kết thúc chuyến / hoàn tất đơn. Chốt từng khoản ở Đối soát.</p>
+        <p class="small" id="st-hint">Ngày = một ngày. Tuần = 7 ngày gần nhất. Tháng = từ mùng 1. Từ ngày đến ngày = tự chọn khoảng. Giờ Việt Nam, theo ngày kết thúc chuyến / hoàn tất đơn. Tổng quan vẫn chỉ hôm nay. Chốt từng khoản ở Đối soát.</p>
         <div class="sr-metrics" id="st-metrics"></div>
       </section>
       <div id="st-list" class="stack"></div>
@@ -180,17 +196,28 @@
     const view={span:'week',driver:'',...weekBounds(today,now),rows:[]}
     function paint(){draw(root,drivers,now,view)}
     paint()
-    $('#st-from').onchange=()=>{view.from=$('#st-from').value;view.span='custom';paint()}
-    $('#st-to').onchange=()=>{view.to=$('#st-to').value;view.span='custom';paint()}
+    $('#st-from').onchange=()=>{
+      const val=$('#st-from').value
+      if(view.span==='day'){view.from=val;view.to=val}
+      else{view.from=val;view.span='range'}
+      paint()
+    }
+    $('#st-to').onchange=()=>{
+      const val=$('#st-to').value
+      if(view.span==='day'){view.from=val;view.to=val}
+      else{view.to=val;view.span='range'}
+      paint()
+    }
     $('#st-driver').onchange=()=>{view.driver=$('#st-driver').value;paint()}
     root.onclick=e=>{
       const b=e.target.closest('[data-settle]')
       if(!b)return
       const cmd=b.dataset.settle
-      if(cmd==='week'||cmd==='month'){
+      if(cmd==='day'||cmd==='week'||cmd==='month'||cmd==='range'){
         view.span=cmd
         Object.assign(view,bounds(cmd,now,view.from,view.to))
         paint()
+        if(cmd==='range')$('#st-from').focus()
         return
       }
       if(cmd!=='csv')return

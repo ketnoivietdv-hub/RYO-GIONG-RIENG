@@ -432,7 +432,7 @@
     return `<div id="rc-board" class="stack sr-board">
       <section class="card pad stack">
         <div class="between wrap">
-          <div><h2>Thu từ shipper</h2><p class="small">Chốt từng ngày. Cộng sổ tuần/tháng ở Bảng kê.</p></div>
+          <div><h2>Thu từ shipper</h2><p class="small">Chốt từng ngày. Cộng sổ theo ngày, tuần, tháng ở Bảng kê.</p></div>
           <div class="wrap">${refresh}${rc('csv','CSV','btn sm','download')}<button type="button" class="btn sm" data-fleet="tab" data-id="report">${icon('calendar-range',16)} Bảng kê</button></div>
         </div>
         <div class="wrap gap6" id="rc-ranges">${rc('open','Cần thu','chip')}${rc('pending','Chờ xác nhận','chip')}${rc('missing','Thiếu số liệu','chip')}${rc('paid','Đã nhận','chip')}${rc('today','Hôm nay','chip')}</div>
