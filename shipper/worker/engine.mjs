@@ -665,7 +665,7 @@ function offerCard(o,now) {
 }
 function offerRecord(o,now) {
   const {teamId,teamName,createdBy,details,senderPhone='',receiverPhone='',driverId,driverName,taken,closed,closedBy}=o
-  return {...offerCard(o,now),teamId,teamName,createdBy,details,senderPhone,receiverPhone,driverId,driverName,taken,closed,closedBy,
+  return {...offerCard(o,now),teamId,teamName,createdBy,authorTeam:o.authorTeam||null,details,senderPhone,receiverPhone,driverId,driverName,taken,closed,closedBy,
     prioritySeconds:o.prioritySeconds??0,priorityCount:o.priorityIds?.length??0}
 }
 function offerContacts(o) {

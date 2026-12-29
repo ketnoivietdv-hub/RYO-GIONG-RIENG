@@ -12,6 +12,9 @@
  let snapshot=null
  function summarize(data){
   const {now,drivers,offers=[],shifts=[]}=data
+  const liveOffers=offers.filter(o=>o.state==='taken'||(o.state==='open'&&o.expires>now))
+  const liveTeam=liveOffers.filter(o=>o.authorTeam)
+  const liveWho=liveTeam.map(o=>o.createdBy+(o.driverName?' · '+o.driverName:'')).filter((n,i,a)=>a.indexOf(n)===i).join(' · ')
   const roster=drivers.filter(d=>d.enabled&&d.status!=='off')
   const open=offers.filter(o=>o.state==='open'&&o.expires>now)
   const free=roster.filter(d=>d.status==='free').length
@@ -67,7 +70,7 @@
     }
   }
   const walkedWho=[...walkedBy].map(([name,n])=>name+' '+n).join(' · ')
-  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,walkedWho,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,walkedMissToday,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
+  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,walkedWho,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,walkedMissToday,liveDispatch:liveOffers.length,liveDispatchTeam:liveTeam.length,liveWho,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
  }
  function watch(data){
   snapshot={data,stats:summarize(data)}
@@ -100,7 +103,10 @@
     </section>
     <div class="op-day-counts">
       ${tile('Đơn app Ryo',s.ryoDone,'Giao xong trên app Ryo','tab','orders','package')}
-      ${tile('Đơn văn phòng giao ngoài',s.dispatched,s.dispatched||s.dispatchedDue?'Phí VP còn thu '+amount(s.dispatchedDue):'Tạo đơn, shipper nhận','tab','offers','send')}
+      ${tile('Đơn văn phòng giao ngoài',s.dispatched+s.liveDispatch,
+        (s.liveDispatch?(s.liveDispatch+' đang giao'+(s.liveDispatchTeam?' · Quản lý '+(s.liveWho||''):'')+' · '):'')+
+        (s.dispatched||s.dispatchedDue?'Đã giao hôm nay '+s.dispatched+' · Phí VP còn thu '+amount(s.dispatchedDue):s.liveDispatch?'Mở Tạo đơn để xem đơn quản lý':'Tạo đơn, shipper nhận'),
+        'tab','offers','send')}
       ${tile('Đơn shipper tự đi',s.walked,(s.walked||s.walkedDue||s.walkedMissToday?(s.walkedWho?s.walkedWho+' · ':'')+'Phí còn thu '+amount(s.walkedDue)+(s.walkedMissToday?' · '+s.walkedMissToday+' đơn hôm nay chưa chốt phí':''):'Bấm Đi đơn ngoài, về Rảnh ghi số đơn'),'tab','outside','route')}
     </div>
     <div class="op-day-money">
