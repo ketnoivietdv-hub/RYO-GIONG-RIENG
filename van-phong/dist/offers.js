@@ -142,7 +142,7 @@
       ${open?`<small class="of-priority" data-priority-until="${Number(o.priorityUntil)||0}" data-priority-count="${Number(o.priorityCount)||0}"></small>`:''}
       <div class="of-meta">
         ${o.driverName?`<div class="row">${icon('user-round',16)} <b>${esc(o.driverName)}</b><small>${o.taken===o.created?'Giao thẳng':'Nhận lúc'} ${time.format(o.taken)}</small></div>`:''}
-        <small>${esc(audience(o))} · ${esc(o.createdBy)} tạo lúc ${stamp(o.created)}</small>
+        <small>${esc(audience(o))} · ${o.authorTeam?`<span class="pill orange">Quản lý</span> ${esc(o.createdBy)}`:`<span class="pill">Văn phòng</span>`} tạo lúc ${stamp(o.created)}</small>
         ${o.closedBy?`<small>${state==='done'?'Hoàn tất':o.driverId?'Hủy đơn':'Thu hồi'} · ${esc(o.closedBy)}</small>`:''}
         ${o.details&&['open','taken'].includes(state)?button('private','Xem ghi chú riêng',o.id,'link','lock-keyhole'):''}
       </div>
@@ -167,8 +167,9 @@
             ${n?'<p class="small">Dán tin Fanpage/Zalo vào form tạo đơn để điền SĐT và khu vực. Tự nhận tin từ app Meta/Zalo OA chưa bật — cần khóa riêng, hỏi trước khi mở. Shipper bật báo nền trên trang chấm công để nhận đơn mới khi khóa màn hình.</p>':tab('board','Mở Điều phối')}</div>
         </div>
         ${data.offers.length?`<div class="fl-filters">
-          <label class="fl-search">${icon('search',16)}<input id="offer-search" type="search" aria-label="Tìm đơn ngoài" placeholder="Mã, khu vực, nội dung, SĐT, shipper" maxlength="80" autocomplete="off"></label>
-          <div class="wrap gap6" id="offer-filters"></div></div>`:''}
+          <label class="fl-search">${icon('search',16)}<input id="offer-search" type="search" aria-label="Tìm đơn ngoài" placeholder="Mã, khu vực, nội dung, SĐT, shipper, quản lý" maxlength="80" autocomplete="off"></label>
+          <div class="wrap gap6" id="offer-filters"></div>
+          <div class="wrap gap6" id="offer-origin"></div></div>`:''}
       </section>
       <div id="offer-list"></div>
       <div class="center" id="offer-more" hidden>${button('more','Xem thêm','','btn sm','chevron-down')}</div>
@@ -180,14 +181,15 @@
     const root=$('#of-board')
     if(!root)return
     const fleet=root.closest('#fleet') || root
-    const view=filters.get(fleet)||{state:'all',query:'',limit:24}
+    const view=filters.get(fleet)||{state:'all',origin:'all',query:'',limit:24}
     filters.set(fleet,view)
     const teams=(data.teams||[]).filter(t=>t.enabled)
     const groupUrl=publicLink(data.groupUrl)
     const finalRates=new Map()
     for(const d of drivers)for(const t of d.outside||[])if(t.offerRef)finalRates.set(t.offerRef,{rate:t.rate,rateMode:t.rateMode??(t.rate==null?'later':'flat'),rateBps:t.rateBps??null})
     const offers=data.offers.map(o=>o.state==='done'&&finalRates.has(o.ref)?{...o,...finalRates.get(o.ref)}:o)
-    const board=$('#offer-list'), chips=$('#offer-filters'), query=$('#offer-search')
+    const board=$('#offer-list'), chips=$('#offer-filters'), origin=$('#offer-origin'), query=$('#offer-search')
+    const fromTeam=o=>!!o.authorTeam
     const offset=Date.now()-now
     const clock=()=>Date.now()-offset
     const order={open:0,taken:1,done:2,cancelled:2,expired:2}
@@ -209,17 +211,26 @@
       const at=clock()
       const rows=offers.map(o=>({o,state:stateOf(o,at)})).filter(r=>Object.hasOwn(stages,r.state))
       const q=fold(view.query)
-      const list=rows.filter(({o,state})=>(view.state==='all'||view.state===state)&&
+      const scoped=rows.filter(({o})=>view.origin==='all'||(view.origin==='team'?fromTeam(o):!fromTeam(o)))
+      const list=scoped.filter(({o,state})=>(view.state==='all'||view.state===state)&&
         (!q||fold([o.ref,o.from,o.to,o.contents,o.senderPhone,o.receiverPhone,o.teamName,o.driverName,o.createdBy].join(' ')).includes(q)))
       list.sort((a,b)=>order[a.state]-order[b.state]||b.o.created-a.o.created)
       if(chips)chips.innerHTML=Object.entries({all:['Tất cả'],...stages}).map(([key,[label]])=>{
         const on=key===view.state
-        const count=key==='all'?rows.length:rows.filter(r=>r.state===key).length
+        const count=key==='all'?scoped.length:scoped.filter(r=>r.state===key).length
         return `<button type="button" class="chip${on?' active':''}" aria-pressed="${on}" data-offer-filter="${key}">${label}<b>${count}</b></button>`
       }).join('')
+      if(origin){
+        const nTeam=rows.filter(({o})=>fromTeam(o)).length, nOffice=rows.length-nTeam
+        origin.innerHTML=[['all','Tất cả nguồn',rows.length],['team','Quản lý tạo',nTeam],['office','Văn phòng tạo',nOffice]].map(([key,label,count])=>{
+          const on=key===view.origin
+          return `<button type="button" class="chip${on?' active':''}" aria-pressed="${on}" data-offer-origin="${key}">${label}<b>${count}</b></button>`
+        }).join('')
+      }
       board.innerHTML=list.length ? list.slice(0,view.limit).map(({o,state})=>card(o,state)).join('') :
         `<section class="card empty of-empty">${icon('package',28)}${!offers.length?
           '<h3>Chưa tạo đơn nào</h3><p>Chọn Tạo đơn để nhập khu vực, nội dung cần mua, SĐT, phí và shipper sẽ chạy đơn. Bạn sẽ xem lại trước khi gửi.</p>':
+          view.origin==='team'?'<h3>Chưa có đơn quản lý tạo</h3><p>Đơn quản lý tạo trên /quan-ly hiện ở đây. Chọn Tất cả nguồn nếu đang lọc.</p>'+button('clear','Xóa bộ lọc','','link'):
           '<h3>Không có đơn phù hợp</h3>'+button('clear','Xóa bộ lọc','','link')}</section>`
       $('#offer-more').hidden=list.length<=view.limit
       countdown()
@@ -466,11 +477,12 @@
       }
     }
     root.onclick=async e=>{
-      const b=e.target.closest('[data-offer],[data-offer-filter]')
+      const b=e.target.closest('[data-offer],[data-offer-filter],[data-offer-origin]')
       if(!b)return
-      const {offer:action,id,offerFilter}=b.dataset
+      const {offer:action,id,offerFilter,offerOrigin}=b.dataset
       if(offerFilter){view.state=offerFilter;view.limit=24;draw();return}
-      if(action==='clear'){view.state='all';view.query=query.value='';view.limit=24;draw();return}
+      if(offerOrigin){view.origin=offerOrigin;view.limit=24;draw();return}
+      if(action==='clear'){view.state='all';view.origin='all';view.query=query.value='';view.limit=24;draw();return}
       if(action==='more'){view.limit+=24;return draw()}
       if(action==='add')return editor()
       const o=offers.find(item=>item.id===id)
