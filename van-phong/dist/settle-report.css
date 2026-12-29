@@ -1,9 +1,33 @@
-/* Bảng kê tuần/tháng — reuse Đối soát metrics, table of people not daily lines. */
+/* Bảng kê cộng sổ — bảng tổng + chi tiết từng đơn. */
 .st-scan{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)}
 #st-metrics .sr-metric{flex-direction:column;align-items:flex-start;gap:4px}
 #st-metrics .sr-metric b{font-size:clamp(1.05rem,1.5vw,1.3rem)}
-.st-person .rc-due{padding-top:4px}
+.st-scroll{overflow:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.st-sheet{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem}
+.st-sheet th,.st-sheet td{border:1px solid #e2e8ee;padding:8px 10px;text-align:left;vertical-align:top}
+.st-sheet thead th{background:#f4f7fa;font-size:.78rem;letter-spacing:.02em;text-transform:uppercase;color:#4d5d6e;white-space:nowrap}
+.st-sheet tfoot th,.st-sheet tfoot td{background:#eef6f3;font-weight:700}
+.st-sheet .st-num{text-align:right;white-space:nowrap}
+.st-sheet .st-need{color:#006d57}
+.st-person .st-person-money{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px var(--sr-gap,22px) 8px}
+.st-person-money>div{padding:12px 14px;background:#f6f8fb;border:1px solid #edf1f6;border-radius:12px}
+.st-person-money small{display:block;margin:0 0 4px;font-size:.78rem;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#5a6879}
+.st-person-money b{display:block;font-size:clamp(1.05rem,1.6vw,1.28rem);letter-spacing:-.03em}
+.st-person-money .st-need b{color:#006d57}
+.st-split{margin:0;padding:0 var(--sr-gap,22px) 10px}
+.st-lines{margin:0;padding:0 var(--sr-gap,22px) 14px;border-top:1px solid var(--sr-rule,#e7edf1)}
+.st-lines summary{cursor:pointer;padding:10px 0;font-weight:650;color:#1f4d44}
+.st-detail{margin-top:4px}
+.st-detail th{text-transform:none;letter-spacing:0;font-size:.8rem}
 @media(max-width:720px){
   .st-scan{grid-template-columns:1fr 1fr}
   .st-scan .field:last-child{grid-column:1/-1}
+  .st-person .st-person-money{grid-template-columns:1fr 1fr}
+  .st-sheet{font-size:.82rem}
+  .st-sheet th,.st-sheet td{padding:7px 8px}
+}
+@media print{
+  #bar,nav,.nav,[data-act],#fleet .fl-tabs,button,.chip,#st-hint,.st-lines summary{display:none!important}
+  .st-lines{display:block}
+  .st-scroll{overflow:visible}
 }
