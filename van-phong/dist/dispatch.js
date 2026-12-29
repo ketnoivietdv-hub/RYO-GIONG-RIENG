@@ -448,6 +448,16 @@
       }
       if (action==='tab') {if(openDialog())closeModal();if (tab!==id)selectTab(id);return}
       if(action==='focus'){closeModal();tab='board';scope='all';search=d.name;person='';history.replaceState(null,'','#fleet');paint();poll();return}
+      if(action==='live'){
+        closeModal()
+        tab='board'
+        scope=id||'all'
+        search='';person='';limit=30
+        history.replaceState(null,'','#fleet')
+        paint()
+        if(canPoll())poll()
+        return
+      }
       if(action==='attention')return window.ryoOps.show(data)
       if (action==='filter'||action==='clear') {
         scope=action==='clear'?'all':id

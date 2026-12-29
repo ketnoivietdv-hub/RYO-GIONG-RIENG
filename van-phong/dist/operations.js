@@ -17,8 +17,12 @@
   const liveWho=liveTeam.map(o=>o.createdBy+(o.driverName?' · '+o.driverName:'')).filter((n,i,a)=>a.indexOf(n)===i).join(' · ')
   const roster=drivers.filter(d=>d.enabled&&d.status!=='off')
   const open=offers.filter(o=>o.state==='open'&&o.expires>now)
-  const free=roster.filter(d=>d.status==='free').length
-  const outside=roster.filter(d=>d.status==='outside')
+  const freeList=roster.filter(d=>d.status==='free')
+  const busyList=roster.filter(d=>d.status==='ryo')
+  const outList=roster.filter(d=>d.status==='outside')
+  const restList=roster.filter(d=>d.status==='break')
+  const free=freeList.length
+  const outside=outList
   const late=outside.filter(d=>now-d.since>=2700000).sort((a,b)=>a.since-b.since)
   const pending=shifts.filter(s=>s.state==='pending'&&s.start>now).length
   const orders=drivers.flatMap(d=>d.orders)
@@ -36,11 +40,14 @@
   if(missing)issues.push(['orders','file-pen-line',missing+' đơn thiếu số tiền','Nhập đủ cước và COD còn thiếu.'])
   for(const d of late)issues.unshift(['focus','timer',d.name+' · '+Math.floor((now-d.since)/60000)+' phút','Đang đi đơn ngoài từ '+clock(d.since)+'. Kiểm tra khi shipper đã dừng xe.',d.id])
   const today=date(now)
-  let ryoDone=0,dispatched=0,walked=0,gotCod=0,gotFee=0,walkedGot=0,dispatchedGot=0,walkedDue=0,dispatchedDue=0,walkedMiss=0,walkedMissToday=0
+  let ryoDone=0,ryoFee=0,dispatched=0,walked=0,gotCod=0,gotFee=0,walkedGot=0,dispatchedGot=0,walkedDue=0,dispatchedDue=0,walkedMiss=0,walkedMissToday=0,earnOffice=0,earnWalked=0
   const walkedBy=new Map()
   for(const d of drivers){
     for(const o of d.orders||[]){
-      if(o.state==='done'&&date(o.closed)===today)ryoDone++
+      if(o.state==='done'&&date(o.closed)===today){
+        ryoDone++
+        if(o.fee>0)ryoFee+=o.fee
+      }
       if(o.settled!=null&&date(o.settled)===today)gotCod+=o.cod||0
     }
     for(const t of d.outside||[]){
@@ -51,8 +58,12 @@
         if(self){
           walked+=n
           walkedBy.set(d.name,(walkedBy.get(d.name)||0)+n)
+          if(fee)earnWalked+=fee
         }
-        else dispatched+=n
+        else {
+          dispatched+=n
+          if(fee)earnOffice+=fee
+        }
       }
       if(t.collected!=null&&date(t.collected)===today&&fee){
         gotFee+=fee
@@ -70,44 +81,79 @@
     }
   }
   const walkedWho=[...walkedBy].map(([name,n])=>name+' '+n).join(' · ')
-  return {issues,roster,free,outside,late,ryoDone,dispatched,walked,walkedWho,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,walkedMissToday,liveDispatch:liveOffers.length,liveDispatchTeam:liveTeam.length,liveWho,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
+  const earn=ryoFee+earnOffice+earnWalked
+  return {issues,roster,free,freeList,busyList,outList,restList,outside,late,ryoDone,ryoFee,dispatched,walked,walkedWho,gotCod,gotFee,got:gotCod+gotFee,walkedGot,dispatchedGot,walkedDue,dispatchedDue,walkedMiss,walkedMissToday,earn,earnOffice,earnWalked,liveDispatch:liveOffers.length,liveDispatchTeam:liveTeam.length,liveWho,claims,pending,cod:cod.reduce((a,x)=>a+x.cod,0),fees:due.reduce((a,x)=>a+x.count*x.rate,0)}
  }
  function watch(data){
   snapshot={data,stats:summarize(data)}
   if(snapshot.stats.issues.length)document.querySelector('#bar [data-act="bell"]')?.classList.add('bell')
  }
  function forget(data){if(snapshot?.data===data)snapshot=null}
+ function who(list){
+  return list.length?list.map(d=>d.name).join(' · '):''
+ }
  function cards(data){
   const s=snapshot?.data===data?snapshot.stats:summarize(data)
   const block=(title,value,sub,action,id,glyph,color)=>`<button type="button" data-fleet="${action}" data-id="${id}" class="ops-stat card">
     <span class="badge-icon ${color}">${icon(glyph,20)}</span><span><small>${title}</small><strong>${value}</strong><small>${sub}</small></span>
   </button>`
+  const ngoai=who(s.outList)||(s.outside.length?'Đang đi':'Không ai đang đi')
   return `<div class="ops-stats">
-    ${block('Shipper rảnh',s.free+' / '+s.roster.length,'trong ca','filter','free','user-round','green')}
-    ${block('Đang đi ngoài',s.outside.length,s.outside.length?(s.late.length?s.late.length+' chuyến từ 45 phút · ':'')+'Chưa ghi số đến khi Rảnh':'Không ai đang đi','filter','outside','route','orange')}
-    ${block('Đơn hôm nay',String(s.ryoDone+s.dispatched+s.walked),'Ryo '+s.ryoDone+' · VP giao '+s.dispatched+' · Tự đi '+s.walked,'tab','glance','package-check','blue')}
+    ${block('Trong ca',String(s.roster.length),'Rảnh '+s.free+(who(s.freeList)?' · '+who(s.freeList):'')+' · Bận '+s.busyList.length+(who(s.busyList)?' · '+who(s.busyList):'')+' · Ngoài '+s.outside.length,'tab','glance','user-round','green')}
+    ${block('Đang đi ngoài',String(s.outside.length),s.outside.length?(s.late.length?s.late.length+' chuyến từ 45 phút · ':'')+ngoai:'Không ai đang đi','filter','outside','route','orange')}
+    ${block('Đơn hôm nay',String(s.ryoDone+s.dispatched+s.walked),'Ryo '+s.ryoDone+' · Ngoài '+(s.dispatched+s.walked)+' · Doanh thu '+amount(s.earn),'tab','glance','package-check','blue')}
     ${block('Còn thu',amount(s.cod+s.fees),'COD '+amount(s.cod)+' · Phí '+amount(s.fees),'tab','receipts','file-check','purple')}
    </div>${s.issues.length?`<button class="ops-focus" data-fleet="attention" type="button">${icon('bell-ring',19)}<span class="grow"><b>${esc(s.issues[0][2])}</b>${s.issues.length>1?' · Còn '+(s.issues.length-1)+' mục cần xem':''}</span> Xem ${icon('arrow-right',16)}</button>`:''}`
+ }
+ function pills(list){
+  if(!list.length)return '<span class="op-none">Không ai</span>'
+  return list.map(d=>`<button type="button" class="op-pill" data-fleet="focus" data-id="${esc(d.id)}">${esc(d.name)}</button>`).join('')
+ }
+ function liveCol(title,count,list,tone,scope,note){
+  return `<div class="card op-live-col ${tone}">
+    <button type="button" class="op-live-head" data-fleet="live" data-id="${scope}">
+      <small>${esc(title)}</small><strong>${count}</strong>${note?`<small>${esc(note)}</small>`:''}
+    </button>
+    <div class="op-pills">${pills(list)}</div>
+  </div>`
  }
  function dayBoard(data){
   const s=snapshot?.data===data?snapshot.stats:summarize(data)
   const tile=(title,value,note,action,id,glyph)=>`<button type="button" class="card op-day-tile" data-fleet="${action}" data-id="${id}">
     <span class="badge-icon blue">${icon(glyph,20)}</span><small>${esc(title)}</small><strong>${esc(String(value))}</strong><small>${esc(note)}</small>
   </button>`
+  const ngoai=s.dispatched+s.walked
   return `<div id="op-day-board" class="stack op-day">
     <section class="card pad stack">
       <div class="between wrap">
-        <div><h2>Tổng quan hôm nay</h2><p class="small">${niceDay(date(data.now))} · Giờ Việt Nam</p></div>
+        <div><h2>Tổng quan hôm nay</h2><p class="small">${niceDay(date(data.now))} · Giờ Việt Nam · Nhìn vào là biết ai đang chạy</p></div>
         <div class="wrap">${link('receipts','Đối soát','file-check','btn sm')}${link('report','Bảng kê','calendar-range','btn sm')}</div>
       </div>
     </section>
+    <div class="op-live">
+      ${liveCol('Đang trong ca',s.roster.length,s.roster,'','all','Rảnh '+s.free+' · Bận '+s.busyList.length+' · Ngoài '+s.outside.length+(s.restList.length?' · Nghỉ '+s.restList.length:''))}
+      ${liveCol('Rảnh',s.free,s.freeList,'green','free')}
+      ${liveCol('Bận · đơn Ryo',s.busyList.length,s.busyList,'blue','ryo')}
+      ${liveCol('Đi đơn ngoài',s.outside.length,s.outList,'orange','outside',s.late.length?s.late.length+' chuyến từ 45 phút':'')}
+    </div>
     <div class="op-day-counts">
       ${tile('Đơn app Ryo',s.ryoDone,'Giao xong trên app Ryo','tab','orders','package')}
-      ${tile('Đơn văn phòng giao ngoài',s.dispatched+s.liveDispatch,
-        (s.liveDispatch?(s.liveDispatch+' đang giao'+(s.liveDispatchTeam?' · Quản lý '+(s.liveWho||''):'')+' · '):'')+
-        (s.dispatched||s.dispatchedDue?'Đã giao hôm nay '+s.dispatched+' · Phí VP còn thu '+amount(s.dispatchedDue):s.liveDispatch?'Mở Tạo đơn để xem đơn quản lý':'Tạo đơn, shipper nhận'),
-        'tab','offers','send')}
-      ${tile('Đơn shipper tự đi',s.walked,(s.walked||s.walkedDue||s.walkedMissToday?(s.walkedWho?s.walkedWho+' · ':'')+'Phí còn thu '+amount(s.walkedDue)+(s.walkedMissToday?' · '+s.walkedMissToday+' đơn hôm nay chưa chốt phí':''):'Bấm Đi đơn ngoài, về Rảnh ghi số đơn'),'tab','outside','route')}
+      ${tile('Đơn ngoài hôm nay',ngoai,'VP giao '+s.dispatched+' · Tự đi '+s.walked+(s.liveDispatch?' · '+s.liveDispatch+' đang giao':''),'tab','outside','route')}
+      ${tile('Doanh thu hôm nay',amount(s.earn),'Cước Ryo '+amount(s.ryoFee)+' · Phí VP '+amount(s.earnOffice)+' · Phí tự đi '+amount(s.earnWalked)+' · Không gồm COD','tab','report','badge-check')}
+    </div>
+    <div class="op-day-money">
+      <section class="card pad stack">
+        <h3>Đơn văn phòng giao ngoài</h3>
+        <p class="op-day-total">${s.dispatched+s.liveDispatch}</p>
+        <div class="op-day-split"><span>${s.liveDispatch?s.liveDispatch+' đang giao'+(s.liveDispatchTeam?' · Quản lý '+(s.liveWho||''):''):'Không đơn đang giao'}</span><span>Đã giao hôm nay ${s.dispatched}</span><span>Phí VP còn thu ${amount(s.dispatchedDue)}</span></div>
+        <div class="wrap">${link('offers','Tạo đơn','plus','btn sm')}</div>
+      </section>
+      <section class="card pad stack">
+        <h3>Đơn shipper tự đi</h3>
+        <p class="op-day-total">${s.walked}</p>
+        <div class="op-day-split"><span>${s.walked||s.walkedDue||s.walkedMissToday?(s.walkedWho?s.walkedWho+' · ':'')+'Phí còn thu '+amount(s.walkedDue)+(s.walkedMissToday?' · '+s.walkedMissToday+' đơn hôm nay chưa chốt phí':''):'Bấm Đi đơn ngoài, về Rảnh ghi số đơn'}</span></div>
+        <div class="wrap">${link('outside','Đơn ngoài','route','btn sm')}</div>
+      </section>
     </div>
     <div class="op-day-money">
       <section class="card pad stack">
