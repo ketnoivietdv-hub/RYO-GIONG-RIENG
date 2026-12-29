@@ -99,7 +99,7 @@
   </button>`
   const ngoai=who(s.outList)||(s.outside.length?'Đang đi':'Không ai đang đi')
   return `<div class="ops-stats">
-    ${block('Trong ca',String(s.roster.length),'Rảnh '+s.free+(who(s.freeList)?' · '+who(s.freeList):'')+' · Bận '+s.busyList.length+(who(s.busyList)?' · '+who(s.busyList):'')+' · Ngoài '+s.outside.length,'tab','glance','user-round','green')}
+    ${block('Trong ca',String(s.roster.length),'Rảnh '+s.free+' · Bận '+s.busyList.length+' · Ngoài '+s.outside.length+(s.restList.length?' · Nghỉ '+s.restList.length:''),'tab','glance','user-round','green')}
     ${block('Đang đi ngoài',String(s.outside.length),s.outside.length?(s.late.length?s.late.length+' chuyến từ 45 phút · ':'')+ngoai:'Không ai đang đi','filter','outside','route','orange')}
     ${block('Đơn hôm nay',String(s.ryoDone+s.dispatched+s.walked),'Ryo '+s.ryoDone+' · Ngoài '+(s.dispatched+s.walked)+' · Doanh thu '+amount(s.earn),'tab','glance','package-check','blue')}
     ${block('Còn thu',amount(s.cod+s.fees),'COD '+amount(s.cod)+' · Phí '+amount(s.fees),'tab','receipts','file-check','purple')}

@@ -32,7 +32,7 @@
 .ops-stat{display:flex;gap:14px;align-items:center;padding:17px;min-width:0;text-align:left}
 .ops-stat:hover{border-color:#8bceb9}
 .ops-stat strong{display:block;margin:3px 0;font-size:clamp(1.15rem,2.1vw,1.68rem);font-weight:700;letter-spacing:-.8px;line-height:1.35;overflow-wrap:anywhere}
-.ops-stat small,.ops-saved small,.ops-task small,.ops-row small,#ct-list small{display:block;font-size:.85rem;color:#546579}
+.ops-stat small,.ops-saved small,.ops-task small,.ops-row small,#ct-list small{display:block;font-size:.85rem;color:#546579;line-height:1.4}
 .ops-stat .badge-icon{width:39px;height:39px;border-radius:12px;flex-shrink:0}
 .ops-focus,.ops-flag{display:flex;align-items:center;gap:8px;border-radius:11px;color:#8a430a;background:#fff3db;text-align:left}
 .ops-focus{padding:14px 18px;border:1px solid #f5d8a8;font-size:.94rem;overflow-wrap:anywhere}
