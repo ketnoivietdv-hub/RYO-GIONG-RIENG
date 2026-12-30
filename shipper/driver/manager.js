@@ -112,11 +112,11 @@
     renderCommission()
     $('shiftSchedule').hidden=$('longTrips').hidden=$('crewAdd').hidden=$('shiftNew').hidden=true
     $('longTrips').setAttribute('aria-pressed','false')
-    for(const id of ['longMessage','longLabel','shiftTitle','shiftRows','teamMix','teamCompleted','barCaption'])$(id).replaceChildren()
+    for(const id of ['longMessage','longLabel','shiftTitle','shiftRows','teamMix','teamCompleted','barCaption','statusCols'])$(id).replaceChildren()
     $('board').hidden=$('logout').hidden=true;$('login').hidden=false
     $('shell').classList.remove('active')
     $('code').value=$('who').value=$('search').value=''
-    for(const id of ['drivers','teamName','rights','filters','outsideTotal','ryoTotal','working','synced','result'])$(id).replaceChildren()
+    for(const id of ['drivers','teamName','rights','filters','outsideTotal','ryoTotal','working','freeTotal','busyTotal','awayTotal','synced','result'])$(id).replaceChildren()
     notice(message);lock()
   }
   const can=action=>data.team.rights.includes(action)
@@ -280,11 +280,23 @@
     const live=drivers.filter(d=>d.enabled!==false)
     const stats=workload(live)
     const total=stats.outsideDone+stats.ryoDone
-    $('working').textContent=live.length-stats.off+' / '+live.length
+    const on=live.filter(d=>d.status!=='off')
+    const free=on.filter(d=>d.status==='free')
+    const busy=on.filter(d=>d.status==='ryo')
+    const away=on.filter(d=>d.status==='outside')
+    const rest=on.filter(d=>d.status==='break')
+    $('working').textContent=on.length+' / '+live.length
+    $('freeTotal').textContent=String(free.length)
+    $('busyTotal').textContent=String(busy.length)
+    $('awayTotal').textContent=String(away.length)
     $('outsideTotal').textContent=stats.outsideDone
     $('ryoTotal').textContent=stats.ryoDone
     $('teamMix').innerHTML=bar(stats.outsideDone,stats.ryoDone,total)
     $('teamCompleted').textContent='Đã giao '+total+' đơn hôm nay · '+stats.free+' tài xế rảnh'
+    const pills=list=>list.length?list.map(d=>'<button type="button" class="status-pill" data-focus-driver="'+safe(d.id)+'">'+safe(d.name)+'</button>').join(''):'<span class="status-none">Không ai</span>'
+    const col=(title,count,list,tone,key)=>'<div class="status-col '+tone+'"><button type="button" class="status-head" data-filter="'+key+'"><span>'+safe(title)+'</span><b>'+count+'</b></button><div class="status-pills">'+pills(list)+'</div></div>'
+    const statusHtml=col('Rảnh',free.length,free,'green','free')+col('Bận · đơn Ryo',busy.length,busy,'blue','ryo')+col('Đi đơn ngoài',away.length,away,'orange','outside')+col('Nghỉ',rest.length,rest,'','break')
+    if($('statusCols').innerHTML!==statusHtml)$('statusCols').innerHTML=statusHtml
     schedule()
     renderCommission(data.commission)
     if($('handoffDialog').open)updateHandoff()
@@ -1026,8 +1038,28 @@
     const b=e.target.closest('[data-filter]')
     if(!b)return
     filter=b.dataset.filter
-    for(const button of $('filters').children)button.setAttribute('aria-pressed',String(button===b))
+    $('search').value=''
+    for(const button of $('filters').children)button.setAttribute('aria-pressed',String(button.dataset.filter===filter))
     rows()
+  }
+  $('statusCols').onclick=e=>{
+    const pill=e.target.closest('[data-focus-driver]')
+    if(pill&&data){
+      const d=data.drivers.find(x=>String(x.id)===pill.dataset.focusDriver)
+      filter='all'
+      $('search').value=d?d.name:''
+      for(const button of $('filters').children)button.setAttribute('aria-pressed',String(button.dataset.filter==='all'))
+      rows()
+      $('result').scrollIntoView?.({block:'start'})
+      return
+    }
+    const head=e.target.closest('[data-filter]')
+    if(!head)return
+    filter=head.dataset.filter
+    $('search').value=''
+    for(const button of $('filters').children)button.setAttribute('aria-pressed',String(button.dataset.filter===filter))
+    rows()
+    $('result').scrollIntoView?.({block:'start'})
   }
   $('search').oninput=rows
   $('sortDrivers').onchange=rows
