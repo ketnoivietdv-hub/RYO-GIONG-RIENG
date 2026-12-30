@@ -78,14 +78,24 @@
           <div><p class="eyebrow">NHÓM TÀI XẾ</p><h1 id="teamName"></h1></div>
           <button type="button" id="handoff" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#handoff-icon"/></svg>Bàn giao ca</button>
         </div>
-        <div class="totals">
+        <div class="totals glance-people">
           <div><span>Trong ca</span><b id="working"></b></div>
-          <div><span>Đơn ngoài</span><b id="outsideTotal"></b></div>
-          <div><span>Đơn Ryo</span><b id="ryoTotal"></b></div>
+          <div><span>Rảnh</span><b id="freeTotal"></b></div>
+          <div><span>Bận</span><b id="busyTotal"></b></div>
+          <div><span>Đi ngoài</span><b id="awayTotal"></b></div>
+        </div>
+        <div class="totals glance-orders">
+          <div><span>Đơn Ryo hôm nay</span><b id="ryoTotal"></b></div>
+          <div><span>Đơn ngoài hôm nay</span><b id="outsideTotal"></b></div>
         </div>
         <div class="team-mix" id="teamMix" aria-hidden="true"></div>
         <p class="caption" id="teamCompleted"></p>
       </div>
+      <section class="card" id="teamStatus">
+        <h2>Trạng thái shipper</h2>
+        <small>Tên người trong nhóm đang rảnh, bận đơn Ryo, đi ngoài hoặc nghỉ. Bấm tên để lọc đúng người.</small>
+        <div id="statusCols"></div>
+      </section>
       <div class="update">
         <small id="synced"></small>
         <button id="refresh" type="button"><svg><use href="#sync-icon"/></svg>Làm mới</button>
@@ -152,7 +162,7 @@
       <div id="drivers" aria-labelledby="result"></div>
       <details class="card">
         <summary>Hướng dẫn quản lý nhóm</summary>
-        <p>Chọn trạng thái để lọc danh sách. Bạn có thể tìm theo tên không dấu hoặc mã đơn đang giao. Dữ liệu tự làm mới mỗi 20 giây khi trang đang mở.</p>
+        <p>Trên cùng là số trong ca, rảnh, bận, đi ngoài. Tên từng người nằm ở Trạng thái shipper — chỉ nhóm của bạn. Chọn trạng thái để lọc danh sách. Bạn có thể tìm theo tên không dấu hoặc mã đơn đang giao. Dữ liệu tự làm mới mỗi 20 giây khi trang đang mở.</p>
         <p>Thanh màu dưới tên tài xế so sánh số đơn đã giao hôm nay với người giao nhiều nhất nhóm. Chọn Rảnh và Ít đơn trước để chia việc. Số đơn dựa trên dữ liệu đã ghi nhận trong văn phòng.</p>
         <p>Từ 45 phút ở trạng thái Đơn ngoài, tài xế sẽ được đánh dấu để bạn hỏi thăm. Đây là thời gian tính từ lần đổi trạng thái, không theo dõi vị trí và không tự trừ tiền.</p>
         <p>Bàn giao ca tổng hợp số liệu của cả nhóm, kể cả khi bạn đang tìm hoặc lọc tài xế. Bạn có thể sao chép để tự gửi cho người phụ trách tiếp theo.</p>
